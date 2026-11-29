@@ -4,7 +4,7 @@
  * Entry point of the main process: app-wide hardening, the single-instance
  * lock, and the start of the browser.
  */
-import { app, Menu } from "electron";
+import { app, Menu, screen } from "electron";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -151,5 +151,23 @@ if (!app.requestSingleInstanceLock()) {
     const early = launched.ready((urls) => browser.openExternalUrls(urls));
     browser.restoreOrOpen([...urlsFromArgv(process.argv), ...early]);
     started = true;
+
+    // After the GPU process restarted (a game claiming the graphics card,
+    // a driver update) or the displays changed, no window may be left
+    // hidden with a surface Windows could draw as an empty box.
+    let sweep: NodeJS.Timeout | null = null;
+    const sweepSoon = () => {
+      if (sweep) return;
+      sweep = setTimeout(() => {
+        sweep = null;
+        browser.sweepHiddenWindows();
+      }, 1000);
+    };
+    app.on("child-process-gone", (_event, details) => {
+      if (details.type === "GPU") sweepSoon();
+    });
+    screen.on("display-added", sweepSoon);
+    screen.on("display-removed", sweepSoon);
+    screen.on("display-metrics-changed", sweepSoon);
   });
 }

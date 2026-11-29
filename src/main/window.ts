@@ -79,6 +79,9 @@ import { internalPreload, uiPreload, windowIcon } from "./paths";
 import type { SavedWindow } from "./profile";
 import { Tab, type TabInit } from "./tab";
 
+/** How long a new window waits for its first frame before it is shown anyway. */
+const REVEAL_TIMEOUT = 3000;
+
 /** Whether a window with these bounds covers its whole display (give or take rounding). */
 function coversDisplay(bounds: Rect): boolean {
   const display = screen.getDisplayMatching(bounds).bounds;
@@ -188,6 +191,8 @@ export class MoonWindow {
   /** Questions asked in Luma's own dialogs, one at a time. */
   private readonly dialogs = new DialogQueue(() => this.dialogChanged());
   closed = false;
+  /** Shown (once); a window is never meant to stay hidden. */
+  private revealed = false;
 
   constructor(
     readonly browser: Browser,
@@ -327,10 +332,23 @@ export class MoonWindow {
       browser.windowClosed(this);
     });
 
-    this.win.once("ready-to-show", () => {
+    // Shown once its first frame is drawn, so it doesn't flash empty. That
+    // frame may never come (the GPU busy with a game, the GPU process
+    // restarting, the UI crashing before it drew): then it is shown
+    // anyway, a moment later. A window left hidden kept its GPU surface,
+    // which Windows' compositor later drew on the desktop as an empty box
+    // that let clicks through.
+    const reveal = () => {
+      clearTimeout(revealTimer);
+      if (this.revealed || this.closed || this.win.isDestroyed()) return;
+      this.revealed = true;
       if (options.saved?.maximized) this.win.maximize();
       this.win.show();
-    });
+    };
+    const revealTimer = setTimeout(reveal, REVEAL_TIMEOUT);
+    this.win.once("ready-to-show", reveal);
+    ui.once("render-process-gone", reveal);
+    ui.once("did-fail-load", reveal);
 
     // Tabs: a saved window, some addresses, or one new tab.
     if (options.saved) {
@@ -1076,6 +1094,16 @@ export class MoonWindow {
     }
     this.layout();
     this.update();
+  }
+
+  /**
+   * A window that should be on screen but isn't (neither shown nor
+   * minimized, after its moment to be shown): shown. Looked at when the
+   * GPU process restarts or the displays change, as a safety net.
+   */
+  ensureOnScreen(): void {
+    if (this.closed || this.win.isDestroyed() || !this.revealed) return;
+    if (!this.win.isVisible() && !this.win.isMinimized()) this.win.show();
   }
 
   /** Ends a page's full screen from the browser's side: the page is told, too. */
