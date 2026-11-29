@@ -833,14 +833,19 @@ export class ExtensionApis {
     const redirect = `https://${id}.chromiumapp.org/`;
     const parent = this.browser.focusedWindow()?.win;
     return new Promise((resolve, reject) => {
+      // Asking the user: on screen at once, so it is never a hidden window
+      // with a GPU surface of its own (Windows' compositor may draw one on
+      // the desktop as an empty box). Without asking: drawn off screen,
+      // with no surface at all, and gone within 15 seconds.
       const win = new BrowserWindow({
         width: 520,
         height: 700,
-        show: false,
-        parent,
+        show: interactive,
+        parent: interactive ? parent : undefined,
         title: "Sign in",
         autoHideMenuBar: true,
         webPreferences: {
+          offscreen: !interactive,
           session: this.ses,
           sandbox: true,
           contextIsolation: true,
@@ -872,9 +877,6 @@ export class ExtensionApis {
       wc.setWindowOpenHandler(({ url: target }) => {
         caught(target);
         return { action: "deny" };
-      });
-      wc.on("did-finish-load", () => {
-        if (!done && interactive && !win.isDestroyed()) win.show();
       });
       win.on("closed", () => finish(() => reject(new Error("The user did not approve access."))));
       // Without interaction the provider must answer right away.

@@ -2652,6 +2652,34 @@ try {
     },
   );
 
+  await check("no window is left hidden: a stray one goes once the displays change", async () => {
+    // A hidden window keeps a GPU surface that Windows' compositor may draw
+    // on the desktop as an empty box. Luma's own windows are all on screen…
+    const hidden = () =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .filter((w) => !w.isDestroyed() && !w.isVisible() && !w.isMinimized())
+          .map((w) => w.getTitle()),
+      );
+    const left = await hidden();
+    if (left.length) throw new Error(`hidden windows: ${JSON.stringify(left)}`);
+    // …and one left hidden by something else is closed when the GPU
+    // process restarts or the displays change (simulated here).
+    await app.evaluate(({ BrowserWindow }) => {
+      const stray = new BrowserWindow({ show: false, width: 300, height: 200 });
+      stray.setTitle("Stray hidden window");
+    });
+    if (!(await hidden()).includes("Stray hidden window")) throw new Error("no stray window");
+    await app.evaluate(({ screen }) => screen.emit("display-metrics-changed", {}, {}, []));
+    await waitFor(
+      async () => !(await hidden()).includes("Stray hidden window"),
+      "the stray window closed",
+      5000,
+    );
+    const windows = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+    if (windows < 1) throw new Error("the browser window went too");
+  });
+
   await check("the window survives for a while without crashing", async () => {
     await new Promise((r) => setTimeout(r, 1500));
     const alive = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);

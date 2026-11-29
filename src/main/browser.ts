@@ -233,6 +233,26 @@ export class Browser {
     return win;
   }
 
+  /**
+   * Safety net after the GPU process restarted or the displays changed:
+   * Windows' compositor may then draw the surface of a hidden window on the
+   * desktop (an empty box that lets clicks through). Browser windows that
+   * should be on screen are shown; any other hidden window with a surface
+   * of its own is closed. Off-screen ones (drawn into memory) have none.
+   */
+  sweepHiddenWindows(): void {
+    const ours = new Set<BrowserWindow>();
+    for (const w of this.windows) {
+      ours.add(w.win);
+      w.ensureOnScreen();
+    }
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (ours.has(win) || win.isDestroyed()) continue;
+      if (win.isVisible() || win.isMinimized() || win.webContents.isOffscreen()) continue;
+      win.destroy();
+    }
+  }
+
   focusedWindow(): MoonWindow | undefined {
     const focused = BrowserWindow.getFocusedWindow();
     for (const w of this.windows) if (w.win === focused) return w;
