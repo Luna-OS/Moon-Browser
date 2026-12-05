@@ -189,6 +189,9 @@ quit. The menu bar has them all; `⌘ H` hides Luma, as in every Mac app.
 Installers for **Windows** (`.exe`, x64; runs on ARM64 through Windows' emulation), **macOS**
 (`.dmg`, for Apple Silicon and for Intel Macs) and **Linux** (`.AppImage`, `.deb`, `.rpm`) are
 published on the [Releases](https://github.com/Luna-OS/Moon-Browser/releases) page.
+**Android** gets an APK there too (`Luma-Android-<version>.apk`, Android 10 or newer). It can become your
+default browser; see [android/README.md](android/README.md). An iPhone and iPad version is in
+[ios/](ios/README.md).
 
 - **Windows:** run the installer — it installs for your user account, needs no administrator
   rights and lets you choose the folder. Luma registers itself as a web browser; *Make

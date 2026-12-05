@@ -1,0 +1,191 @@
+package io.lunaos.luma.data
+
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.text.Normalizer
+import java.util.UUID
+
+@Serializable
+data class Bookmark(val id: String = UUID.randomUUID().toString(), val title: String, val url: String, val addedAt: Long)
+
+@Serializable
+data class HistoryEntry(val url: String, val title: String, val visitedAt: Long, val visitCount: Int = 1)
+
+@Serializable
+data class SearchEntry(
+    val id: String = UUID.randomUUID().toString(),
+    val query: String,
+    val engine: String,
+    val url: String,
+    val searchedAt: Long,
+)
+
+internal val storeJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+/** Lower-case words without accents, for searching titles and addresses. */
+fun foldText(text: String): String =
+    Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+
+fun searchTokens(query: String): List<String> = foldText(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+/**
+ * A list kept as a JSON file. The list is Compose state on the main thread;
+ * changes are written shortly after, off the main thread. `file` null keeps
+ * it in memory (tests).
+ */
+open class JsonListStore<T>(private val file: File?, private val serializer: KSerializer<T>) {
+    val items: SnapshotStateList<T> = mutableStateListOf()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var pending: Job? = null
+
+    init {
+        val f = file
+        if (f != null && f.exists()) {
+            runCatching { storeJson.decodeFromString(ListSerializer(serializer), f.readText()) }
+                .onSuccess { items.addAll(it) }
+        }
+    }
+
+    protected fun changed() {
+        val f = file ?: return
+        val snapshot = items.toList()
+        pending?.cancel()
+        pending = scope.launch {
+            delay(400)
+            writeNow(f, snapshot)
+        }
+    }
+
+    /** Writes at once (when the app goes to the background). */
+    fun flush() {
+        val f = file ?: return
+        pending?.cancel()
+        val snapshot = items.toList()
+        scope.launch { writeNow(f, snapshot) }
+    }
+
+    private fun writeNow(f: File, snapshot: List<T>) {
+        runCatching {
+            f.parentFile?.mkdirs()
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText(storeJson.encodeToString(ListSerializer(serializer), snapshot))
+            tmp.renameTo(f)
+        }
+    }
+}
+
+class BookmarkStore(file: File?) : JsonListStore<Bookmark>(file, Bookmark.serializer()) {
+    fun isBookmarked(url: String) = items.any { it.url == url }
+
+    fun toggle(title: String, url: String, now: Long = System.currentTimeMillis()) {
+        if (!items.removeAll { it.url == url }) items.add(0, Bookmark(title = title.ifBlank { url }, url = url, addedAt = now))
+        changed()
+    }
+
+    fun remove(id: String) { items.removeAll { it.id == id }; changed() }
+
+    fun rename(id: String, title: String) {
+        val i = items.indexOfFirst { it.id == id }
+        if (i >= 0) { items[i] = items[i].copy(title = title); changed() }
+    }
+
+    fun search(query: String): List<Bookmark> {
+        val tokens = searchTokens(query)
+        if (tokens.isEmpty()) return items.toList()
+        return items.filter { b -> val h = foldText(b.title + " " + b.url); tokens.all { h.contains(it) } }
+    }
+}
+
+class HistoryStore(file: File?) : JsonListStore<HistoryEntry>(file, HistoryEntry.serializer()) {
+    companion object { const val MAX_ENTRIES = 5000 }
+
+    /** A visit: the page moves to the top and counts once more. */
+    fun record(url: String, title: String, now: Long = System.currentTimeMillis()) {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return
+        val i = items.indexOfFirst { it.url == url }
+        val entry = if (i >= 0) {
+            val old = items.removeAt(i)
+            old.copy(title = title.ifBlank { old.title }, visitedAt = now, visitCount = old.visitCount + 1)
+        } else {
+            HistoryEntry(url, title, now)
+        }
+        items.add(0, entry)
+        while (items.size > MAX_ENTRIES) items.removeAt(items.size - 1)
+        changed()
+    }
+
+    fun updateTitle(url: String, title: String) {
+        val i = items.indexOfFirst { it.url == url }
+        if (i >= 0 && title.isNotBlank() && items[i].title != title) { items[i] = items[i].copy(title = title); changed() }
+    }
+
+    fun remove(url: String) { items.removeAll { it.url == url }; changed() }
+
+    /** Removes the visits since the time; null removes all. */
+    fun clear(since: Long?) {
+        if (since == null) items.clear() else items.removeAll { it.visitedAt >= since }
+        changed()
+        flush()
+    }
+
+    fun search(query: String): List<HistoryEntry> {
+        val tokens = searchTokens(query)
+        if (tokens.isEmpty()) return items.toList()
+        return items.filter { e -> val h = foldText(e.title + " " + e.url); tokens.all { h.contains(it) } }
+    }
+
+    /** The most visited sites for the new tab page, one page per host. */
+    fun topSites(limit: Int = 8): List<HistoryEntry> {
+        val byHost = LinkedHashMap<String, HistoryEntry>()
+        for (entry in items.sortedByDescending { it.visitCount }) {
+            val host = entry.url.substringAfter("://").substringBefore('/').removePrefix("www.")
+            if (host !in byHost) byHost[host] = entry
+            if (byHost.size >= limit) break
+        }
+        return byHost.values.toList()
+    }
+}
+
+class SearchHistoryStore(file: File?) : JsonListStore<SearchEntry>(file, SearchEntry.serializer()) {
+    companion object { const val MAX_ENTRIES = 2000 }
+
+    /** Records a search. The same query again within a minute only moves up. */
+    fun record(query: String, engine: String, url: String, now: Long = System.currentTimeMillis()) {
+        val text = query.trim()
+        if (text.isEmpty() || !url.lowercase().startsWith("http")) return
+        val i = items.indexOfFirst { it.query == text }
+        if (i >= 0 && now - items[i].searchedAt < 60_000) {
+            val entry = items.removeAt(i).copy(searchedAt = now, url = url, engine = engine)
+            items.add(0, entry)
+        } else {
+            items.add(0, SearchEntry(query = text, engine = engine, url = url, searchedAt = now))
+            while (items.size > MAX_ENTRIES) items.removeAt(items.size - 1)
+        }
+        changed()
+    }
+
+    fun remove(id: String) { items.removeAll { it.id == id }; changed() }
+
+    fun clear(since: Long?) {
+        if (since == null) items.clear() else items.removeAll { it.searchedAt >= since }
+        changed()
+        flush()
+    }
+
+    fun search(query: String): List<SearchEntry> {
+        val tokens = searchTokens(query)
+        if (tokens.isEmpty()) return items.toList()
+        return items.filter { e -> val h = foldText(e.query + " " + e.engine); tokens.all { h.contains(it) } }
+    }
+}

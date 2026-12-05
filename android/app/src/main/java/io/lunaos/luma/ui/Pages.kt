@@ -1,0 +1,364 @@
+package io.lunaos.luma.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.lunaos.luma.BuildConfig
+import io.lunaos.luma.LumaApp
+import io.lunaos.luma.browser.TabManager
+import io.lunaos.luma.core.SearchEngines
+import io.lunaos.luma.data.ThemeChoice
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.launch
+
+@Composable
+private fun PageScaffold(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+    val colors = Luma.colors
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().background(colors.bg).statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colors.text) }
+            Text(title, color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            actions()
+        }
+        content()
+    }
+}
+
+@Composable
+private fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String) {
+    val colors = Luma.colors
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Filled.Search, null, tint = colors.textMuted) },
+        trailingIcon = {
+            if (value.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, "Clear") }
+        },
+        placeholder = { Text(placeholder) },
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun EmptyNote(text: String) {
+    Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = Luma.colors.textMuted, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun EntryRow(title: String, subtitle: String, url: String, onOpen: () -> Unit, onDelete: () -> Unit) {
+    val colors = Luma.colors
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SiteIcon(url, title, size = 24)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = colors.textFaint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Remove", tint = colors.textFaint) }
+    }
+}
+
+@Composable
+fun BookmarksPage(manager: TabManager, onClose: () -> Unit) {
+    val app = LumaApp.instance
+    var query by remember { mutableStateOf("") }
+    PageScaffold("Bookmarks", onClose) {
+        SearchField(query, { query = it }, "Search bookmarks")
+        val list = app.bookmarks.search(query)
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (list.isEmpty()) item { EmptyNote(if (query.isEmpty()) "Pages you bookmark show up here." else "No bookmarks found.") }
+            items(list, key = { it.id }) { b ->
+                EntryRow(b.title, b.url, b.url, onOpen = { open(manager, b.url); onClose() }, onDelete = { app.bookmarks.remove(b.id) })
+            }
+        }
+    }
+}
+
+private fun open(manager: TabManager, url: String) {
+    val tab = manager.selectedTab
+    if (tab != null && tab.isPristine) manager.load(tab, url) else manager.newTab(url = url)
+}
+
+@Composable
+fun HistoryPage(manager: TabManager, onClose: () -> Unit) {
+    val app = LumaApp.instance
+    var query by remember { mutableStateOf("") }
+    var searches by remember { mutableStateOf(false) }
+    var clearMenu by remember { mutableStateOf(false) }
+    val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+
+    PageScaffold("History", onClose, actions = {
+        Box {
+            TextButton(onClick = { clearMenu = true }) { Text("Clear", color = Luma.colors.accent) }
+            DropdownMenu(expanded = clearMenu, onDismissRequest = { clearMenu = false }) {
+                listOf("Last hour" to 3_600_000L, "Today" to 86_400_000L, "All time" to null).forEach { (label, span) ->
+                    DropdownMenuItem(text = { Text(label) }, onClick = {
+                        clearMenu = false
+                        val since = span?.let { System.currentTimeMillis() - it }
+                        app.history.clear(since)
+                        app.searches.clear(since)
+                    })
+                }
+            }
+        }
+    }) {
+        SingleChoiceSegmentedButtonRow(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp).width(280.dp)) {
+            SegmentedButton(selected = !searches, onClick = { searches = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
+                Text("Pages")
+            }
+            SegmentedButton(selected = searches, onClick = { searches = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
+                Text("Searches")
+            }
+        }
+        SearchField(query, { query = it }, if (searches) "Search your searches" else "Search history")
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (searches) {
+                val list = app.searches.search(query)
+                if (list.isEmpty()) item { EmptyNote("Searches from the address bar show up here.") }
+                items(list, key = { it.id }) { s ->
+                    EntryRow(s.query, "${s.engine} · ${format.format(Date(s.searchedAt))}", s.url,
+                        onOpen = { open(manager, s.url); onClose() }, onDelete = { app.searches.remove(s.id) })
+                }
+            } else {
+                val list = app.history.search(query)
+                if (list.isEmpty()) item { EmptyNote("Pages you visit show up here.") }
+                items(list, key = { it.url }) { h ->
+                    EntryRow(h.title.ifBlank { h.url }, format.format(Date(h.visitedAt)) + " · " + h.url, h.url,
+                        onOpen = { open(manager, h.url); onClose() }, onDelete = { app.history.remove(h.url) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsPage(manager: TabManager, isDefaultBrowser: Boolean, onMakeDefault: () -> Unit, onOpenUrl: (String) -> Unit, onClose: () -> Unit) {
+    val app = LumaApp.instance
+    val settings = app.settings
+    val colors = Luma.colors
+    val scope = rememberCoroutineScope()
+    var confirmClear by remember { mutableStateOf(false) }
+
+    PageScaffold("Settings", onClose) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            Section("Default browser") {
+                if (isDefaultBrowser) {
+                    Note("Luma is your default browser. Links from other apps open here.")
+                } else {
+                    ActionRow("Set Luma as default browser", "Links from other apps then open in Luma.", onMakeDefault)
+                }
+            }
+            Section("Appearance") {
+                ChoiceRow("Theme", ThemeChoice.entries.map { it.label }, settings.theme.ordinal) {
+                    settings.updateTheme(ThemeChoice.entries[it])
+                }
+                ChoiceRow("Address bar", listOf("Bottom", "Top"), if (settings.addressBarAtBottom) 0 else 1) {
+                    settings.updateAddressBarAtBottom(it == 0)
+                }
+            }
+            Section("Search") {
+                val engines = SearchEngines.all
+                val ids = engines.map { it.id } + "custom"
+                ChoiceRow("Search engine", engines.map { it.name } + "Custom", ids.indexOf(settings.searchEngineId).coerceAtLeast(0)) {
+                    settings.updateSearchEngine(ids[it])
+                }
+                if (settings.searchEngineId == "custom") {
+                    var draft by remember { mutableStateOf(settings.customSearchUrl) }
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = {
+                            draft = it
+                            if (SearchEngines.isValidCustomSearchUrl(it)) settings.updateCustomSearchUrl(it.trim())
+                        },
+                        label = { Text("Search URL with %s for the query") },
+                        isError = draft.isNotEmpty() && !SearchEngines.isValidCustomSearchUrl(draft),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+                ToggleRow("Bangs", "Type !w, !yt, !gh and friends to search a site directly.", settings.bangs, settings::updateBangs)
+            }
+            Section("Luma Shield") {
+                ToggleRow("Block ads and trackers", "With the same lists as uBlock Origin.", settings.adblock, settings::updateAdblock)
+                ToggleRow("Block cookie notices and annoyances", null, settings.annoyances) {
+                    settings.updateAnnoyances(it)
+                    app.shield.annoyancesChanged(it)
+                }
+                val status = when {
+                    app.shield.isUpdating -> "Updating the filter lists…"
+                    app.shield.ruleCount == 0 -> "The filter lists are loading."
+                    else -> "${"%,d".format(app.shield.ruleCount)} rules" + if (app.shield.updatedAt > 0) {
+                        " · updated " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(app.shield.updatedAt))
+                    } else ""
+                }
+                ActionRow("Update filter lists", status) { app.shield.update(settings.annoyances) }
+                if (settings.allowlist.isNotEmpty()) {
+                    Note("Off on: " + settings.allowlist.sorted().joinToString(", "))
+                }
+            }
+            Section("Privacy") {
+                ToggleRow("HTTPS-first", "Opens sites over a secure connection when they offer one.", settings.httpsFirst, settings::updateHttpsFirst)
+                ToggleRow("Remove tracking from links", "Takes utm_, fbclid and the like out of addresses.", settings.stripTrackingParams, settings::updateStripTrackingParams)
+                ToggleRow("Tell sites not to sell my data", "Global Privacy Control.", settings.globalPrivacyControl, settings::updateGlobalPrivacyControl)
+                ToggleRow("Block pop-ups", null, settings.blockPopups, settings::updateBlockPopups)
+                ActionRow("Clear browsing data", "History, searches, cookies and cache.") { confirmClear = true }
+            }
+            Section("Tabs") {
+                ToggleRow("Restore tabs on launch", "Private tabs are never restored.", settings.restoreTabs, settings::updateRestoreTabs)
+            }
+            Section("About") {
+                Note("Luma ${BuildConfig.VERSION_NAME} for Android")
+                ActionRow("Source code and downloads", "github.com/Luna-OS/Moon-Browser") {
+                    onOpenUrl("https://github.com/Luna-OS/Moon-Browser")
+                    onClose()
+                }
+            }
+        }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear browsing data?") },
+            text = { Text("History, searches, cookies, site data and the cache are removed. Bookmarks stay.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    app.history.clear(null)
+                    app.searches.clear(null)
+                    android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                    android.webkit.WebStorage.getInstance().deleteAllData()
+                    scope.launch { manager.selectedTab?.webView?.clearCache(true) }
+                }) { Text("Clear", color = colors.danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    val colors = Luma.colors
+    Text(
+        title.uppercase(), color = colors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 20.dp, top = 22.dp, bottom = 6.dp),
+    )
+    Column(
+        Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(16.dp)).background(colors.solid).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+    ) { content() }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text, color = Luma.colors.textMuted, fontSize = 14.sp, modifier = Modifier.padding(16.dp))
+}
+
+@Composable
+private fun ToggleRow(title: String, hint: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = Luma.colors
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = colors.text, fontSize = 15.sp)
+            if (hint != null) Text(hint, color = colors.textMuted, fontSize = 13.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun ActionRow(title: String, hint: String?, onClick: () -> Unit) {
+    val colors = Luma.colors
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(title, color = colors.accent, fontSize = 15.sp)
+        if (hint != null) Text(hint, color = colors.textMuted, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun ChoiceRow(title: String, choices: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val colors = Luma.colors
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, color = colors.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Text(choices.getOrElse(selected) { "" }, color = colors.accent, fontSize = 15.sp)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            choices.forEachIndexed { index, label ->
+                DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onSelect(index) })
+            }
+        }
+    }
+    HorizontalDivider(color = colors.border.copy(alpha = 0.5f))
+}
+
+@Suppress("unused")
+private fun LazyListScope.spacer() = item { Spacer(Modifier.size(8.dp)) }
