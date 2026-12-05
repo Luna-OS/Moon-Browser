@@ -122,6 +122,8 @@ export type InternalMethod =
   | "topSites.hide"
   | "navigate"
   | "history.query"
+  | "searches.query"
+  | "searches.remove"
   | "history.remove"
   | "bookmarks.list"
   | "bookmarks.update"
@@ -207,7 +209,14 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "ai.setKey",
     "ai.removeKey",
   ],
-  history: [...COMMON, "history.query", "history.remove", "data.clear"],
+  history: [
+    ...COMMON,
+    "history.query",
+    "history.remove",
+    "searches.query",
+    "searches.remove",
+    "data.clear",
+  ],
   bookmarks: [
     ...COMMON,
     "bookmarks.list",

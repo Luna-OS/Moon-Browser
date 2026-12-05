@@ -1834,6 +1834,12 @@ export class MoonWindow {
           engine: this.browser.engine(),
           bangs: this.browser.settings.bangs,
         });
+        if (result && result.kind !== "url" && !this.isPrivate)
+          this.browser.recordSearch(
+            result.query,
+            result.kind === "bang" ? result.name : this.browser.engine().name,
+            result.url,
+          );
         if (result) this.openUrl(result.url, cmd.disposition, { typed: result.kind === "url" });
         break;
       }

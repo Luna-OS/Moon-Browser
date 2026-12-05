@@ -492,6 +492,12 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
         bangs: browser.settings.bangs,
       });
       if (result) {
+        if (result.kind !== "url" && !tab.window.isPrivate)
+          browser.recordSearch(
+            result.query,
+            result.kind === "bang" ? result.name : browser.engine().name,
+            result.url,
+          );
         tab.load(result.url, { typed: result.kind === "url" });
         tab.focus();
       }
@@ -511,6 +517,18 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
         isNum(o.limit) ? Math.min(500, o.limit) : 100,
         isNum(o.before) ? o.before : Number.MAX_SAFE_INTEGER,
       );
+    },
+    "searches.query": (_tab, q) => {
+      const o = isObj(q) ? q : {};
+      return profile.querySearches(
+        isStr(o.text, 512) ? o.text : "",
+        isNum(o.limit) ? Math.min(500, o.limit) : 100,
+        isNum(o.before) ? o.before : Number.MAX_SAFE_INTEGER,
+      );
+    },
+    "searches.remove": (_tab, times) => {
+      if (Array.isArray(times)) profile.removeSearches(times.filter((t): t is number => isNum(t)));
+      browser.notifyInternal("history");
     },
     "history.remove": (_tab, urls) => {
       if (Array.isArray(urls)) profile.removeHistory(urls.filter((u): u is string => isStr(u)));
