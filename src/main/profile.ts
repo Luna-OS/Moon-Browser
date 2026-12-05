@@ -2,6 +2,7 @@
  * Everything Luma remembers between starts, as small JSON files in
  * the profile folder. Private windows never write here.
  */
+import { addSearch, parseSearches, querySearches, type SearchEntry } from "@shared/search-history";
 import { cleanGroupTitle, isGroupColor, type GroupColor } from "@shared/tab-groups";
 import { randomUUID } from "node:crypto";
 import {
@@ -290,6 +291,8 @@ export class Profile {
   readonly extensions: JsonStore<ExtensionPrefs>;
   readonly session: JsonStore<SavedSession>;
   readonly stats: JsonStore<Stats>;
+  /** Searches made from the address bar, newest first. */
+  readonly searches: JsonStore<SearchEntry[]>;
   /** Counts changes of the history, so the top sites are worked out again only after one. */
   private historyVersion = 0;
   private topSitesCache: { key: string; sites: HistoryEntry[] } | null = null;
@@ -324,6 +327,7 @@ export class Profile {
         : {}),
     }));
     this.session = JsonStore.load(profilePath("session.json"), parseSession, { delay: 2000 });
+    this.searches = JsonStore.load(profilePath("searches.json"), parseSearches);
     this.stats = JsonStore.load(profilePath("stats.json"), (raw): Stats => ({
       totalBlocked: isObj(raw) ? num(raw.totalBlocked) : 0,
       hiddenTopSites:
@@ -349,6 +353,7 @@ export class Profile {
       this.extensions,
       this.session,
       this.stats,
+      this.searches,
     ] as JsonStore<unknown>[]) {
       store.flush();
     }
@@ -429,6 +434,24 @@ export class Profile {
     const map = this.history.get();
     for (const [url, e] of map) if (e.lastVisit >= sinceMs) map.delete(url);
     this.historyChanged();
+    // Searches go with the history.
+    this.searches.set(this.searches.get().filter((e) => e.time < sinceMs));
+  }
+
+  // ---- Searches ----
+
+  recordSearch(query: string, engine: string, url: string): void {
+    this.searches.set(addSearch(this.searches.get(), { query, engine, url }, Date.now()));
+  }
+
+  querySearches(text: string, limit: number, before: number): SearchEntry[] {
+    return querySearches(this.searches.get(), text, limit, before);
+  }
+
+  /** Removes searches by their time (each search's time is its key). */
+  removeSearches(times: number[]): void {
+    const drop = new Set(times);
+    this.searches.set(this.searches.get().filter((e) => !drop.has(e.time)));
   }
 
   /** The most visited sites; kept until the history changes (every New Tab page asks). */

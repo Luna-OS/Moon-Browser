@@ -2,6 +2,7 @@
  * Typed access to the internal page API (window.moon). The main process
  * decides per page which of these calls are allowed.
  */
+import type { SearchEntry } from "@shared/search-history";
 import { useEffect, useState } from "react";
 import type { AiApprovalAnswer, AiChatState, AiKeyStatus, AiModelId } from "@shared/ai";
 import type { Bang } from "@shared/bangs";
@@ -59,6 +60,9 @@ export const api = {
   history: (q: { text: string; limit?: number; before?: number }) =>
     m().invoke("history.query", q) as Promise<HistoryEntry[]>,
   removeHistory: (urls: string[]) => m().invoke("history.remove", urls) as Promise<void>,
+  searches: (q: { text: string; limit?: number; before?: number }) =>
+    m().invoke("searches.query", q) as Promise<SearchEntry[]>,
+  removeSearches: (times: number[]) => m().invoke("searches.remove", times) as Promise<void>,
   bookmarks: () => m().invoke("bookmarks.list") as Promise<Bookmark[]>,
   updateBookmark: (
     id: string,

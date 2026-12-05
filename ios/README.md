@@ -44,7 +44,8 @@ Connect and four repository secrets:
 | `Luma/Shield`        | Luma Shield: turns the filter lists into WebKit content-blocker rules                  |
 | `Luma/Browser`       | Tabs, the web view and its delegates, downloads, favicons                              |
 | `Luma/UI`            | The browser itself: iPhone and iPad layouts, tab switcher, new tab page                |
-| `Luma/Pages`         | Bookmarks, history, downloads, settings                                               |
+| `Luma/Pages`         | Bookmarks, history (pages and searches), downloads, settings, per-site settings        |
+| `Luma/Reader`        | The reader view: the article without the page around it                               |
 | `LumaTests`          | Unit tests                                                                            |
 
 ## What differs from the desktop

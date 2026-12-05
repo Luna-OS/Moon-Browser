@@ -183,6 +183,18 @@ export class MoonWindow {
   private aiChat: AiChat | null = null;
   private sidePanelWidth = SIDE_PANEL_WIDTH;
   private fullscreenByPage = false;
+  /**
+   * A page's fullscreen ended while the window was still on its way into
+   * full screen (Linux and macOS finish that later): it leaves again once
+   * there, instead of staying without tabs and toolbar.
+   */
+  private leaveOnEnter = false;
+  /**
+   * When the window last went into full screen. Electron puts the window
+   * into full screen for a page itself, just before Luma hears of the page's
+   * fullscreen: that full screen is the page's too, and ends with it.
+   */
+  private enteredFullscreenAt = 0;
   /** Maximized before it went fullscreen (Windows): maximized again after. */
   private maximizedBeforeFullscreen = false;
   private fullscreenCheck: NodeJS.Timeout | null = null;
@@ -281,11 +293,19 @@ export class MoonWindow {
     });
     this.win.on("unmaximize", () => this.layout());
     this.win.on("enter-full-screen", () => {
+      this.enteredFullscreenAt = Date.now();
+      if (this.leaveOnEnter && !this.htmlFullscreen) {
+        this.leaveOnEnter = false;
+        this.setFullScreen(false);
+        return;
+      }
+      this.leaveOnEnter = false;
       this.layout();
       this.update();
     });
     this.win.on("leave-full-screen", () => {
       this.fullscreenByPage = false;
+      this.leaveOnEnter = false;
       if (this.maximizedBeforeFullscreen) {
         this.maximizedBeforeFullscreen = false;
         this.win.maximize();
@@ -1083,13 +1103,19 @@ export class MoonWindow {
   setHtmlFullscreen(tab: Tab, on: boolean): void {
     if (on) {
       this.htmlFullscreen = tab;
+      this.leaveOnEnter = false;
       if (!this.win.isFullScreen()) {
         this.fullscreenByPage = true;
         this.setFullScreen(true);
+      } else if (Date.now() - this.enteredFullscreenAt < 1000) {
+        this.fullscreenByPage = true;
       }
     } else if (this.htmlFullscreen === tab) {
       this.htmlFullscreen = null;
-      if (this.fullscreenByPage && this.win.isFullScreen()) this.setFullScreen(false);
+      if (this.fullscreenByPage) {
+        if (this.win.isFullScreen()) this.setFullScreen(false);
+        else this.leaveOnEnter = true;
+      }
       this.fullscreenByPage = false;
     }
     this.layout();
@@ -1834,6 +1860,12 @@ export class MoonWindow {
           engine: this.browser.engine(),
           bangs: this.browser.settings.bangs,
         });
+        if (result && result.kind !== "url" && !this.isPrivate)
+          this.browser.recordSearch(
+            result.query,
+            result.kind === "bang" ? result.name : this.browser.engine().name,
+            result.url,
+          );
         if (result) this.openUrl(result.url, cmd.disposition, { typed: result.kind === "url" });
         break;
       }

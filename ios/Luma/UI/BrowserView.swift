@@ -31,6 +31,18 @@ struct BrowserView: View {
         .sheet(item: $chrome.sheet) { sheet in
             sheetContent(sheet)
         }
+        .alert(chrome.notice ?? "", isPresented: Binding(
+            get: { chrome.notice != nil },
+            set: { if !$0 { chrome.notice = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        }
+        .background {
+            if #available(iOS 18.0, *) {
+                TranslationHost(tab: tabs.selectedTab)
+                    .environmentObject(chrome)
+            }
+        }
         .fullScreenCover(isPresented: $chrome.showsTabSwitcher) {
             TabSwitcherView()
                 .environmentObject(chrome)
@@ -86,6 +98,14 @@ struct BrowserView: View {
                 DownloadsView()
             case .settings:
                 SettingsView()
+            case .site:
+                if let tab = tabs.selectedTab {
+                    SiteSettingsSheet(tab: tab)
+                }
+            case .reader:
+                if let article = chrome.readerArticle {
+                    ReaderView(article: article, onOpenLink: { url in openFromSheet(url) })
+                }
             case .share:
                 if let url = tabs.selectedTab?.url {
                     ChromeShareSheet(items: [url])

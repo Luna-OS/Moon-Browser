@@ -1340,6 +1340,46 @@ try {
   });
   await shot("07-history");
 
+  await check("a search from the address bar shows up under History → Searches", async () => {
+    const before = await stripIds();
+    await ui.evaluate(() =>
+      window.moonUI.command({
+        type: "navigate",
+        input: "luma moon e2e query",
+        disposition: "background",
+      }),
+    );
+    await waitFor(async () => (await stripIds()).length === before.length + 1, "the search's tab");
+    for (const id of await stripIds())
+      if (!before.includes(id))
+        await ui.evaluate((tabId) => window.moonUI.command({ type: "close", tabId }), Number(id));
+    const shown = await app.evaluate(async ({ webContents }) => {
+      const wc = webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().startsWith("moon://history"));
+      await wc.loadURL("moon://history/#searches");
+      for (let i = 0; i < 40; i++) {
+        const text = await wc.executeJavaScript("document.body.innerText");
+        if (text.includes("luma moon e2e query")) return true;
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      return wc.executeJavaScript("document.body.innerText");
+    });
+    if (shown !== true) throw new Error(`not listed: ${String(shown).slice(0, 300)}`);
+    // Removing it takes it off the list.
+    const left = await app.evaluate(async ({ webContents }) => {
+      const wc = webContents
+        .getAllWebContents()
+        .find((w) => w.getURL().startsWith("moon://history"));
+      return wc.executeJavaScript(`(async () => {
+        const list = await window.moon.invoke("searches.query", { text: "luma moon e2e" });
+        await window.moon.invoke("searches.remove", list.map((e) => e.time));
+        return (await window.moon.invoke("searches.query", { text: "luma moon e2e" })).length;
+      })()`);
+    });
+    if (left !== 0) throw new Error(`still there: ${left}`);
+  });
+
   await check("bookmarks and history import from Comet", async () => {
     const result = await app.evaluate(async ({ webContents }) => {
       const wc = webContents

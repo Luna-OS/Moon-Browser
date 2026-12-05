@@ -95,7 +95,7 @@ and their place as the default browser.
   once, renames it or moves things to another folder. Folders hold folders: *New folder in …*
   in a folder's menu, its right-click menu, the star's editor (`+`) and on `moon://bookmarks`. Show the bar or not — your choice: in the menu, on
   `moon://bookmarks`, in the star's editor, with a right-click on the bar or with `Ctrl Shift B`
-- History, downloads, find in page, zoom per site, print, full screen, developer tools
+- History of visited pages and of searches (History → Pages / Searches), downloads, find in page, zoom per site, print, full screen, developer tools
 - **Night and day themes** (or follow the system); websites follow along when they support dark
   mode
 - A new tab page with the **real moon phase** of today

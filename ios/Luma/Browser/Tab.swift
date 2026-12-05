@@ -18,6 +18,10 @@ final class Tab: NSObject, ObservableObject, Identifiable {
     @Published private(set) var snapshot: UIImage?
     @Published private(set) var loadError: TabLoadError?
     @Published private(set) var isDesktopSite: Bool = false
+    /// The page's zoom (1 = 100 %), remembered per site.
+    @Published private(set) var zoom: Double = 1
+    /// Whether the page shows a translation (until it navigates or "Show Original").
+    @Published private(set) var isTranslated: Bool = false
     @Published var pendingDialog: PageDialog? {
         didSet {
             // A dialog that is dropped without an answer must still release the page's JavaScript.
@@ -43,6 +47,8 @@ final class Tab: NSObject, ObservableObject, Identifiable {
     private var appliedRules: (generation: Int, allowlisted: Bool)?
     private var rulesGeneration = 0
     private var lastRecordedTitle: String = ""
+    /// The camera / microphone question Luma is asking, if any.
+    private var mediaPrompt: (alert: UIAlertController, cancel: () -> Void)?
     private var isTornDown = false
 
     /// Hosts that failed over HTTPS and were continued over HTTP by the user (this session only).
@@ -123,6 +129,16 @@ final class Tab: NSObject, ObservableObject, Identifiable {
     func loadInput(_ text: String) {
         let settings = AppSettings.shared
         guard let result = Omnibox.resolve(text, engine: settings.searchEngine, bangs: settings.bangs) else { return }
+        if !isPrivate {
+            switch result {
+            case .search(let url, let query):
+                SearchHistoryStore.shared.record(query: query, engine: settings.searchEngine.name, url: url.absoluteString)
+            case .bang(let url, let query, let name):
+                SearchHistoryStore.shared.record(query: query, engine: name, url: url.absoluteString)
+            case .url:
+                break
+            }
+        }
         load(result.destination)
     }
 
@@ -184,6 +200,80 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         }
     }
 
+    // MARK: - Text size
+
+    func zoomIn() { setZoom(SitePreferences.nextZoom(from: zoom, larger: true)) }
+    func zoomOut() { setZoom(SitePreferences.nextZoom(from: zoom, larger: false)) }
+    func resetZoom() { setZoom(1) }
+
+    /// Sets the page's zoom and remembers it for the site.
+    func setZoom(_ value: Double) {
+        guard let current = url, Tab.isHTTP(current) else { return }
+        SitePreferences.shared.setZoom(value, host: current.host, isPrivate: isPrivate)
+        applyZoom()
+    }
+
+    /// Brings the zoom in line with what is remembered for the page's site.
+    func applyZoom() {
+        let host = webViewStorage?.url?.host ?? url?.host
+        let wanted = SitePreferences.shared.zoom(for: host, isPrivate: isPrivate)
+        if zoom != wanted { zoom = wanted }
+        if let wv = webViewStorage, abs(Double(wv.pageZoom) - wanted) > 0.001 {
+            wv.pageZoom = CGFloat(wanted)
+        }
+    }
+
+    // MARK: - Reader view
+
+    /// The page's article for the reader view; `nil` when the page has none.
+    func readerArticle() async -> ReaderArticle? {
+        guard let wv = webViewStorage, let current = wv.url, Tab.isHTTP(current), loadError == nil else { return nil }
+        let result = await evaluate(ReaderArticle.extractionScript, in: wv)
+        return ReaderArticle.parse(result, url: current)
+    }
+
+    // MARK: - Translation
+
+    /// The page's text pieces to translate (remembered on the page, by position).
+    func translatableTexts() async -> [String] {
+        guard let wv = webViewStorage, wv.url != nil, loadError == nil else { return [] }
+        guard let json = await evaluate(PageScripts.translateCollect, in: wv) as? String,
+              let data = json.data(using: .utf8),
+              let texts = try? JSONSerialization.jsonObject(with: data) as? [String] else { return [] }
+        return texts
+    }
+
+    /// Puts translations (by position, `nil` where there is none yet) into the page.
+    func applyTranslations(_ translations: [String?]) async {
+        guard let wv = webViewStorage else { return }
+        let values: [Any] = translations.map { $0 ?? NSNull() }
+        _ = await callAsync(PageScripts.translateApply, arguments: ["t": values], in: wv)
+        if translations.contains(where: { $0 != nil }) { isTranslated = true }
+    }
+
+    func showOriginal() {
+        isTranslated = false
+        guard let wv = webViewStorage else { return }
+        Task { _ = await callAsync(PageScripts.translateRestore, arguments: [:], in: wv) }
+    }
+
+    /// Runs a script in Luma's own script world, out of the page's reach.
+    private func evaluate(_ script: String, in wv: WKWebView) async -> Any? {
+        await withCheckedContinuation { continuation in
+            wv.evaluateJavaScript(script, in: nil, in: .defaultClient) { result in
+                continuation.resume(returning: try? result.get())
+            }
+        }
+    }
+
+    private func callAsync(_ body: String, arguments: [String: Any], in wv: WKWebView) async -> Any? {
+        await withCheckedContinuation { continuation in
+            wv.callAsyncJavaScript(body, arguments: arguments, in: nil, in: .defaultClient) { result in
+                continuation.resume(returning: try? result.get())
+            }
+        }
+    }
+
     func find(_ text: String, backwards: Bool) {
         guard let wv = webViewStorage, !text.isEmpty else { return }
         let configuration = WKFindConfiguration()
@@ -242,6 +332,11 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         pendingDialog = nil
         for cancel in dialogCancels.values { cancel() }
         dialogCancels.removeAll()
+        if let prompt = mediaPrompt {
+            mediaPrompt = nil
+            prompt.alert.dismiss(animated: false)
+            prompt.cancel()
+        }
         NotificationCenter.default.removeObserver(self)
         cancellables.removeAll()
         for observation in observations { observation.invalidate() }
@@ -385,6 +480,15 @@ final class Tab: NSObject, ObservableObject, Identifiable {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.installUserScripts() }
             .store(in: &cancellables)
+        // Per-site settings: blocked locations take effect on the next load,
+        // the zoom at once.
+        SitePreferences.shared.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.installUserScripts()
+                self?.applyZoom()
+            }
+            .store(in: &cancellables)
         settings.$blockPopups
             .dropFirst()
             .receive(on: DispatchQueue.main)
@@ -425,6 +529,10 @@ final class Tab: NSObject, ObservableObject, Identifiable {
               } catch (e) {}
             })();
             """
+            controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
+        let blocked = SitePreferences.shared.locationBlockedSites(isPrivate: isPrivate)
+        if let source = PageScripts.locationBlock(sites: blocked) {
             controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
     }
@@ -755,6 +863,8 @@ extension Tab: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         upgradedFrom = nil
         lastRecordedTitle = ""
+        isTranslated = false
+        applyZoom()
         if loadError != nil { loadError = nil }
         syncState()
     }
@@ -850,8 +960,56 @@ extension Tab: WKUIDelegate {
                  initiatedByFrame frame: WKFrameInfo,
                  type: WKMediaCaptureType,
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        // Let the system ask the person each time a site wants the camera or microphone.
-        decisionHandler(.prompt)
+        let host = origin.host
+        let kinds: [SitePermission]
+        switch type {
+        case .camera: kinds = [.camera]
+        case .microphone: kinds = [.microphone]
+        default: kinds = [.camera, .microphone]
+        }
+        let decisions = kinds.map { SitePreferences.shared.decision($0, host: host, isPrivate: isPrivate) }
+        if decisions.contains(.block) {
+            decisionHandler(.deny)
+        } else if decisions.allSatisfy({ $0 == .allow }) {
+            decisionHandler(.grant)
+        } else {
+            askForMedia(host: host, kinds: kinds, decisionHandler: decisionHandler)
+        }
+    }
+
+    /// Luma's own question, so that the answer can be remembered for the site
+    /// (Settings → Websites, or the menu's Website Settings, change it later).
+    private func askForMedia(host: String,
+                             kinds: [SitePermission],
+                             decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        guard mediaPrompt == nil, let presenter = topViewController() else {
+            decisionHandler(.prompt)
+            return
+        }
+        let token = BrowserDialogToken()
+        let answer: (WKPermissionDecision, SiteDecision?) -> Void = { [weak self] decision, remember in
+            guard token.claim() else { return }
+            if let self {
+                self.mediaPrompt = nil
+                if let remember {
+                    for kind in kinds {
+                        SitePreferences.shared.setDecision(remember, for: kind, host: host, isPrivate: self.isPrivate)
+                    }
+                }
+            }
+            decisionHandler(decision)
+        }
+        let what = kinds.map { $0.label.lowercased() }.joined(separator: " and ")
+        let site = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        let alert = UIAlertController(title: "“\(site)” wants to use your \(what)",
+                                      message: nil,
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Allow", style: .default) { _ in answer(.grant, nil) })
+        alert.addAction(UIAlertAction(title: "Always Allow on This Site", style: .default) { _ in answer(.grant, .allow) })
+        alert.addAction(UIAlertAction(title: "Don’t Allow", style: .cancel) { _ in answer(.deny, nil) })
+        alert.addAction(UIAlertAction(title: "Never on This Site", style: .destructive) { _ in answer(.deny, .block) })
+        mediaPrompt = (alert, { answer(.deny, nil) })
+        presenter.present(alert, animated: true)
     }
 
     func webView(_ webView: WKWebView,

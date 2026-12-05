@@ -3,7 +3,7 @@ import UIKit
 
 /// The sheets the browser chrome can present (Area D pages + the share sheet).
 enum ChromeSheet: String, Identifiable {
-    case bookmarks, history, downloads, settings, share
+    case bookmarks, history, downloads, settings, share, site, reader
     var id: String { rawValue }
 }
 
@@ -15,6 +15,12 @@ final class BrowserChromeModel: ObservableObject {
     @Published var sheet: ChromeSheet?
     @Published var showsTabSwitcher = false
     @Published var showsFindBar = false
+    /// The article the reader view shows.
+    @Published var readerArticle: ReaderArticle?
+    /// A short message for the person (an alert), e.g. "no article here".
+    @Published var notice: String?
+    /// Counts up for each "Translate Page" (the translation host reacts to it).
+    @Published var translateRequest = 0
 
     // MARK: Address bar
 
@@ -90,6 +96,25 @@ final class BrowserChromeModel: ObservableObject {
     func closeFind(tab: Tab?) {
         tab?.clearFind()
         showsFindBar = false
+    }
+
+    // MARK: Reader view and translation
+
+    func openReader(tab: Tab) {
+        isEditingAddress = false
+        Task { @MainActor in
+            if let article = await tab.readerArticle() {
+                readerArticle = article
+                sheet = .reader
+            } else {
+                notice = "There is no article on this page to show in the reader view."
+            }
+        }
+    }
+
+    func translate(tab: Tab) {
+        isEditingAddress = false
+        translateRequest += 1
     }
 
     // MARK: Sheets

@@ -488,6 +488,12 @@ export class Browser {
    * address many times a second would otherwise have every New Tab page
    * work out its top sites as often.
    */
+  /** A search from the address bar or the New Tab page (normal windows only). */
+  recordSearch(query: string, engine: string, url: string): void {
+    this.profile.recordSearch(query, engine, url);
+    this.notifyInternal("history");
+  }
+
   notifyInternal(event: InternalEvent): void {
     const recent = this.notified.get(event);
     if (recent) {

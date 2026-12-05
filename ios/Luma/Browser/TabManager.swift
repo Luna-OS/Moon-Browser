@@ -92,6 +92,7 @@ final class TabManager: ObservableObject {
         tab.teardown()
         if tab.isPrivate, privateTabs.isEmpty {
             privateStore = nil
+            SitePreferences.shared.clearPrivate()
         }
         guard wasSelected else { return }
         let remaining = tab.isPrivate ? privateTabs : tabs
@@ -119,6 +120,7 @@ final class TabManager: ObservableObject {
         }
         if isPrivate {
             privateStore = nil
+            SitePreferences.shared.clearPrivate()
         }
         if isPrivate == isPrivateMode {
             newTab(isPrivate: isPrivate, select: true)
@@ -242,6 +244,7 @@ final class TabManager: ObservableObject {
     func clearBrowsingData(history: Bool, websiteData: Bool) async {
         if history {
             HistoryStore.shared.clear(since: nil)
+            SearchHistoryStore.shared.clear(since: nil)
         }
         if websiteData {
             let types = WKWebsiteDataStore.allWebsiteDataTypes()
@@ -304,6 +307,7 @@ final class TabManager: ObservableObject {
             tab.teardown()
         }
         privateStore = nil
+        SitePreferences.shared.clearPrivate()
     }
 
     private static func isRestorable(_ url: URL) -> Bool {
