@@ -57,6 +57,14 @@ platform :ios do
       )
       certificate_id = lane_context[SharedValues::CERT_CERTIFICATE_ID]
 
+      # Profiles of earlier runs were made for certificates revoked since:
+      # they go, so the name is free again and nothing piles up.
+      Spaceship::ConnectAPI::Profile.all.each do |profile|
+        next unless profile.name.start_with?(PROFILE_NAME)
+        profile.delete!
+        UI.message("Removed the old provisioning profile '#{profile.name}'.")
+      end
+
       get_provisioning_profile(
         api_key: api_key,
         app_identifier: BUNDLE_ID,
@@ -64,6 +72,8 @@ platform :ios do
         provisioning_name: PROFILE_NAME,
         force: true
       )
+      # The name the profile really got (Apple may add a number to it).
+      profile_name = lane_context[SharedValues::SIGH_NAME] || PROFILE_NAME
 
       build_app(
         project: "Luma.xcodeproj",
@@ -76,12 +86,12 @@ platform :ios do
           "DEVELOPMENT_TEAM=#{ENV.fetch('APPLE_TEAM_ID')}",
           "CODE_SIGN_STYLE=Manual",
           "CODE_SIGN_IDENTITY='Apple Distribution'",
-          "PROVISIONING_PROFILE_SPECIFIER='#{PROFILE_NAME}'",
+          "PROVISIONING_PROFILE_SPECIFIER='#{profile_name}'",
           "CURRENT_PROJECT_VERSION=#{ENV.fetch('BUILD_NUMBER')}"
         ].join(" "),
         export_options: {
           signingStyle: "manual",
-          provisioningProfiles: { BUNDLE_ID => PROFILE_NAME }
+          provisioningProfiles: { BUNDLE_ID => profile_name }
         }
       )
 
