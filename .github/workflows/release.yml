@@ -229,7 +229,6 @@ jobs:
             dist/mac/checksums-mac.txt
             scripts/update-mac.sh
 
-
   # Luma for Android: android-release.yml builds the signed APK and attaches
   # it to the release just published.
   android:
