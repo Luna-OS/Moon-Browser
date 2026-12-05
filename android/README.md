@@ -53,7 +53,8 @@ The release workflow signs the APK with the release key. It reads four repositor
 | `ANDROID_KEY_ALIAS`         | the key's alias                            |
 | `ANDROID_KEY_PASSWORD`      | the key's password                         |
 
-Without them, a release goes out without an APK. Keep the keystore safe: Android only installs an
+Without them, a release goes out without an APK. To add the APK to an existing release, start the
+**Android release** workflow under *Actions* with its tag. Keep the keystore safe: Android only installs an
 update signed with the same key as the installed app.
 
 The version is `lumaVersion` in `app/build.gradle.kts`. The version code follows from it.
