@@ -1,0 +1,374 @@
+package io.lunaos.luma
+
+import android.Manifest
+import android.app.Activity
+import android.app.SearchManager
+import android.app.UiModeManager
+import android.app.role.RoleManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import io.lunaos.luma.browser.BrowserHost
+import io.lunaos.luma.browser.LinkMenu
+import io.lunaos.luma.browser.SitePrompt
+import io.lunaos.luma.browser.TabManager
+import io.lunaos.luma.data.ThemeChoice
+import io.lunaos.luma.ui.BookmarksPage
+import io.lunaos.luma.ui.BrowserScreen
+import io.lunaos.luma.ui.ChromeState
+import io.lunaos.luma.ui.HistoryPage
+import io.lunaos.luma.ui.LumaTheme
+import io.lunaos.luma.ui.Overlay
+import io.lunaos.luma.ui.SettingsPage
+import io.lunaos.luma.ui.TabSwitcher
+
+class MainActivity : ComponentActivity(), BrowserHost {
+    private lateinit var manager: TabManager
+    private val chrome = ChromeState()
+
+    private var customView by mutableStateOf<View?>(null)
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var sitePrompt by mutableStateOf<SitePrompt?>(null)
+    private var linkMenu by mutableStateOf<LinkMenu?>(null)
+    private var isDefaultBrowser by mutableStateOf(false)
+    private var askDefaultOnStart by mutableStateOf(false)
+
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingGrant: ((Boolean) -> Unit)? = null
+
+    private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+        fileCallback = null
+    }
+
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        pendingGrant?.invoke(granted.values.isNotEmpty() && granted.values.any { it })
+        pendingGrant = null
+    }
+
+    private val defaultBrowserRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        refreshDefaultBrowser()
+    }
+
+    override val activity: Activity get() = this
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        val app = LumaApp.instance
+        manager = TabManager(this)
+        manager.restoreSession()
+        refreshDefaultBrowser()
+        val prefs = getSharedPreferences("state", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("askedDefaultBrowser", false)) {
+            prefs.edit().putBoolean("askedDefaultBrowser", true).apply()
+            askDefaultOnStart = !isDefaultBrowser
+        }
+        handleIntent(intent)
+
+        setContent {
+            val settings = app.settings
+            LaunchedEffect(settings.theme) { applyNightMode(settings.theme) }
+            LumaTheme(settings.theme) {
+                Box(Modifier.fillMaxSize()) {
+                    BackHandler(enabled = chrome.overlay == Overlay.NONE) { onBack() }
+                    BrowserScreen(manager, chrome, onShare = ::share, onMakeDefault = ::makeDefaultBrowser, isDefaultBrowser = isDefaultBrowser)
+                    when (chrome.overlay) {
+                        Overlay.TABS -> TabSwitcher(manager, chrome)
+                        Overlay.BOOKMARKS -> BookmarksPage(manager) { chrome.overlay = Overlay.NONE }
+                        Overlay.HISTORY -> HistoryPage(manager) { chrome.overlay = Overlay.NONE }
+                        Overlay.SETTINGS -> SettingsPage(
+                            manager, isDefaultBrowser, ::makeDefaultBrowser,
+                            onOpenUrl = { manager.newTab(url = it) },
+                        ) { chrome.overlay = Overlay.NONE }
+                        Overlay.NONE -> Unit
+                    }
+                    customView?.let { view ->
+                        BackHandler { hideCustomView() }
+                        AndroidView(
+                            factory = { context ->
+                                FrameLayout(context).apply {
+                                    setBackgroundColor(android.graphics.Color.BLACK)
+                                    (view.parent as? ViewGroup)?.removeView(view)
+                                    addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize().background(Color.Black),
+                        )
+                    }
+                }
+                sitePrompt?.let { prompt -> SitePermissionDialog(prompt) }
+                linkMenu?.let { menu -> LinkMenuDialog(menu) }
+                if (askDefaultOnStart) {
+                    AlertDialog(
+                        onDismissRequest = { askDefaultOnStart = false },
+                        title = { Text("Make Luma your default browser?") },
+                        text = { Text("Links from WhatsApp, mail and other apps then open in Luma, with Luma Shield blocking ads and trackers.") },
+                        confirmButton = {
+                            TextButton(onClick = { askDefaultOnStart = false; makeDefaultBrowser() }) { Text("Set as Default") }
+                        },
+                        dismissButton = { TextButton(onClick = { askDefaultOnStart = false }) { Text("Not Now") } },
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshDefaultBrowser()
+        manager.selectedTab?.webView?.onResume()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        manager.saveSession()
+        LumaApp.instance.flushStores()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        manager.destroy()
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        when (intent.action) {
+            Intent.ACTION_VIEW -> {
+                val data = intent.dataString ?: return
+                if (data.startsWith("http://") || data.startsWith("https://")) manager.openExternal(data)
+            }
+            Intent.ACTION_WEB_SEARCH, Intent.ACTION_SEARCH -> {
+                val query = intent.getStringExtra(SearchManager.QUERY)?.takeIf { it.isNotBlank() } ?: return
+                val tab = manager.newTab(private = false)
+                manager.loadInput(tab, query)
+            }
+            Intent.ACTION_SEND -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotEmpty() } ?: return
+                val url = Regex("https?://\\S+").find(text)?.value
+                val tab = manager.newTab(private = false)
+                if (url != null) manager.load(tab, url) else manager.loadInput(tab, text)
+            }
+        }
+        chrome.overlay = Overlay.NONE
+    }
+
+    private fun onBack() {
+        val tab = manager.selectedTab ?: return
+        when {
+            tab.canGoBack || tab.loadError != null && tab.webView?.url != null -> manager.goBack(tab)
+            manager.isFromElsewhere(tab) -> {
+                manager.close(tab)
+                moveTaskToBack(true)
+            }
+            else -> moveTaskToBack(true)
+        }
+    }
+
+    // region Default browser
+
+    private fun refreshDefaultBrowser() {
+        isDefaultBrowser = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = getSystemService(RoleManager::class.java)
+            roles?.isRoleHeld(RoleManager.ROLE_BROWSER) == true
+        } else {
+            false
+        }
+    }
+
+    private fun makeDefaultBrowser() {
+        val roles = getSystemService(RoleManager::class.java)
+        if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_BROWSER) && !roles.isRoleHeld(RoleManager.ROLE_BROWSER)) {
+            runCatching { defaultBrowserRequest.launch(roles.createRequestRoleIntent(RoleManager.ROLE_BROWSER)) }
+                .onSuccess { return }
+        }
+        // Some phones only offer it in their settings.
+        runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+            .onFailure { notify("Choose Luma under Settings → Apps → Default apps → Browser.") }
+    }
+
+    // endregion
+
+    private fun applyNightMode(theme: ThemeChoice) {
+        // WebView pages follow the app's night mode (prefers-color-scheme).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val modes = getSystemService(UiModeManager::class.java) ?: return
+            val mode = when (theme) {
+                ThemeChoice.DARK -> UiModeManager.MODE_NIGHT_YES
+                ThemeChoice.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                ThemeChoice.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+            }
+            modes.setApplicationNightMode(mode)
+        }
+    }
+
+    private fun share(url: String, title: String) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, url)
+            putExtra(Intent.EXTRA_SUBJECT, title)
+        }
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    // region BrowserHost
+
+    override fun showCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
+        if (customView != null) {
+            callback.onCustomViewHidden()
+            return
+        }
+        customView = view
+        customViewCallback = callback
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    override fun hideCustomView() {
+        val callback = customViewCallback
+        customView = null
+        customViewCallback = null
+        WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        callback?.onCustomViewHidden()
+    }
+
+    override fun askSitePermission(prompt: SitePrompt) {
+        sitePrompt?.answer?.invoke(false)
+        sitePrompt = prompt
+    }
+
+    override fun chooseFiles(params: WebChromeClient.FileChooserParams, callback: ValueCallback<Array<Uri>>): Boolean {
+        fileCallback?.onReceiveValue(null)
+        fileCallback = callback
+        return runCatching { fileChooser.launch(params.createIntent()); true }.getOrElse {
+            fileCallback = null
+            callback.onReceiveValue(null)
+            false
+        }
+    }
+
+    override fun showLinkMenu(menu: LinkMenu) {
+        linkMenu = menu
+    }
+
+    override fun notify(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    // endregion
+
+    @androidx.compose.runtime.Composable
+    private fun SitePermissionDialog(prompt: SitePrompt) {
+        val what = prompt.kinds.joinToString(" and ") { if (it == "location") "location" else it }
+        fun finish(allowed: Boolean) {
+            sitePrompt = null
+            if (!allowed) {
+                prompt.answer(false)
+                return
+            }
+            val needed = prompt.kinds.flatMap {
+                when (it) {
+                    "camera" -> listOf(Manifest.permission.CAMERA)
+                    "microphone" -> listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.MODIFY_AUDIO_SETTINGS)
+                    else -> listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                }
+            }
+            val missing = needed.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+            if (missing.isEmpty()) {
+                prompt.answer(true)
+            } else {
+                pendingGrant = prompt.answer
+                permissions.launch(missing.toTypedArray())
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { finish(false) },
+            title = { Text("“${prompt.host.removePrefix("www.")}” wants to use your $what") },
+            confirmButton = { TextButton(onClick = { finish(true) }) { Text("Allow") } },
+            dismissButton = { TextButton(onClick = { finish(false) }) { Text("Don’t Allow") } },
+        )
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun LinkMenuDialog(menu: LinkMenu) {
+        val close = { linkMenu = null }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text(menu.linkUrl ?: menu.imageUrl ?: "", maxLines = 2) },
+            text = {
+                Column {
+                    val link = menu.linkUrl
+                    if (link != null) {
+                        if (!menu.fromPrivate) {
+                            TextButton(onClick = { close(); manager.newTab(url = link, private = false, select = false); notify("Opened in a new tab") }) {
+                                Text("Open in New Tab")
+                            }
+                        }
+                        if (manager.privateTabsSupported) {
+                            TextButton(onClick = { close(); manager.newTab(url = link, private = true, select = !menu.fromPrivate) }) {
+                                Text(if (menu.fromPrivate) "Open in New Private Tab" else "Open in Private Tab")
+                            }
+                        }
+                        TextButton(onClick = { close(); copy(link) }) { Text("Copy Link") }
+                        TextButton(onClick = { close(); share(link, link) }) { Text("Share Link") }
+                    }
+                    val image = menu.imageUrl
+                    if (image != null && (image.startsWith("http://") || image.startsWith("https://"))) {
+                        TextButton(onClick = { close(); manager.newTab(url = image, private = menu.fromPrivate) }) { Text("Open Image") }
+                        TextButton(onClick = { close(); manager.download(image, null, null, null, manager.selectedTab) }) {
+                            Text("Save Image")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = close) { Text("Cancel") } },
+        )
+    }
+
+    private fun copy(text: String) {
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        clipboard?.setPrimaryClip(ClipData.newPlainText("Link", text))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) notify("Link copied")
+    }
+}
