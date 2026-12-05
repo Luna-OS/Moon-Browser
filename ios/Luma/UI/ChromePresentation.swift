@@ -119,6 +119,16 @@ struct ChromeKeyboardShortcuts: View {
                 if tab.url != nil { chrome.openFind() }
             }
             .keyboardShortcut("f", modifiers: .command)
+            Button("Larger Text") { tab.zoomIn() }
+                .keyboardShortcut("+", modifiers: .command)
+            Button("Smaller Text") { tab.zoomOut() }
+                .keyboardShortcut("-", modifiers: .command)
+            Button("Actual Size") { tab.resetZoom() }
+                .keyboardShortcut("0", modifiers: .command)
+            Button("Reader View") {
+                if tab.url != nil { chrome.openReader(tab: tab) }
+            }
+            .keyboardShortcut("r", modifiers: [.command, .shift])
             Button("Back") {
                 if tab.canGoBack { tab.goBack() }
             }

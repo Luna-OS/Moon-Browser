@@ -14,6 +14,16 @@ struct SettingsView: View {
                 SettingsSearchSection()
                 SettingsShieldSection()
                 SettingsPrivacySection()
+                Section {
+                    NavigationLink {
+                        SiteListView()
+                    } label: {
+                        Label("Websites", systemImage: "globe")
+                            .foregroundStyle(Color.lumaText)
+                    }
+                } footer: {
+                    Text("Text size and permissions you set for single sites.")
+                }
                 SettingsTabsSection()
                 SettingsDefaultBrowserSection()
                 SettingsAboutSection()

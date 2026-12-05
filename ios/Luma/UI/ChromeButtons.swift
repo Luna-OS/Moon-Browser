@@ -141,6 +141,57 @@ struct ChromeMenuButton: View {
             }
             .disabled(pageURL == nil)
             Button {
+                chrome.openReader(tab: tab)
+            } label: {
+                Label("Reader View", systemImage: "doc.plaintext")
+            }
+            .disabled(pageURL == nil)
+            if #available(iOS 18.0, *) {
+                if tab.isTranslated {
+                    Button {
+                        tab.showOriginal()
+                    } label: {
+                        Label("Show Original", systemImage: "character.bubble")
+                    }
+                } else {
+                    Button {
+                        chrome.translate(tab: tab)
+                    } label: {
+                        Label("Translate Page", systemImage: "character.bubble")
+                    }
+                    .disabled(pageURL == nil)
+                }
+            }
+            ControlGroup {
+                Button {
+                    tab.zoomOut()
+                } label: {
+                    Label("Smaller", systemImage: "textformat.size.smaller")
+                }
+                .disabled(tab.zoom <= SitePreferences.zoomSteps.first! + 0.001)
+                Button {
+                    tab.resetZoom()
+                } label: {
+                    Text("\(Int((tab.zoom * 100).rounded())) %")
+                }
+                Button {
+                    tab.zoomIn()
+                } label: {
+                    Label("Larger", systemImage: "textformat.size.larger")
+                }
+                .disabled(tab.zoom >= SitePreferences.zoomSteps.last! - 0.001)
+            } label: {
+                Text("Text Size")
+            }
+            .menuActionDismissBehavior(.disabled)
+            .disabled(pageURL == nil)
+            Button {
+                chrome.present(.site)
+            } label: {
+                Label("Website Settings", systemImage: "slider.horizontal.3")
+            }
+            .disabled(pageURL == nil)
+            Button {
                 tab.setDesktopSite(!tab.isDesktopSite)
             } label: {
                 Label(tab.isDesktopSite ? "Request Mobile Site" : "Request Desktop Site",
