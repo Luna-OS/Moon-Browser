@@ -193,12 +193,14 @@ export function quarantineMark(now: number, id: string): string {
 }
 
 /**
- * Whether a filter that matched a page itself should block the whole page,
- * like uBlock Origin's "strict blocking": only rules that name a whole
- * host (||bad.example^) or explicitly target documents ($document) do.
- * A generic rule like "/ads/" must not block a page whose path contains it.
+ * Whether a filter that matched a page itself should block the whole page:
+ * only rules that explicitly target documents ($document, $doc, $all), as
+ * uBlock Origin's badware and scam lists write them. Rules that only name a
+ * host (||tracker.example^), the bulk of the ad, tracker and telemetry
+ * lists, block that host's requests inside pages; opening it from a link
+ * (an ad click, a newsletter's tracked link) still works. A generic rule
+ * like "/ads/" never blocks a page whose path contains it.
  */
 export function blocksWholePage(rule: string): boolean {
-  if (/^\|\|[^/^*|$]+(?:\^|\|)?(?:\$|$)/.test(rule)) return true;
   return /\$(?:[^$]*,)?(?:document|doc|all)(?:,|$)/.test(rule);
 }

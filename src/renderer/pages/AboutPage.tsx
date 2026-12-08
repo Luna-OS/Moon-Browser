@@ -66,6 +66,12 @@ const CREDITS: { name: string; url: string; what: string; license: string }[] = 
     license: "McRae GPL",
   },
   {
+    name: "HaGeZi DNS Blocklists",
+    url: "https://github.com/hagezi/dns-blocklists",
+    what: "ad, tracking and telemetry server list",
+    license: "GPL-3.0",
+  },
+  {
     name: "tldts",
     url: "https://github.com/remusao/tldts",
     what: "the Public Suffix List for telling sites apart",

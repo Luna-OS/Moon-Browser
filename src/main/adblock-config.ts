@@ -5,6 +5,12 @@
  * Peter Lowe's list — "unbiased" in Helium's words: no "acceptable ads"
  * exceptions for anyone. They are fetched from the Ghostery adblocker's
  * mirror of the upstream lists (a stable copy on GitHub).
+ *
+ * HaGeZi's Multi PRO list adds the ad, tracking and telemetry servers the
+ * browser lists miss (Yahoo, Yandex, TikTok, Unity ads, phone makers'
+ * telemetry). It only lists whole hosts; Luma blocks their requests inside
+ * pages but doesn't stop a page on them (see blocksWholePage), so links
+ * through them still open.
  */
 const MIRROR =
   "https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets";
@@ -38,6 +44,10 @@ export const FILTER_LISTS: readonly FilterList[] = [
   { name: "EasyList", url: `${MIRROR}/easylist/easylist.txt` },
   { name: "EasyPrivacy", url: `${MIRROR}/easylist/easyprivacy.txt` },
   { name: "Peter Lowe's list", url: `${MIRROR}/peter-lowe/serverlist.txt` },
+  {
+    name: "HaGeZi's Multi PRO",
+    url: "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt",
+  },
   { name: "EasyList Cookie", url: `${MIRROR}/easylist/easylist-cookie.txt`, annoyance: true },
   {
     name: "uBlock filters – Cookie notices",
@@ -55,7 +65,7 @@ export const FILTER_LISTS: readonly FilterList[] = [
  * Luma's own fixes, after the lists. Bump the version when they
  * change: cached engines without them are then rebuilt at once.
  */
-export const MOON_FIXES_ID = "moon-fixes:1";
+export const MOON_FIXES_ID = "moon-fixes:2";
 export const MOON_FIXES = [
   // Netflix's player stops with error NSES-UHX when its own logging requests
   // fail. uBlock Origin blocks them but fakes their success with a scriptlet
@@ -63,6 +73,7 @@ export const MOON_FIXES = [
   "@@||netflix.com/log/$xhr,ping,other",
   "@@||logs.netflix.com^$xhr,ping,other",
   "@@||netflix.com/ichnaea/log$xhr,ping,other",
+  "@@||ichnaea.netflix.com^$xhr,ping,other",
   "@@||netflix.com/msl/playapi/cadmium/logblob/$xhr,ping,other",
 ].join("\n");
 

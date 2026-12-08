@@ -714,9 +714,11 @@ describe("security helpers", () => {
     expect(isDangerousFile("install.pkg")).toBe(true);
   });
 
-  it("blocks whole pages only for host rules and $document rules", () => {
-    expect(blocksWholePage("||malware.example^")).toBe(true);
-    expect(blocksWholePage("||malware.example^$third-party")).toBe(true);
+  it("blocks whole pages only for $document rules", () => {
+    expect(blocksWholePage("||malware.example^$doc")).toBe(true);
+    expect(blocksWholePage("||malware.example^$third-party,document")).toBe(true);
+    expect(blocksWholePage("||tracker.example^")).toBe(false);
+    expect(blocksWholePage("||tracker.example^$third-party")).toBe(false);
     expect(blocksWholePage("||site.example^/dl/$document")).toBe(true);
     expect(blocksWholePage("||scam.example^$all")).toBe(true);
     expect(blocksWholePage("/ads/index.$~xhr")).toBe(false);

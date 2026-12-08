@@ -234,9 +234,11 @@ if (shotsDir) await mkdir(shotsDir, { recursive: true });
   process.dlopen(shield, join(root, "out", "native", "shield.node"));
   const config = await readFile(join(root, "src", "main", "adblock-config.ts"), "utf8");
   const mirror = /const MIRROR =\s*"([^"]+)"/.exec(config)[1];
-  const lists = [...config.matchAll(/url: `\$\{MIRROR\}([^`]+)`(,\s*annoyance: true)?/g)]
-    .filter((m) => !m[2])
-    .map((m) => mirror + m[1]);
+  const lists = [
+    ...config.matchAll(/url: (?:`\$\{MIRROR\}([^`]+)`|"([^"]+)")(,\s*annoyance: true)?/g),
+  ]
+    .filter((m) => !m[3])
+    .map((m) => (m[1] ? mirror + m[1] : m[2]));
   lists.push(/MOON_FIXES_ID = "([^"]+)"/.exec(config)[1]);
   const engine = shield.exports.Engine.parse([
     {
