@@ -25,7 +25,8 @@ and their place as the default browser.
   Wikipedia, `!yt` YouTube, `!gh` GitHub, `!p` Perplexity — 60 of them, resolved locally.
 - **Luma Shield** — ads and trackers blocked with uBlock Origin's filter lists, EasyList,
   EasyPrivacy and Peter Lowe's list (no "acceptable ads" exceptions), including cosmetic filters
-  and scriptlets. Optional cookie-banner and annoyance lists. One click switches it off per site.
+  and scriptlets, on Brave's fast adblock-rust engine. Optional cookie-banner and annoyance lists.
+  One click switches it off per site.
 - **Import from Comet** — bookmarks (with their folders, just as they were) and history from
   Comet, Chrome, Brave, Edge, Helium, Vivaldi or any other Chromium browser, read directly from
   its profile folder — Chrome's bookmarks saved in your Google Account included
@@ -292,6 +293,9 @@ blocker, is built in.
 
 ## Development
 
+You need Node.js 22 and [Rust](https://rustup.rs): Luma Shield's engine (`native/shield`, Brave's
+adblock-rust) is a native module that `npm run build` and `npm test` compile.
+
 ```sh
 npm install
 npm run dev              # build and start Luma
@@ -322,6 +326,7 @@ src/
               extension manifests, the AI assistants and their tools' rules
 build/        icons, the Windows installer (theme, artwork, browser registration), the Mac
               entitlements and the packaging hooks (fuses, VMP signing)
+native/shield Luma Shield's engine: Brave's adblock-rust as a Node-API module (Rust)
 scripts/      build, end-to-end test (with a test extension in fixtures/), artwork rendering
 ```
 
@@ -329,7 +334,7 @@ scripts/      build, end-to-end test (with a test extension in fixtures/), artwo
 
 [Chromium](https://www.chromium.org) and [Electron](https://www.electronjs.org);
 [Helium](https://github.com/imputnet/helium) for the inspiration;
-the [Ghostery adblocker](https://github.com/ghostery/adblocker) engine (MPL-2.0) with the filter
+Brave's [adblock-rust](https://github.com/brave/adblock-rust) engine (MPL-2.0) with the filter
 lists of [uBlock Origin](https://github.com/uBlockOrigin/uAssets),
 [EasyList](https://easylist.to) and [Peter Lowe](https://pgl.yoyo.org/adservers/);
 [tldts](https://github.com/remusao/tldts) for the Public Suffix List;

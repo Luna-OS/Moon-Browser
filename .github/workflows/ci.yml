@@ -27,6 +27,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Luma Shield's engine (native/shield) is Rust, built by npm run build.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/shield
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
@@ -54,6 +58,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Luma Shield's engine (native/shield) is Rust, built by npm run build.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/shield
       - run: npm ci
       - run: npm run build
       - name: End-to-end test (Linux)
@@ -88,6 +96,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Luma Shield's engine (native/shield) is Rust, built by npm run build.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/shield
       - name: Install rpm tooling
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y rpm
@@ -118,6 +130,7 @@ jobs:
       - name: Smoke test (Linux)
         if: runner.os == 'Linux'
         run: |
+          test -f release/linux-unpacked/resources/app.asar.unpacked/out/native/shield.node
           xvfb-run -a release/linux-unpacked/moon-browser --no-sandbox > app.log 2>&1 &
           sleep 20
           if ! pgrep -f "release/linux-unpacked/moon-browser" > /dev/null; then
@@ -152,6 +165,9 @@ jobs:
             exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$plist")"
             codesign --verify --deep --strict --verbose=2 "$app"
             [ "$(lipo -archs "$exe")" = "${dir##*:}" ] || { echo "$exe is $(lipo -archs "$exe")"; exit 1; }
+            # Luma Shield's engine: one module for both architectures.
+            shield="$app/Contents/Resources/app.asar.unpacked/out/native/shield.node"
+            lipo -archs "$shield" | grep -q "${dir##*:}" || { echo "$shield lacks ${dir##*:}"; exit 1; }
             for key in NSCameraUsageDescription NSMicrophoneUsageDescription CFBundleURLTypes:0:CFBundleURLSchemes:1; do
               /usr/libexec/PlistBuddy -c "Print :$key" "$plist" > /dev/null || { echo "$key missing"; exit 1; }
             done
@@ -207,6 +223,8 @@ jobs:
           if (-not (Test-Path "$dir\moon-browser.exe")) { throw "not installed" }
           # koffi's native module, for Windows Hello in extensions (src/main/webauthn-win.ts).
           if (-not (Test-Path "$dir\resources\koffi\win32_x64\koffi.node")) { throw "koffi.node missing" }
+          # Luma Shield's engine (native/shield), outside the app archive.
+          if (-not (Test-Path "$dir\resources\app.asar.unpacked\out\native\shield.node")) { throw "shield.node missing" }
           if (-not (Registered)) { throw "not registered as a browser" }
           $command = (Get-ItemProperty "HKCU:\Software\Classes\MoonBrowserURL\shell\open\command")."(default)"
           if ($command -notlike '*" -- "%1"') { throw "unsafe link command: $command" }

@@ -1,0 +1,26 @@
+[package]
+name = "luma-shield"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Luma Shield: Brave's adblock-rust engine as a Node-API module"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "debug-info"] }
+napi = { version = "3", default-features = false, features = ["napi8"] }
+napi-derive = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+
+[build-dependencies]
+napi-build = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

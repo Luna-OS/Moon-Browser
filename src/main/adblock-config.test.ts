@@ -1,6 +1,6 @@
-import { FiltersEngine, Request } from "@ghostery/adblocker";
 import { describe, expect, it } from "vitest";
-import { ENGINE_CONFIG, MOON_FIXES } from "./adblock-config";
+import { FILTER_LISTS, isTrusted, MOON_FIXES } from "./adblock-config";
+import { shieldNative } from "./shield-native";
 
 // Rules from uBlock Origin's and EasyPrivacy's lists that block Netflix's logging.
 const LISTS = [
@@ -11,35 +11,34 @@ const LISTS = [
   "||doubleclick.net^",
 ].join("\n");
 
-const blocked = (engine: FiltersEngine, url: string, type: string) =>
-  engine.match(
-    Request.fromRawDetails({
-      url,
-      sourceUrl: "https://www.netflix.com/watch/1",
-      type: type as never,
-    }),
-  ).match;
+const { Engine } = shieldNative();
+const parse = (...texts: string[]) => Engine.parse(texts.map((text) => ({ text, trusted: true })));
+const blocked = (engine: ReturnType<typeof parse>, url: string, type: string) =>
+  engine.check(url, "https://www.netflix.com/watch/1", type).block;
 
 describe("Luma's own blocker fixes", () => {
-  const engine = FiltersEngine.parse(`${LISTS}\n${MOON_FIXES}`, ENGINE_CONFIG);
+  const engine = parse(LISTS, MOON_FIXES);
 
   it("let Netflix's player log, so it doesn't stop with NSES-UHX", () => {
-    expect(blocked(engine, "https://www.netflix.com/log/www/cl/2", "xmlhttprequest")).toBe(false);
-    expect(blocked(engine, "https://logs.netflix.com/log/wwwhead/cl/2", "xmlhttprequest")).toBe(
+    expect(blocked(engine, "https://www.netflix.com/log/www/cl/2", "xhr")).toBe(false);
+    expect(blocked(engine, "https://logs.netflix.com/log/wwwhead/cl/2", "xhr")).toBe(false);
+    expect(blocked(engine, "https://www.netflix.com/ichnaea/log/x", "ping")).toBe(false);
+    expect(blocked(engine, "https://www.netflix.com/msl/playapi/cadmium/logblob/1", "xhr")).toBe(
       false,
     );
-    expect(blocked(engine, "https://www.netflix.com/ichnaea/log/x", "ping")).toBe(false);
-    expect(
-      blocked(engine, "https://www.netflix.com/msl/playapi/cadmium/logblob/1", "xmlhttprequest"),
-    ).toBe(false);
   });
 
   it("still block everything else", () => {
     expect(blocked(engine, "https://ad.doubleclick.net/x.js", "script")).toBe(true);
     // Without the fixes, the same lists block Netflix's logging.
-    const plain = FiltersEngine.parse(LISTS, ENGINE_CONFIG);
-    expect(blocked(plain, "https://logs.netflix.com/log/wwwhead/cl/2", "xmlhttprequest")).toBe(
-      true,
+    expect(blocked(parse(LISTS), "https://logs.netflix.com/log/wwwhead/cl/2", "xhr")).toBe(true);
+  });
+});
+
+describe("filter lists", () => {
+  it("trust only uBlock Origin's own lists with trusted scriptlets", () => {
+    expect(FILTER_LISTS.filter(isTrusted).map((l) => l.name)).toEqual(
+      FILTER_LISTS.filter((l) => l.name.startsWith("uBlock")).map((l) => l.name),
     );
   });
 });

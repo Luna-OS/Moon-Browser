@@ -4,7 +4,7 @@
  * The lists are uBlock Origin's own lists plus EasyList, EasyPrivacy and
  * Peter Lowe's list — "unbiased" in Helium's words: no "acceptable ads"
  * exceptions for anyone. They are fetched from the Ghostery adblocker's
- * mirror of the upstream lists, which the engine is tested against.
+ * mirror of the upstream lists (a stable copy on GitHub).
  */
 const MIRROR =
   "https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets";
@@ -13,6 +13,14 @@ export interface FilterList {
   name: string;
   url: string;
   annoyance?: boolean;
+}
+
+/**
+ * uBlock Origin's own lists may use its "trusted" scriptlets (setting
+ * cookies and the like), as in uBlock Origin; the others may not.
+ */
+export function isTrusted(list: FilterList): boolean {
+  return list.url.includes("/ublock-origin/");
 }
 
 export const FILTER_LISTS: readonly FilterList[] = [
@@ -64,18 +72,3 @@ export const RESOURCES_URL = `${MIRROR}/ublock-origin/resources.json`;
 export function listsFor(annoyances: boolean): FilterList[] {
   return FILTER_LISTS.filter((l) => annoyances || !l.annoyance);
 }
-
-export const ENGINE_CONFIG = {
-  loadNetworkFilters: true,
-  loadCosmeticFilters: true,
-  loadGenericCosmeticsFilters: true,
-  loadCSPFilters: true,
-  loadExceptionFilters: true,
-  loadPreprocessors: true,
-  enableMutationObserver: true,
-  enableHtmlFiltering: false,
-  loadExtendedSelectors: false,
-  guessRequestTypeFromUrl: false,
-  enableCompression: false,
-  integrityCheck: true,
-};

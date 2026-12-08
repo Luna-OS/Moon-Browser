@@ -198,11 +198,7 @@ export function quarantineMark(now: number, id: string): string {
  * host (||bad.example^) or explicitly target documents ($document) do.
  * A generic rule like "/ads/" must not block a page whose path contains it.
  */
-export function blocksWholePage(filter: {
-  hostnameAnchored: boolean;
-  pattern: string;
-  text: string;
-}): boolean {
-  if (filter.hostnameAnchored && filter.pattern === "") return true;
-  return /\$(?:[^$]*,)?(?:document|doc|all)(?:,|$)/.test(filter.text);
+export function blocksWholePage(rule: string): boolean {
+  if (/^\|\|[^/^*|$]+(?:\^|\|)?(?:\$|$)/.test(rule)) return true;
+  return /\$(?:[^$]*,)?(?:document|doc|all)(?:,|$)/.test(rule);
 }

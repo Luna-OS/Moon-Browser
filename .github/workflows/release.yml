@@ -19,6 +19,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Luma Shield's engine (native/shield) is Rust, built by npm run build.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/shield
       # The installed browsers look for updates under this tag, so it must
       # name the version they are built with.
       - name: Check the version
@@ -60,6 +64,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Luma Shield's engine (native/shield) is Rust, built by npm run build.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/shield
       - run: npm ci
       - run: npm run build
 
@@ -109,6 +117,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Luma Shield's engine (native/shield) is Rust, built by npm run build.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/shield
       - run: npm ci
       - run: npm run build
 
