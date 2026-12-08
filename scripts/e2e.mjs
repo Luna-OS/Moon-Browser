@@ -2479,6 +2479,85 @@ try {
     },
   );
 
+  await check("Claude Code can use Luma through its MCP server, with the key only", async () => {
+    await settingsPage();
+    await inPage(
+      "moon://settings",
+      "window.moon.invoke('settings.set', { aiMcpServer: true, aiAskBeforeActing: false })",
+    );
+    const status = await waitFor(
+      () =>
+        inPage("moon://settings", "window.moon.invoke('ai.mcpStatus')").then((s) =>
+          s?.running ? s : null,
+        ),
+      "the MCP server to start",
+    );
+    const token = /Bearer ([\w-]+)/.exec(status.claudeCode)?.[1];
+    if (!token || !status.url.startsWith("http://127.0.0.1:"))
+      throw new Error(`status: ${JSON.stringify(status)}`);
+    let id = 0;
+    const post = (method, params, headers = {}) =>
+      fetch(status.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          Authorization: `Bearer ${token}`,
+          ...headers,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
+      });
+    const call = async (name, args = {}) => {
+      const res = await post("tools/call", { name, arguments: args });
+      if (res.status !== 200) throw new Error(`${name}: HTTP ${res.status}`);
+      return (await res.json()).result;
+    };
+
+    const init = await (
+      await post("initialize", {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "claude-code", version: "1" },
+      })
+    ).json();
+    if (init.result?.serverInfo?.name !== "luma") throw new Error(JSON.stringify(init));
+    const listed = await (await post("tools/list", {})).json();
+    const names = listed.result.tools.map((t) => t.name);
+    for (const n of ["read_page", "click", "open_tab", "screenshot"])
+      if (!names.includes(n)) throw new Error(`tools/list lacks ${n}: ${names}`);
+
+    const opened = await call("open_tab", { url: `${base}/lantern` });
+    if (opened.isError) throw new Error(`open_tab: ${JSON.stringify(opened)}`);
+    await waitFor(async () => {
+      const read = await call("read_page");
+      return !read.isError && read.content[0].text.includes("lantern") ? read : null;
+    }, "read_page of the opened tab");
+    const tabsText = (await call("list_tabs")).content[0].text;
+    if (!tabsText.includes("Moon lantern")) throw new Error(`list_tabs: ${tabsText}`);
+    const shot = await call("screenshot");
+    if (shot.isError || shot.content[0].type !== "image" || shot.content[0].data.length < 1000)
+      throw new Error(`screenshot: ${JSON.stringify(shot).slice(0, 200)}`);
+
+    // Without the key, or from a web page, nothing gets in.
+    if ((await post("tools/list", {}, { Authorization: "Bearer wrong" })).status !== 401)
+      throw new Error("a wrong key got in");
+    if ((await post("tools/list", {}, { Origin: "https://evil.example" })).status !== 401)
+      throw new Error("a web page's request got in");
+
+    await inPage(
+      "moon://settings",
+      "window.moon.invoke('settings.set', { aiMcpServer: false, aiAskBeforeActing: true })",
+    );
+    await waitFor(
+      () =>
+        post("ping", {}).then(
+          () => false,
+          () => true,
+        ),
+      "the MCP server to stop",
+    );
+  });
+
   await check("the menu opens above the page", async () => {
     await ui.getByRole("button", { name: "Menu" }).click();
     await waitFor(() => ui.getByRole("menu", { name: "Luma menu" }).isVisible(), "the menu");

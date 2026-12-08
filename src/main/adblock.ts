@@ -9,6 +9,7 @@
  * later starts load the ready engine from disk in a few milliseconds.
  */
 import { ipcMain, session, utilityProcess, type IpcMainInvokeEvent } from "electron";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { blocksWholePage } from "@shared/security";
 import type { AdblockStatus } from "@shared/types";
@@ -23,6 +24,8 @@ export const COSMETICS_CHANNEL = "luma:shield-cosmetics";
 const ENGINE_FILE = "shield.bin";
 const RESOURCES_FILE = "shield-resources.json";
 const META_FILE = "shield-meta.json";
+/** The lists as last downloaded, for when a download fails. */
+const LISTS_DIR = "lists";
 
 const UPDATE_EVERY = 3 * 24 * 60 * 60 * 1000;
 const RETRY_AFTER = 30 * 60 * 1000;
@@ -241,13 +244,42 @@ export class Adblocker {
         if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
         return res.text();
       };
-      const [texts, resources] = await Promise.all([
-        Promise.all(lists.map((l) => fetchText(l.url))),
+      // A list that can't be downloaded now is taken from the last download;
+      // one never downloaded is left out and tried again later — one list's
+      // server being down doesn't hold back the others.
+      const [fetched, resources] = await Promise.all([
+        Promise.allSettled(
+          lists.map((l) =>
+            fetchText(l.url).catch((err: unknown) => {
+              if (l.mirror) return fetchText(l.mirror);
+              throw err;
+            }),
+          ),
+        ),
         fetchText(RESOURCES_URL).catch(() => null),
       ]);
+      await mkdir(profilePath("adblock", LISTS_DIR), { recursive: true });
+      const included: { list: (typeof lists)[number]; text: string }[] = [];
+      const missing: string[] = [];
+      await Promise.all(
+        lists.map(async (list, i) => {
+          const result = fetched[i];
+          const file = profilePath("adblock", LISTS_DIR, listFileName(list.url));
+          if (result.status === "fulfilled") {
+            included[i] = { list, text: result.value };
+            await writeFile(file, result.value).catch(() => undefined);
+            return;
+          }
+          const cached = await readFile(file, "utf8").catch(() => null);
+          if (cached) included[i] = { list, text: cached };
+          else missing.push(list.name);
+        }),
+      );
+      const used = included.filter(Boolean);
+      if (!used.length) throw new Error("No filter list could be downloaded.");
       const parsed = await parseInWorker(
         [
-          ...texts.map((text, i) => ({ text, trusted: isTrusted(lists[i]) })),
+          ...used.map(({ list, text }) => ({ text, trusted: isTrusted(list) })),
           { text: MOON_FIXES, trusted: true },
         ],
         resources,
@@ -263,21 +295,26 @@ export class Adblocker {
       if (parsed.resources) await save(RESOURCES_FILE, parsed.resources);
       const meta: CacheMeta = {
         updatedAt: Date.now(),
-        lists: [...lists.map((l) => l.url), MOON_FIXES_ID],
+        lists: [...used.map(({ list }) => list.url), MOON_FIXES_ID],
       };
       await save(META_FILE, JSON.stringify(meta));
       this.engine = engine;
       this.frames.clear();
       this.updatedAt = meta.updatedAt;
       this.lists = meta.lists;
-      this.error = null;
-      this.scheduleUpdate(UPDATE_EVERY);
+      this.error = missing.length ? `Not downloaded yet: ${missing.join(", ")}.` : null;
+      this.scheduleUpdate(missing.length ? RETRY_AFTER : UPDATE_EVERY);
     } catch (err) {
       this.error = err instanceof Error ? err.message : String(err);
       console.warn("[adblock] update failed:", this.error);
       this.scheduleUpdate(RETRY_AFTER);
     }
   }
+}
+
+/** A list's file in the cache: named after its address. */
+export function listFileName(url: string): string {
+  return `${createHash("sha256").update(url).digest("hex").slice(0, 32)}.txt`;
 }
 
 function parseInWorker(

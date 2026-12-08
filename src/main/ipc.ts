@@ -362,6 +362,8 @@ const WINDOW_METHODS = [
   "ai.keyStatus",
   "ai.setKey",
   "ai.removeKey",
+  "ai.mcpStatus",
+  "ai.mcpNewToken",
   "ai.state",
   "ai.send",
   "ai.stop",
@@ -409,6 +411,12 @@ function internalWindowMethods(browser: Browser): Record<WindowMethod, WindowHan
       const status = browser.aiKey.remove();
       keyChanged();
       return status;
+    },
+    "ai.mcpStatus": () => browser.mcp.status(),
+    "ai.mcpNewToken": () => {
+      browser.mcp.newToken();
+      browser.notifyInternal("settings");
+      return browser.mcp.status();
     },
     "ai.state": (win) => win.assistantChat()?.state() ?? unavailable(),
     "ai.send": (win, text) => {

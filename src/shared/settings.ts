@@ -60,6 +60,7 @@ export function defaultSettings(platform: string): Settings {
     aiAssistants: [],
     aiModel: DEFAULT_AI_MODEL,
     aiAskBeforeActing: true,
+    aiMcpServer: false,
   };
 }
 
@@ -161,6 +162,7 @@ export function sanitizeSettings(input: unknown, platform: string): Settings {
     aiAssistants,
     aiModel: oneOf(raw.aiModel, AI_MODEL_IDS, d.aiModel),
     aiAskBeforeActing: bool(raw.aiAskBeforeActing, d.aiAskBeforeActing),
+    aiMcpServer: bool(raw.aiMcpServer, d.aiMcpServer),
   };
 }
 

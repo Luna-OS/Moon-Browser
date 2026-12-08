@@ -93,6 +93,8 @@ export interface Settings {
   aiModel: AiModelId;
   /** The API assistant asks before it clicks, types or opens pages. */
   aiAskBeforeActing: boolean;
+  /** Claude Code and the Claude app may use Luma's tabs, through Luma's MCP server. */
+  aiMcpServer: boolean;
 }
 
 export interface TabInfo {

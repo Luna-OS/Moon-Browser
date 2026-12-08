@@ -56,6 +56,13 @@ and their place as the default browser.
   [Anthropic API key](https://platform.claude.com/settings/keys): Anthropic lets a Claude
   subscription sign in only on claude.ai and in its own apps, not in other apps. The key is kept
   encrypted by your system's keyring and goes to Anthropic only.
+- **Claude Code and the Claude app can use Luma** — no API key needed: with *Settings → Luma AI →
+  Let Claude Code and the Claude app use Luma*, Luma runs a small MCP server on your own computer
+  (127.0.0.1 only, with a key). Copy the one-line `claude mcp add …` command (or the snippet for
+  the Claude desktop app) from Settings, sign in to Claude Code or the Claude app with your own
+  Claude subscription as usual, and ask it to work in Luma: it lists, reads and screenshots your
+  tabs, clicks, types and opens pages — with the same questions before it acts, never in private
+  windows or on Luma's own pages. Luma never sees your Claude account.
 - **Developer mode** on `moon://extensions` — load your own extension from a folder (*Load
   unpacked*), reload it after changes, see its ID and errors
 - **Updates without reinstalling** — Luma downloads a new version in the background; one
@@ -316,7 +323,8 @@ src/
   main/       the browser: windows, tabs, the request pipeline (HTTPS first, Luma Shield,
               cookies), permissions, downloads, import, extensions, updates, the moon://
               protocol, IPC
-    ai/       Luma AI's "Claude (API key)": the agent loop, its tools in the tabs, the key
+    ai/       Luma AI's "Claude (API key)": the agent loop, its tools in the tabs, the key,
+              and the MCP server that hands those tools to Claude Code and the Claude app
   preload/    the small APIs the browser UI and the internal pages get — nothing else
   renderer/
     ui/       the browser UI: tab strip, toolbar, address bar, menus (moon://ui)

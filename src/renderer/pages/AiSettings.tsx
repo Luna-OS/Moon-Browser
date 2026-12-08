@@ -19,7 +19,7 @@ import {
 } from "@shared/ai";
 import { shortcutHint } from "@shared/shortcuts";
 import type { Settings } from "@shared/types";
-import { KeyIcon, PlusIcon, TrashIcon } from "@theme/icons";
+import { CheckIcon, KeyIcon, PlusIcon, TrashIcon } from "@theme/icons";
 import { api, useLive } from "./api";
 import { Card, Row, Toggle } from "./ui";
 
@@ -120,11 +120,95 @@ export function AiSettings({
       </Row>
       <Toggle
         label="Ask before the assistant acts"
-        hint="“Claude (API key)” reads pages without asking, but shows you every click, every text it types and every page it opens first. Typing into password and payment fields always asks."
+        hint="“Claude (API key)”, Claude Code and the Claude app read pages without asking, but Luma shows you every click, every text they type and every page they open first. Typing into password and payment fields always asks."
         checked={settings.aiAskBeforeActing}
         onChange={(v) => set({ aiAskBeforeActing: v })}
       />
+      <McpRows settings={settings} set={set} />
     </Card>
+  );
+}
+
+/**
+ * "Let Claude use Luma": Luma's MCP server for Claude Code and the Claude
+ * app, which people sign in to with their own Claude account. What to copy
+ * into them, with the token, and a button for a new token.
+ */
+function McpRows({
+  settings,
+  set,
+}: {
+  settings: Settings;
+  set: (patch: Partial<Settings>) => void;
+}) {
+  const [status, reload] = useLive(api.mcpStatus, ["settings"]);
+  return (
+    <>
+      <Toggle
+        label="Let Claude Code and the Claude app use Luma"
+        hint="For a Claude subscription without an API key: Claude Code or the Claude desktop app, signed in with your own account, can then read and act in the tabs of your last-used Luma window — never a private one. Only apps on this computer that have the key below get in."
+        checked={settings.aiMcpServer}
+        onChange={(v) => set({ aiMcpServer: v })}
+      />
+      {settings.aiMcpServer && status && !status.running && (
+        <Row label="Not running" hint={status.error ?? "Starting…"} />
+      )}
+      {settings.aiMcpServer && status?.running && (
+        <>
+          <CopyRow
+            label="Claude Code"
+            hint="Run this once in a terminal, then start claude and ask it to use Luma."
+            text={status.claudeCode}
+          />
+          <CopyRow
+            label="Claude app"
+            hint="Settings → Developer → Edit Config in the Claude desktop app: put this into claude_desktop_config.json (it needs Node.js), then restart the app."
+            text={status.claudeDesktop}
+          />
+          <Row
+            label="Key"
+            hint="The commands above hold a key that lets these apps in. Made a new one, the apps set up with the old one are shut out."
+          >
+            <button
+              type="button"
+              className="mb-btn mb-btn-ghost"
+              onClick={() => void api.mcpNewToken().then(reload)}
+            >
+              <KeyIcon /> New key
+            </button>
+          </Row>
+        </>
+      )}
+    </>
+  );
+}
+
+function CopyRow({ label, hint, text }: { label: string; hint: string; text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex flex-col gap-2 border-b border-(--mb-border) px-5 py-3.5 last:border-b-0">
+      <div className="flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm">{label}</div>
+          <div className="mt-0.5 text-xs leading-relaxed text-(--mb-text-muted)">{hint}</div>
+        </div>
+        <button
+          type="button"
+          className="mb-btn mb-btn-ghost"
+          onClick={() =>
+            void navigator.clipboard.writeText(text).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            })
+          }
+        >
+          {copied ? <CheckIcon /> : null} {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <pre className="m-0 max-h-48 overflow-auto rounded-md bg-(--mb-inset) p-2.5 font-mono text-xs break-all whitespace-pre-wrap">
+        {text}
+      </pre>
+    </div>
   );
 }
 
@@ -217,10 +301,9 @@ function ApiKeyRow() {
         label="Anthropic API key"
         hint={
           <>
-            “Claude (API key)” can read and act in your tabs. Signing in with a Claude subscription
-            (Pro, Max, Team) is only possible on claude.ai — the Claude assistant above; Anthropic
-            does not let other apps use that login, so an assistant that acts inside Luma needs an
-            API key from{" "}
+            “Claude (API key)” can read and act in your tabs. With a Claude subscription (Pro, Max,
+            Team) and no API key, let Claude Code or the Claude app use Luma instead (below) — you
+            sign in there, Luma never sees your account. An API key comes from{" "}
             <a
               className="text-(--mb-accent)"
               href={API_KEYS_URL}
