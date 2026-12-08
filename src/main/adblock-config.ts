@@ -68,7 +68,7 @@ export const FILTER_LISTS: readonly FilterList[] = [
  * Luma's own fixes, after the lists. Bump the version when they
  * change: cached engines without them are then rebuilt at once.
  */
-export const MOON_FIXES_ID = "moon-fixes:2";
+export const MOON_FIXES_ID = "moon-fixes:3";
 export const MOON_FIXES = [
   // Netflix's player stops with error NSES-UHX when its own logging requests
   // fail. uBlock Origin blocks them but fakes their success with a scriptlet
@@ -77,6 +77,11 @@ export const MOON_FIXES = [
   "@@||logs.netflix.com^$xhr,ping,other",
   "@@||netflix.com/ichnaea/log$xhr,ping,other",
   "@@||ichnaea.netflix.com^$xhr,ping,other",
+  // The ad blocker test pages load fake ad scripts of their own, which no list
+  // blocks there (blocking every ads.js would trip anti-adblock walls). The
+  // tests themselves give these rules, for these pages only.
+  "/pagead.js$script,domain=adblock.turtlecute.org|d3ward.github.io",
+  "/widget/ads.$script,domain=adblock.turtlecute.org|d3ward.github.io",
   "@@||netflix.com/msl/playapi/cadmium/logblob/$xhr,ping,other",
 ].join("\n");
 
