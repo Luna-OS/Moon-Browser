@@ -25,6 +25,7 @@ import type { ClearDataOptions, ResolvedTheme, Settings } from "@shared/types";
 import { acceptLanguages, cleanUserAgent } from "@shared/useragent";
 import { Adblocker } from "./adblock";
 import { AiKeyStore } from "./ai/key";
+import { McpServer } from "./ai/mcp-server";
 import { DefaultBrowser } from "./default-browser";
 import { DnsBridge } from "./dns-bridge";
 import type { EngineSettings } from "./engine-settings";
@@ -60,6 +61,8 @@ export class Browser {
   });
   /** The API key of "Claude (API key)", encrypted in the profile. */
   readonly aiKey = new AiKeyStore();
+  /** Settings → Luma AI → "Let Claude use Luma". */
+  readonly mcp = new McpServer(this);
   readonly windows = new Set<MoonWindow>();
   /** The way to a plain DNS server of the user's (see dns-bridge.ts). */
   readonly dnsBridge = new DnsBridge();
@@ -191,6 +194,7 @@ export class Browser {
     });
     // The blocker's lists and the extensions load side by side. Windows
     // open only after both, so no page loads before the blocker is ready.
+    void this.mcp.apply();
     await Promise.all([
       this.adblock.start(),
       // Chrome extensions, in the normal session only. A broken extension
@@ -472,6 +476,7 @@ export class Browser {
       }
     }
     if (before.adblockAnnoyances !== after.adblockAnnoyances) this.adblock.listsChanged();
+    if (before.aiMcpServer !== after.aiMcpServer) void this.mcp.apply();
     if (
       before.secureDns !== after.secureDns ||
       JSON.stringify(before.customDns) !== JSON.stringify(after.customDns)
@@ -603,6 +608,7 @@ export class Browser {
 
   quit(): void {
     this.quitting = true;
+    this.mcp.stop();
     this.saveSession();
     this.profile.flush();
   }

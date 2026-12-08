@@ -4,7 +4,13 @@
  */
 import type { SearchEntry } from "@shared/search-history";
 import { useEffect, useState } from "react";
-import type { AiApprovalAnswer, AiChatState, AiKeyStatus, AiModelId } from "@shared/ai";
+import type {
+  AiApprovalAnswer,
+  AiChatState,
+  AiKeyStatus,
+  AiModelId,
+  McpServerStatus,
+} from "@shared/ai";
 import type { Bang } from "@shared/bangs";
 import type { SearchEngine } from "@shared/engines";
 import type { Disposition, InternalEvent } from "@shared/ipc";
@@ -113,6 +119,8 @@ export const api = {
   aiKeyStatus: () => m().invoke("ai.keyStatus") as Promise<AiKeyStatus>,
   aiSetKey: (key: string) => m().invoke("ai.setKey", key) as Promise<AiKeyStatus>,
   aiRemoveKey: () => m().invoke("ai.removeKey") as Promise<AiKeyStatus>,
+  mcpStatus: () => m().invoke("ai.mcpStatus") as Promise<McpServerStatus>,
+  mcpNewToken: () => m().invoke("ai.mcpNewToken") as Promise<McpServerStatus>,
   aiState: () => m().invoke("ai.state") as Promise<AiChatState>,
   aiSend: (text: string) => m().invoke("ai.send", text) as Promise<void>,
   aiStop: () => m().invoke("ai.stop") as Promise<void>,

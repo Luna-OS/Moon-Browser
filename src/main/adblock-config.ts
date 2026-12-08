@@ -18,6 +18,8 @@ const MIRROR =
 export interface FilterList {
   name: string;
   url: string;
+  /** Another copy of the list, for when the first address can't be reached. */
+  mirror?: string;
   annoyance?: boolean;
 }
 
@@ -47,6 +49,7 @@ export const FILTER_LISTS: readonly FilterList[] = [
   {
     name: "HaGeZi's Multi PRO",
     url: "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt",
+    mirror: "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.txt",
   },
   { name: "EasyList Cookie", url: `${MIRROR}/easylist/easylist-cookie.txt`, annoyance: true },
   {

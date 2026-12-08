@@ -164,6 +164,8 @@ export type InternalMethod =
   | "ai.keyStatus"
   | "ai.setKey"
   | "ai.removeKey"
+  | "ai.mcpStatus"
+  | "ai.mcpNewToken"
   | "ai.state"
   | "ai.send"
   | "ai.stop"
@@ -208,6 +210,8 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "ai.keyStatus",
     "ai.setKey",
     "ai.removeKey",
+    "ai.mcpStatus",
+    "ai.mcpNewToken",
   ],
   history: [
     ...COMMON,

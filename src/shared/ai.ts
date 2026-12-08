@@ -234,6 +234,18 @@ export interface AiApproval {
 export type AiApprovalAnswer = "once" | "chat" | "deny";
 export const AI_APPROVAL_ANSWERS: readonly AiApprovalAnswer[] = ["once", "chat", "deny"];
 
+/** Settings → Luma AI → "Let Claude use Luma": the MCP server for Claude Code and the Claude app. */
+export interface McpServerStatus {
+  enabled: boolean;
+  running: boolean;
+  /** Why it isn't running although it is switched on. */
+  error: string | null;
+  /** The server's address, and what to copy into Claude Code and the Claude app (with the token). */
+  url: string;
+  claudeCode: string;
+  claudeDesktop: string;
+}
+
 export interface AiKeyStatus {
   hasKey: boolean;
   /**
