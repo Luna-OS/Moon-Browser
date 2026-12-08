@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { FILTER_LISTS, isTrusted, MOON_FIXES } from "./adblock-config";
 import { shieldNative } from "./shield-native";
 
-// Rules from uBlock Origin's and EasyPrivacy's lists that block Netflix's logging.
+// Rules from uBlock Origin's, EasyPrivacy's and HaGeZi's lists that block Netflix's logging.
 const LISTS = [
   "||netflix.com/log/",
   "||logs.netflix.com^",
   "||netflix.com/ichnaea/log",
+  "||ichnaea.netflix.com^",
   "||netflix.com/msl/playapi/cadmium/logblob/",
   "||doubleclick.net^",
 ].join("\n");
@@ -23,6 +24,7 @@ describe("Luma's own blocker fixes", () => {
     expect(blocked(engine, "https://www.netflix.com/log/www/cl/2", "xhr")).toBe(false);
     expect(blocked(engine, "https://logs.netflix.com/log/wwwhead/cl/2", "xhr")).toBe(false);
     expect(blocked(engine, "https://www.netflix.com/ichnaea/log/x", "ping")).toBe(false);
+    expect(blocked(engine, "https://ichnaea.netflix.com/log/x", "xhr")).toBe(false);
     expect(blocked(engine, "https://www.netflix.com/msl/playapi/cadmium/logblob/1", "xhr")).toBe(
       false,
     );
@@ -40,5 +42,11 @@ describe("filter lists", () => {
     expect(FILTER_LISTS.filter(isTrusted).map((l) => l.name)).toEqual(
       FILTER_LISTS.filter((l) => l.name.startsWith("uBlock")).map((l) => l.name),
     );
+  });
+
+  it("include HaGeZi's list for the servers the browser lists miss", () => {
+    expect(
+      FILTER_LISTS.some((l) => l.url.endsWith("/hagezi/dns-blocklists/main/adblock/pro.txt")),
+    ).toBe(true);
   });
 });

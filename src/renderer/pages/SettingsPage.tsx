@@ -297,7 +297,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
         <Card id="privacy" title="Privacy & Luma Shield">
           <Toggle
             label="Block ads and trackers"
-            hint="Luma Shield uses uBlock Origin's filter lists, EasyList, EasyPrivacy and Peter Lowe's list — no paid exceptions for anyone."
+            hint="Luma Shield uses uBlock Origin's filter lists, EasyList, EasyPrivacy, Peter Lowe's list and HaGeZi's Multi PRO — no paid exceptions for anyone."
             checked={s.adblock}
             onChange={(v) => set({ adblock: v })}
           />

@@ -130,7 +130,7 @@ export function configureBrowsingSession(browser: Browser, ses: Session, isPriva
         // 2. Click IDs and campaign tags go before the page sees them.
         if (settings.stripTrackingParams) url = stripTrackingParams(url) ?? url;
 
-        // 3. Pages on the lists of dangerous and tracking hosts.
+        // 3. Pages on the lists of dangerous hosts (malware, scams).
         if (settings.adblock && !browser.shieldExceptions.has(hostOf(url))) {
           const rule = browser.adblock.pageBlockRule(url);
           if (rule) {

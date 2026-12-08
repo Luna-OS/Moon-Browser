@@ -24,7 +24,8 @@ and their place as the default browser.
 - **Bangs** straight from the address bar, like Helium's native bangs: `!w moon` searches
   Wikipedia, `!yt` YouTube, `!gh` GitHub, `!p` Perplexity — 60 of them, resolved locally.
 - **Luma Shield** — ads and trackers blocked with uBlock Origin's filter lists, EasyList,
-  EasyPrivacy and Peter Lowe's list (no "acceptable ads" exceptions), including cosmetic filters
+  EasyPrivacy, Peter Lowe's list and HaGeZi's Multi PRO list (no "acceptable ads" exceptions),
+  including cosmetic filters
   and scriptlets, on Brave's fast adblock-rust engine. Optional cookie-banner and annoyance lists.
   One click switches it off per site.
 - **Import from Comet** — bookmarks (with their folders, just as they were) and history from
@@ -117,8 +118,9 @@ Luma is built to be safe by default. See [SECURITY.md](SECURITY.md) for the deta
   "Claude (API key)" talks to Anthropic's API only, with your key, when you send it a message.
 - **HTTPS first** — every site is tried over HTTPS; if a site has no working HTTPS, or sends you
   back to HTTP, Luma warns before loading it insecurely. Nothing is downgraded silently.
-- **Dangerous pages are stopped** before they load: sites on the malware, scam and tracker lists
-  get a warning page instead (like uBlock Origin's strict blocking).
+- **Dangerous pages are stopped** before they load: sites on the malware and scam lists get a
+  warning page instead (like uBlock Origin's strict blocking). Ad and tracker servers are blocked
+  inside pages, so a link through one still opens.
 - **Third-party cookies blocked**, **Global Privacy Control** sent, **tracking parameters**
   (`utm_…`, `fbclid`, `gclid`, …) removed from links, **WebRTC** can't reveal your local IP,
   **secure DNS** (DNS over HTTPS, with Quad9, Mullvad or Cloudflare to choose) — or **your own
@@ -336,7 +338,8 @@ scripts/      build, end-to-end test (with a test extension in fixtures/), artwo
 [Helium](https://github.com/imputnet/helium) for the inspiration;
 Brave's [adblock-rust](https://github.com/brave/adblock-rust) engine (MPL-2.0) with the filter
 lists of [uBlock Origin](https://github.com/uBlockOrigin/uAssets),
-[EasyList](https://easylist.to) and [Peter Lowe](https://pgl.yoyo.org/adservers/);
+[EasyList](https://easylist.to), [Peter Lowe](https://pgl.yoyo.org/adservers/) and
+[HaGeZi](https://github.com/hagezi/dns-blocklists) (GPL-3.0);
 [tldts](https://github.com/remusao/tldts) for the Public Suffix List;
 [electron-chrome-extensions](https://github.com/samuelmaddock/electron-browser-shell) (GPL-3.0)
 and electron-chrome-web-store (MIT) for Chrome extensions;
