@@ -715,30 +715,13 @@ describe("security helpers", () => {
   });
 
   it("blocks whole pages only for host rules and $document rules", () => {
-    expect(
-      blocksWholePage({ hostnameAnchored: true, pattern: "", text: "||malware.example^" }),
-    ).toBe(true);
-    expect(
-      blocksWholePage({
-        hostnameAnchored: true,
-        pattern: "/dl/",
-        text: "||site.example^/dl/$document",
-      }),
-    ).toBe(true);
-    expect(
-      blocksWholePage({
-        hostnameAnchored: false,
-        pattern: "/ads/index.",
-        text: "/ads/index.$~xhr",
-      }),
-    ).toBe(false);
-    expect(
-      blocksWholePage({
-        hostnameAnchored: true,
-        pattern: "/ddm/clk/",
-        text: "||ad.example^/ddm/clk/$domain=x",
-      }),
-    ).toBe(false);
+    expect(blocksWholePage("||malware.example^")).toBe(true);
+    expect(blocksWholePage("||malware.example^$third-party")).toBe(true);
+    expect(blocksWholePage("||site.example^/dl/$document")).toBe(true);
+    expect(blocksWholePage("||scam.example^$all")).toBe(true);
+    expect(blocksWholePage("/ads/index.$~xhr")).toBe(false);
+    expect(blocksWholePage("||ad.example^/ddm/clk/$domain=x")).toBe(false);
+    expect(blocksWholePage("||cdn.example/ads/*")).toBe(false);
   });
 });
 

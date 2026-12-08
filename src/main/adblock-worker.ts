@@ -1,23 +1,27 @@
 /**
  * Runs in an Electron utility process: parses the filter lists into a
- * blocking engine and hands back its compact serialized form. Parsing a
- * few hundred thousand rules takes a moment, and this way it never blocks
- * the browser.
+ * blocking engine and hands back its serialized form, and converts uBlock
+ * Origin's resources. Parsing never blocks the browser this way, and a
+ * crash in it can't take the browser down.
  */
-import { FiltersEngine } from "@ghostery/adblocker";
-import { ENGINE_CONFIG } from "./adblock-config";
+import { shieldNative } from "./shield-native";
 
 interface Job {
-  lists: string[];
+  lists: { text: string; trusted: boolean }[];
   resources: string | null;
 }
 
 process.parentPort.once("message", (event: { data: Job }) => {
   try {
     const { lists, resources } = event.data;
-    const engine = FiltersEngine.parse(lists.join("\n"), ENGINE_CONFIG);
-    if (resources) engine.updateResources(resources, String(resources.length));
-    process.parentPort.postMessage({ ok: true, data: engine.serialize() });
+    const shield = shieldNative();
+    const engine = shield.Engine.parse(lists);
+    const converted = resources ? shield.convertResources(resources) : null;
+    process.parentPort.postMessage({
+      ok: true,
+      data: new Uint8Array(engine.serialize()),
+      resources: converted,
+    });
   } catch (err) {
     process.parentPort.postMessage({ ok: false, error: String(err) });
   }

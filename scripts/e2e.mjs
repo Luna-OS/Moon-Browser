@@ -47,6 +47,14 @@ const PAGES = {
     <h1>The moon lantern</h1><p id="story">A paper lantern waits by the window for the moon to rise.</p>
     <label>Password <input type="password" id="secret" value="hunter2-do-not-read"></label>
     <p><button id="light" onclick="document.body.dataset.lantern='lit';this.textContent='The lantern is lit'">Light the lantern</button></p></body>`,
+  // Luma Shield's test rules (below) block, hide and run a scriptlet here.
+  "/shield": `<!doctype html><title>Shield test page</title><body style="padding:2rem">
+    <div id="sponsored" class="luma-sponsored">Sponsored</div>
+    <div id="banner" class="luma-ad-banner">Ad</div>
+    <p id="story">The moon rises.</p>
+    <script>fetch("/shield-ad.js").then((r) => r.text(), () => "blocked").then((t) => { document.body.dataset.ad = t; });</script></body>`,
+  "/shield-ad.js": "window.adLoaded = true;",
+  "/shield-danger": `<!doctype html><title>Dangerous page</title><body><h1>Should not load</h1></body>`,
   "/dialogs": `<!doctype html><title>Dialog test page</title><body style="font:16px sans-serif;padding:2rem">
     <h1>Pages ask questions</h1><p>alert(), confirm() and prompt() answer here.</p></body>`,
 };
@@ -217,6 +225,50 @@ const base = `http://127.0.0.1:${server.address().port}`;
 
 const profile = await mkdtemp(join(tmpdir(), "moon-e2e-"));
 if (shotsDir) await mkdir(shotsDir, { recursive: true });
+
+// Luma Shield with a few test rules, cached in the profile as if its lists
+// had just been downloaded (with the current list selection, so it doesn't
+// fetch the real ones during the test).
+{
+  const shield = { exports: {} };
+  process.dlopen(shield, join(root, "out", "native", "shield.node"));
+  const config = await readFile(join(root, "src", "main", "adblock-config.ts"), "utf8");
+  const mirror = /const MIRROR =\s*"([^"]+)"/.exec(config)[1];
+  const lists = [...config.matchAll(/url: `\$\{MIRROR\}([^`]+)`(,\s*annoyance: true)?/g)]
+    .filter((m) => !m[2])
+    .map((m) => mirror + m[1]);
+  lists.push(/MOON_FIXES_ID = "([^"]+)"/.exec(config)[1]);
+  const engine = shield.exports.Engine.parse([
+    {
+      text: [
+        "/shield-ad.js",
+        "/shield-danger$document",
+        "127.0.0.1##.luma-sponsored",
+        "##.luma-ad-banner",
+        "127.0.0.1##+js(set, lumaShieldTest, yes)",
+      ].join("\n"),
+      trusted: true,
+    },
+  ]);
+  const resources = shield.exports.convertResources(
+    JSON.stringify({
+      scriptlets: [
+        {
+          name: "set-constant.js",
+          aliases: ["set.js"],
+          body: "function setConstant(name, value) { window[name] = value; }",
+          dependencies: [],
+        },
+      ],
+      redirects: [],
+    }),
+  );
+  const dir = join(profile, "adblock");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "shield.bin"), engine.serialize());
+  await writeFile(join(dir, "shield-resources.json"), resources);
+  await writeFile(join(dir, "shield-meta.json"), JSON.stringify({ updatedAt: Date.now(), lists }));
+}
 
 // A small Chrome extension, installed the way the Chrome Web Store installs
 // them: Extensions/<id>/<version>_0 in the profile.
@@ -928,6 +980,49 @@ try {
       const wc = webContents.getAllWebContents().find((w) => w.getURL() === url);
       wc.navigationHistory.goBack();
     }, `${base}/second?id=7`);
+    await waitFor(
+      async () => (await tabs()).some((t) => t.title === "Moon test page"),
+      "back on the test page",
+    );
+  });
+
+  await check("Luma Shield blocks requests, hides elements and runs scriptlets", async () => {
+    const box = ui.getByRole("combobox", { name: "Address and search bar" });
+    await box.click();
+    await box.fill(`${base}/shield`);
+    await box.press("Enter");
+    const state = () =>
+      app.evaluate(({ webContents }) => {
+        const wc = webContents.getAllWebContents().find((w) => w.getTitle() === "Shield test page");
+        return wc?.executeJavaScript(`({
+          ad: document.body.dataset.ad,
+          sponsored: getComputedStyle(document.getElementById("sponsored")).display,
+          banner: getComputedStyle(document.getElementById("banner")).display,
+          story: getComputedStyle(document.getElementById("story")).display,
+          scriptlet: window.lumaShieldTest,
+        })`);
+      });
+    const result = await waitFor(async () => {
+      const s = await state();
+      return s && s.ad && s.sponsored === "none" && s.banner === "none" && s.scriptlet ? s : null;
+    }, "Shield on the test page");
+    if (result.ad !== "blocked") throw new Error(`the ad script loaded: ${result.ad}`);
+    if (result.story === "none") throw new Error("Shield hid the page's own text");
+    if (result.scriptlet !== "yes") throw new Error(`scriptlet: ${result.scriptlet}`);
+  });
+
+  await check("Luma Shield stops a page on its lists before it loads", async () => {
+    const box = ui.getByRole("combobox", { name: "Address and search bar" });
+    await box.click();
+    await box.fill(`${base}/shield-danger`);
+    await box.press("Enter");
+    await ui.getByText("Luma Shield blocked this page").waitFor({ timeout: 15_000 });
+    if ((await tabs()).some((t) => t.title === "Dangerous page"))
+      throw new Error("the page loaded");
+    // Back to the test page for the checks after this one.
+    await box.click();
+    await box.fill(`${base}/`);
+    await box.press("Enter");
     await waitFor(
       async () => (await tabs()).some((t) => t.title === "Moon test page"),
       "back on the test page",

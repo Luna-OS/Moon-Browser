@@ -1,6 +1,6 @@
 // Bundles the main process, its worker and the preload scripts with esbuild.
 //
-// Everything the main process needs (the adblock engine, tldts, …) is
+// Everything the main process needs (tldts, the extension libraries, …) is
 // bundled in, so the packaged app ships only out/ and no node_modules.
 import { build } from "esbuild";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -54,18 +54,11 @@ await build({
     "preload/internal": resolve(root, "src/preload/internal.ts"),
     "preload/extension-apis": resolve(root, "src/preload/extension-apis.ts"),
     "preload/web": resolve(root, "src/preload/web.ts"),
+    "preload/shield": resolve(root, "src/preload/shield.ts"),
   },
   outdir: resolve(root, "out"),
   outExtension: { ".js": ".cjs" },
 });
-
-// The cosmetic-filter preload of the adblock engine (element hiding and
-// scriptlets) is used as it ships.
-await mkdir(resolve(root, "out/preload"), { recursive: true });
-await copyFile(
-  require.resolve("@ghostery/adblocker-electron-preload"),
-  resolve(root, "out/preload/adblock-cosmetics.cjs"),
-);
 
 // The extension libraries look for their preloads next to the bundle that
 // uses them (the packaged app has no node_modules). They are CommonJS: said

@@ -42,9 +42,9 @@ const CREDITS: { name: string; url: string; what: string; license: string }[] = 
     license: "GPL-3.0",
   },
   {
-    name: "Ghostery adblocker",
-    url: "https://github.com/ghostery/adblocker",
-    what: "the blocking engine behind Luma Shield",
+    name: "adblock-rust",
+    url: "https://github.com/brave/adblock-rust",
+    what: "Brave's blocking engine behind Luma Shield",
     license: "MPL-2.0",
   },
   {

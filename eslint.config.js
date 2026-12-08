@@ -43,7 +43,7 @@ const rendererBoundaries = {
 };
 
 export default tseslint.config(
-  { ignores: ["out", "release", "dist", "node_modules", "coverage"] },
+  { ignores: ["out", "release", "dist", "node_modules", "coverage", "native/shield/target"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],

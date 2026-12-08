@@ -21,6 +21,10 @@ files:
   - build/icons/512x512.png
   - package.json
 asar: true
+# Luma Shield's engine (native/shield): a native module loads only from a
+# real file, outside the archive.
+asarUnpack:
+  - out/native/**
 
 # castLabs' Electron for Content Security (Widevine for Netflix and the like,
 # see src/main/engine-settings.ts) is published on castLabs' GitHub releases.

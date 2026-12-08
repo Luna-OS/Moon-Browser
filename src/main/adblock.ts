@@ -1,20 +1,28 @@
 /**
- * Luma's built-in ad and tracker blocker: the Ghostery adblocker
+ * Luma Shield, the built-in ad and tracker blocker: Brave's adblock-rust
  * engine (uBlock Origin–compatible filter syntax, including cosmetic
- * filters and scriptlets) wired into Electron's request pipeline.
+ * filters and scriptlets; native/shield) wired into Electron's request
+ * pipeline.
  *
  * The engine lives in the main process. Filter lists are downloaded in the
  * background, parsed in a utility process and cached in the profile, so
  * later starts load the ready engine from disk in a few milliseconds.
  */
 import { ipcMain, session, utilityProcess, type IpcMainInvokeEvent } from "electron";
-import { FiltersEngine, Request } from "@ghostery/adblocker";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { parse } from "tldts";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { blocksWholePage } from "@shared/security";
 import type { AdblockStatus } from "@shared/types";
-import { listsFor, MOON_FIXES, MOON_FIXES_ID, RESOURCES_URL } from "./adblock-config";
+import { isTrusted, listsFor, MOON_FIXES, MOON_FIXES_ID, RESOURCES_URL } from "./adblock-config";
 import { adblockWorker, profilePath } from "./paths";
+import { shieldNative, type ShieldEngine } from "./shield-native";
+
+/** The IPC channel of the cosmetic-filter preload (src/preload/shield.ts). */
+export const COSMETICS_CHANNEL = "luma:shield-cosmetics";
+
+/** The cache's files; a new engine format gets new names. */
+const ENGINE_FILE = "shield.bin";
+const RESOURCES_FILE = "shield-resources.json";
+const META_FILE = "shield-meta.json";
 
 const UPDATE_EVERY = 3 * 24 * 60 * 60 * 1000;
 const RETRY_AFTER = 30 * 60 * 1000;
@@ -27,7 +35,9 @@ interface CacheMeta {
 export type BlockDecision = { cancel: true } | { redirectURL: string } | null;
 
 export class Adblocker {
-  private engine: FiltersEngine | null = null;
+  private engine: ShieldEngine | null = null;
+  /** Per frame: the page's exceptions to generic hiding rules. */
+  private frames = new Map<string, { url: string; exceptions: string[]; generichide: boolean }>();
   private updating: Promise<void> | null = null;
   private updatedAt: number | null = null;
   private lists: string[] = [];
@@ -71,11 +81,9 @@ export class Adblocker {
   /** Blocking decision for one sub-resource request of a page. */
   match(url: string, type: string, contextUrl: string): BlockDecision {
     if (!this.engine) return null;
-    const request = Request.fromRawDetails({ url, sourceUrl: contextUrl, type: type as never });
-    const { match, redirect } = this.engine.match(request);
-    if (redirect) return { redirectURL: redirect.dataUrl };
-    if (match) return { cancel: true };
-    return null;
+    const result = this.engine.check(url, contextUrl, type);
+    if (!result.block) return null;
+    return result.redirect ? { redirectURL: result.redirect } : { cancel: true };
   }
 
   /**
@@ -84,26 +92,15 @@ export class Adblocker {
    */
   pageBlockRule(url: string): string | null {
     if (!this.engine) return null;
-    const { match, filter } = this.engine.match(
-      Request.fromRawDetails({ url, sourceUrl: url, type: "mainFrame" }),
-    );
-    if (!match || !filter) return null;
-    const text = filter.toString();
-    return blocksWholePage({
-      hostnameAnchored: filter.isHostnameAnchor(),
-      pattern: filter.getFilter(),
-      text,
-    })
-      ? text
-      : null;
+    const result = this.engine.check(url, url, "mainFrame");
+    if (!result.block || !result.rule) return null;
+    return blocksWholePage(result.rule) ? result.rule : null;
   }
 
   /** Extra Content-Security-Policy directives some filters add to a document. */
   cspFor(url: string, type: string, contextUrl: string): string | undefined {
     if (!this.engine) return undefined;
-    return this.engine.getCSPDirectives(
-      Request.fromRawDetails({ url, sourceUrl: contextUrl, type: type as never }),
-    );
+    return this.engine.csp(url, contextUrl, type) ?? undefined;
   }
 
   update(): Promise<void> {
@@ -117,58 +114,70 @@ export class Adblocker {
   }
 
   /**
-   * Cosmetic filtering: the adblock preload in each page asks for element
-   * hiding rules and scriptlets for its URL. `allowed(sender)` decides
-   * whether blocking is active for that page at all.
+   * Cosmetic filtering: the Shield preload in each page asks for element
+   * hiding rules and scriptlets for its URL, then for the generic rules
+   * matching classes and ids that show up in the page. `allowed(sender)`
+   * decides whether blocking is active for that page at all.
    */
   registerCosmeticHandlers(allowed: (event: IpcMainInvokeEvent, url: string) => boolean): void {
     ipcMain.handle(
-      "@ghostery/adblocker/inject-cosmetic-filters",
-      (
-        event,
-        url: unknown,
-        msg?: { classes?: string[]; hrefs?: string[]; ids?: string[]; lifecycle?: string },
-      ) => {
+      COSMETICS_CHANNEL,
+      (event, url: unknown, found?: { classes?: unknown; ids?: unknown }) => {
         if (!this.engine || typeof url !== "string" || !/^https?:/.test(url)) return;
         if (!allowed(event, url)) return;
-        const parsed = parse(url);
-        const first = msg === undefined;
-        const { active, styles, scripts } = this.engine.getCosmeticsFilters({
-          url,
-          hostname: parsed.hostname ?? "",
-          domain: parsed.domain ?? "",
-          classes: Array.isArray(msg?.classes) ? msg.classes : undefined,
-          hrefs: Array.isArray(msg?.hrefs) ? msg.hrefs : undefined,
-          ids: Array.isArray(msg?.ids) ? msg.ids : undefined,
-          getBaseRules: first,
-          getInjectionRules: first,
-          getExtendedRules: false,
-          getRulesFromHostname: first,
-          getRulesFromDOM: !first,
-          callerContext: {
-            frameId: event.frameId,
-            processId: event.processId,
-            lifecycle: msg?.lifecycle,
-          },
-        });
-        if (!active) return;
-        if (styles.length > 0) void event.sender.insertCSS(styles, { cssOrigin: "user" });
-        // Scriptlets go into the frame that asked, not into the tab's page:
-        // an embedded frame's would otherwise run in the page a second time.
-        // And each in a block of its own, since the lists' scriptlets share
-        // helpers (`class JSONPath`) that may be declared only once per scope —
-        // the second one would not run at all. YouTube's Shorts lost their
-        // buttons to that.
-        const frame = event.senderFrame;
-        if (!frame) return;
-        for (const script of scripts) {
-          frame.executeJavaScript(`{\n${script}\n}`, true).catch(() => {
-            // A scriptlet failing on one page must not affect anything else.
+        const key = `${event.processId}:${event.frameId}`;
+        const strings = (v: unknown) =>
+          Array.isArray(v)
+            ? v.filter((x): x is string => typeof x === "string").slice(0, 5000)
+            : [];
+
+        if (found === undefined) {
+          // The page starts: its own rules and scriptlets.
+          const cosmetics = this.engine.cosmetics(url);
+          this.frames.set(key, {
+            url,
+            exceptions: cosmetics.exceptions,
+            generichide: cosmetics.generichide,
           });
+          if (this.frames.size > 500) this.frames.delete(this.frames.keys().next().value!);
+          this.hide(event, cosmetics.hideSelectors);
+          // In the frame that asked, not the tab's page (an embedded frame's
+          // would otherwise run in the page a second time). adblock-rust
+          // declares the scriptlets' shared helpers once; the block keeps
+          // them out of the page's own global scope.
+          const frame = event.senderFrame;
+          if (frame && cosmetics.script) {
+            frame.executeJavaScript(`{\n${cosmetics.script}\n}`, true).catch(() => {
+              // A scriptlet failing on one page must not affect anything else.
+            });
+          }
+          return;
         }
+
+        // Classes and ids that appeared in the page: matching generic rules.
+        let page = this.frames.get(key);
+        if (!page || page.url !== url) {
+          const cosmetics = this.engine.cosmetics(url);
+          page = { url, exceptions: cosmetics.exceptions, generichide: cosmetics.generichide };
+          this.frames.set(key, page);
+        }
+        if (page.generichide) return;
+        this.hide(
+          event,
+          this.engine.hiddenSelectors(strings(found.classes), strings(found.ids), page.exceptions),
+        );
       },
     );
-    ipcMain.handle("@ghostery/adblocker/is-mutation-observer-enabled", () => true);
+  }
+
+  private hide(event: IpcMainInvokeEvent, selectors: string[]): void {
+    if (selectors.length === 0) return;
+    // In chunks: one broken selector would make the browser drop its whole rule.
+    const css: string[] = [];
+    for (let i = 0; i < selectors.length; i += 100) {
+      css.push(`${selectors.slice(i, i + 100).join(",\n")} { display: none !important; }`);
+    }
+    void event.sender.insertCSS(css.join("\n"), { cssOrigin: "user" });
   }
 
   private isStale(): boolean {
@@ -195,15 +204,27 @@ export class Adblocker {
   private async loadCache(): Promise<void> {
     try {
       const meta = JSON.parse(
-        await readFile(profilePath("adblock", "meta.json"), "utf8"),
+        await readFile(profilePath("adblock", META_FILE), "utf8"),
       ) as CacheMeta;
-      const data = await readFile(profilePath("adblock", "engine.bin"));
-      this.engine = FiltersEngine.deserialize(new Uint8Array(data));
+      const data = await readFile(profilePath("adblock", ENGINE_FILE));
+      const engine = shieldNative().Engine.deserialize(data);
+      const resources = await readFile(profilePath("adblock", RESOURCES_FILE), "utf8").catch(
+        () => null,
+      );
+      if (resources) engine.useResources(resources);
+      this.engine = engine;
       this.updatedAt = typeof meta.updatedAt === "number" ? meta.updatedAt : 0;
       this.lists = Array.isArray(meta.lists) ? meta.lists : [];
-    } catch {
-      // No cache yet, or one from an older engine version: fetch fresh lists.
+    } catch (err) {
+      // No cache yet, or one from another engine version: fetch fresh lists.
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+        console.warn("[adblock] cache unusable:", String(err));
+      }
       this.engine = null;
+    }
+    // The Ghostery engine's cache, from before 0.1.50.
+    for (const old of ["engine.bin", "meta.json"]) {
+      void rm(profilePath("adblock", old), { force: true });
     }
     this.options.onChange();
   }
@@ -224,17 +245,29 @@ export class Adblocker {
         Promise.all(lists.map((l) => fetchText(l.url))),
         fetchText(RESOURCES_URL).catch(() => null),
       ]);
-      const data = await parseInWorker([...texts, MOON_FIXES], resources);
-      const engine = FiltersEngine.deserialize(data);
+      const parsed = await parseInWorker(
+        [
+          ...texts.map((text, i) => ({ text, trusted: isTrusted(lists[i]) })),
+          { text: MOON_FIXES, trusted: true },
+        ],
+        resources,
+      );
+      const engine = shieldNative().Engine.deserialize(parsed.data);
+      if (parsed.resources) engine.useResources(parsed.resources);
       await mkdir(profilePath("adblock"), { recursive: true });
-      await writeFile(profilePath("adblock", "engine.bin.tmp"), data);
-      await rename(profilePath("adblock", "engine.bin.tmp"), profilePath("adblock", "engine.bin"));
+      const save = async (name: string, data: Uint8Array | string) => {
+        await writeFile(profilePath("adblock", `${name}.tmp`), data);
+        await rename(profilePath("adblock", `${name}.tmp`), profilePath("adblock", name));
+      };
+      await save(ENGINE_FILE, parsed.data);
+      if (parsed.resources) await save(RESOURCES_FILE, parsed.resources);
       const meta: CacheMeta = {
         updatedAt: Date.now(),
         lists: [...lists.map((l) => l.url), MOON_FIXES_ID],
       };
-      await writeFile(profilePath("adblock", "meta.json"), JSON.stringify(meta));
+      await save(META_FILE, JSON.stringify(meta));
       this.engine = engine;
+      this.frames.clear();
       this.updatedAt = meta.updatedAt;
       this.lists = meta.lists;
       this.error = null;
@@ -247,19 +280,28 @@ export class Adblocker {
   }
 }
 
-function parseInWorker(lists: string[], resources: string | null): Promise<Uint8Array> {
+function parseInWorker(
+  lists: { text: string; trusted: boolean }[],
+  resources: string | null,
+): Promise<{ data: Uint8Array; resources: string | null }> {
   return new Promise((resolve, reject) => {
     const child = utilityProcess.fork(adblockWorker, [], {
       serviceName: "Luma filter lists",
       stdio: "inherit",
     });
     let settled = false;
-    child.once("message", (msg: { ok: boolean; data?: Uint8Array; error?: string }) => {
-      settled = true;
-      child.kill();
-      if (msg.ok && msg.data) resolve(new Uint8Array(msg.data));
-      else reject(new Error(msg.error ?? "filter lists could not be parsed"));
-    });
+    child.once(
+      "message",
+      (msg: { ok: boolean; data?: Uint8Array; resources?: string | null; error?: string }) => {
+        settled = true;
+        child.kill();
+        if (msg.ok && msg.data) {
+          resolve({ data: new Uint8Array(msg.data), resources: msg.resources ?? null });
+        } else {
+          reject(new Error(msg.error ?? "filter lists could not be parsed"));
+        }
+      },
+    );
     child.once("exit", (code) => {
       if (!settled) reject(new Error(`filter list worker exited with code ${code}`));
     });

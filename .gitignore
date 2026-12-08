@@ -37,3 +37,6 @@ xcuserdata/
 # fastlane
 ios/fastlane/report.xml
 ios/fastlane/README.md
+
+# Luma Shield engine build output (Rust)
+native/shield/target/

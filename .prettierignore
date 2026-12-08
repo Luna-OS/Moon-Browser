@@ -14,3 +14,6 @@ ios
 android/**/build/
 android/.gradle/
 android/signing/
+
+# Luma Shield engine build output (Rust)
+native/shield/target
