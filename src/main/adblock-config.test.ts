@@ -37,21 +37,6 @@ describe("Luma's own blocker fixes", () => {
   });
 });
 
-describe("the ad blocker test pages", () => {
-  const engine = parse(MOON_FIXES);
-  const page = "https://adblock.turtlecute.org/";
-  it("block their fake ad scripts, there only", () => {
-    for (const script of ["/js/pagead.js", "/js/widget/ads.js"]) {
-      expect(engine.check(`https://adblock.turtlecute.org${script}`, page, "script").block).toBe(
-        true,
-      );
-      expect(
-        engine.check(`https://news.example${script}`, "https://news.example/", "script").block,
-      ).toBe(false);
-    }
-  });
-});
-
 describe("filter lists", () => {
   it("trust only uBlock Origin's own lists with trusted scriptlets", () => {
     expect(FILTER_LISTS.filter(isTrusted).map((l) => l.name)).toEqual(

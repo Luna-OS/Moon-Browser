@@ -198,6 +198,14 @@ export class MoonWindow {
   /** Maximized before it went fullscreen (Windows): maximized again after. */
   private maximizedBeforeFullscreen = false;
   private fullscreenCheck: NodeJS.Timeout | null = null;
+  /**
+   * macOS: the window is on its way into or out of full screen (an
+   * animation into its own Space), and the state asked for meanwhile. A
+   * second request during the animation made the window flicker, or stick
+   * half way; it waits for the animation to end instead.
+   */
+  private fullscreenMoving: NodeJS.Timeout | null = null;
+  private fullscreenWanted: boolean | null = null;
   private updateScheduled = false;
   private softTimer: NodeJS.Timeout | null = null;
   /** Questions asked in Luma's own dialogs, one at a time. */
@@ -294,6 +302,7 @@ export class MoonWindow {
     this.win.on("unmaximize", () => this.layout());
     this.win.on("enter-full-screen", () => {
       this.enteredFullscreenAt = Date.now();
+      if (this.fullscreenSettled()) return;
       if (this.leaveOnEnter && !this.htmlFullscreen) {
         this.leaveOnEnter = false;
         this.setFullScreen(false);
@@ -304,6 +313,7 @@ export class MoonWindow {
       this.update();
     });
     this.win.on("leave-full-screen", () => {
+      if (this.fullscreenSettled()) return;
       this.fullscreenByPage = false;
       this.leaveOnEnter = false;
       if (this.maximizedBeforeFullscreen) {
@@ -332,6 +342,7 @@ export class MoonWindow {
     this.win.on("closed", () => {
       this.closed = true;
       if (this.fullscreenCheck) clearTimeout(this.fullscreenCheck);
+      if (this.fullscreenMoving) clearTimeout(this.fullscreenMoving);
       this.dialogs.dismissAll();
       for (const tab of [...this.tabs]) {
         browser.permissions.cancelTab(tab.id);
@@ -442,7 +453,9 @@ export class MoonWindow {
       enableWebSQL: false,
       // A page's fullscreen goes through setHtmlFullscreen (on Windows, the
       // window leaves the maximized state first), not Electron's own resize.
-      disableHtmlFullscreenWindowResize: process.platform === "win32",
+      // On macOS, so that only Luma moves the window into full screen: two
+      // requests at once (Electron's and Luma's) made it flicker.
+      disableHtmlFullscreenWindowResize: process.platform === "win32" || MAC,
     };
   }
 
@@ -1148,10 +1161,12 @@ export class MoonWindow {
    * once it has settled.
    */
   private checkFullscreenSoon(): void {
-    if (process.platform !== "win32" || this.fullscreenCheck) return;
+    if ((process.platform !== "win32" && !MAC) || this.fullscreenCheck) return;
     this.fullscreenCheck = setTimeout(() => {
       this.fullscreenCheck = null;
       if (this.closed || this.win.isDestroyed() || !this.win.isFullScreen()) return;
+      // macOS: not while the window is still on its way into full screen.
+      if (MAC && (this.fullscreenMoving || Date.now() - this.enteredFullscreenAt < 2000)) return;
       if (this.win.isMinimized() || coversDisplay(this.win.getBounds())) return;
       this.endHtmlFullscreen();
       if (this.win.isFullScreen()) this.setFullScreen(false);
@@ -1166,11 +1181,39 @@ export class MoonWindow {
    * So it leaves the maximized state first and gets it back afterwards.
    */
   private setFullScreen(on: boolean): void {
+    if (MAC) {
+      if (this.fullscreenMoving) {
+        this.fullscreenWanted = on;
+        return;
+      }
+      if (this.win.isFullScreen() === on) return;
+      this.fullscreenWanted = null;
+      // The animation's end is "enter-full-screen" or "leave-full-screen";
+      // should neither come (a display gone meanwhile), it counts as over.
+      this.fullscreenMoving = setTimeout(() => this.fullscreenSettled(), 2500);
+    }
     if (on && process.platform === "win32" && this.win.isMaximized()) {
       this.maximizedBeforeFullscreen = true;
       this.win.unmaximize();
     }
     this.win.setFullScreen(on);
+  }
+
+  /**
+   * macOS: the animation into or out of full screen is over. A state asked
+   * for meanwhile that differs from where the window ended up comes now;
+   * true then (the event that ended the animation has nothing more to do).
+   */
+  private fullscreenSettled(): boolean {
+    if (!MAC || !this.fullscreenMoving) return false;
+    clearTimeout(this.fullscreenMoving);
+    this.fullscreenMoving = null;
+    const wanted = this.fullscreenWanted;
+    this.fullscreenWanted = null;
+    if (wanted === null || this.win.isDestroyed() || wanted === this.win.isFullScreen())
+      return false;
+    this.setFullScreen(wanted);
+    return true;
   }
 
   async openOverlay(): Promise<OverlaySnapshot[]> {
