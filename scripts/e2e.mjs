@@ -1215,6 +1215,57 @@ try {
     await waitFor(() => chip.count().then((n) => n === 0), "the group to go");
   });
 
+  await check("tabs can go on the side, and be dragged up and down there", async () => {
+    /** Where the page on show begins, from the left of the window. */
+    const pageLeft = () =>
+      app.evaluate(({ BrowserWindow }) => {
+        const win = BrowserWindow.getAllWindows().find((w) =>
+          w.webContents.getURL().startsWith("moon://ui"),
+        );
+        const shown = win.contentView.children.filter(
+          (v) => v.getVisible() && v.webContents && !v.webContents.getURL().startsWith("moon://ui"),
+        );
+        return shown.length ? Math.min(...shown.map((v) => v.getBounds().x)) : null;
+      });
+    await ui.evaluate(() => window.moonUI.command({ type: "tabLayout", vertical: true }));
+    const bar = ui.locator(".mb-sidebar");
+    await waitFor(() => bar.count().then((n) => n === 1), "the tab bar on the side");
+    if ((await ui.locator(".mb-tabstrip").count()) !== 0)
+      throw new Error("the tab strip at the top is still there");
+    const width = Math.round((await bar.boundingBox()).width);
+    await waitFor(async () => (await pageLeft()) === width, `the page to start at ${width}px`);
+    // The last tab dragged above the first one.
+    const before = await stripIds();
+    const all = ui.locator('.mb-vtabs [role="tab"]');
+    const first = await all.first().boundingBox();
+    await dragBy(all.last(), first.x + first.width / 2, first.y + 3);
+    const expected = [before.at(-1), ...before.slice(0, -1)].join("|");
+    await waitFor(async () => (await stripIds()).join("|") === expected, "the last tab on top");
+    // Back where it was, for the checks after this one.
+    await ui.evaluate(
+      ([id, index]) => window.moonUI.command({ type: "move", tabId: id, index }),
+      [Number(before.at(-1)), before.length - 1],
+    );
+    await waitFor(async () => (await stripIds()).join("|") === before.join("|"), "the old order");
+    // Narrowed to its icons, the page grows.
+    await ui.locator(".mb-sidebar-head button").click();
+    await waitFor(() => bar.getAttribute("data-collapsed").then((v) => v !== null), "icons only");
+    await waitFor(async () => (await pageLeft()) < width, "the page to grow");
+    await shot("04-tabs-on-the-side");
+    await ui.evaluate(() =>
+      window.moonUI.command({ type: "tabLayout", vertical: false, collapsed: false }),
+    );
+    await waitFor(
+      () =>
+        ui
+          .locator(".mb-tabstrip")
+          .count()
+          .then((n) => n === 1),
+      "the strip back",
+    );
+    await waitFor(async () => (await pageLeft()) === 0, "the page from the left edge again");
+  });
+
   await check("pages can't put a count on the taskbar icon", async () => {
     const quiet = await app.evaluate(async ({ webContents }) => {
       const tab = webContents

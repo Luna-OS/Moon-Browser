@@ -308,6 +308,232 @@ body {
   animation: mb-spin 0.8s linear infinite;
 }
 
+/* ---- Tabs on the side (Settings → Appearance) ---- */
+
+/* The toolbar is then the window's title bar, in the frame's colour like
+   the bar beside it: drag the window by its empty parts. */
+.mb-toolbar[data-titlebar] {
+  /* TAB_STRIP_HEIGHT: as high as the window buttons. */
+  height: 48px;
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 0.5rem);
+  background: var(--mb-frame);
+  border-bottom: 0;
+  -webkit-app-region: drag;
+}
+.mb-toolbar[data-titlebar][data-traffic-lights] {
+  padding-left: 78px;
+}
+.mb-toolbar[data-titlebar] button,
+.mb-toolbar[data-titlebar] .mb-omnibox,
+.mb-toolbar[data-titlebar] input {
+  -webkit-app-region: no-drag;
+}
+/* Room to drag by beside the address bar, even in a wide window. */
+.mb-toolbar[data-titlebar] > .flex-1 {
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.mb-sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 240px;
+  min-height: 0;
+  padding: 0 0.4rem 0.5rem;
+  background: var(--mb-frame);
+  transition: width var(--mb-motion);
+}
+.mb-sidebar[data-collapsed] {
+  width: 52px;
+}
+.mb-sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 34px;
+  flex-shrink: 0;
+}
+.mb-sidebar[data-collapsed] .mb-sidebar-head {
+  justify-content: center;
+}
+
+.mb-vtabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: 8px;
+}
+
+/* Pinned tabs: tiles side by side, at the top. */
+.mb-pinned-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.mb-sidebar[data-collapsed] .mb-pinned-grid {
+  grid-template-columns: 1fr;
+}
+.mb-sidebar .mb-pinned-grid .mb-tab {
+  height: 40px;
+  min-width: 0;
+  border-radius: 0.7rem;
+  justify-content: center;
+  background: color-mix(in srgb, var(--color-lavender-400) 9%, transparent);
+}
+
+.mb-vnewtab {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: transparent;
+  color: var(--mb-text-muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.mb-vnewtab:hover {
+  background: var(--mb-tab-hover);
+  color: var(--mb-text);
+}
+.mb-sidebar[data-collapsed] .mb-vnewtab {
+  justify-content: center;
+  padding: 0;
+}
+.mb-sidebar[data-collapsed] .mb-vnewtab-label {
+  display: none;
+}
+
+/* A tab: a row with icon, title and close button. */
+.mb-sidebar .mb-tab {
+  flex: 0 0 auto;
+  height: 34px;
+  min-width: 0;
+  /* No narrow-tab rules (the container queries above) on the side. */
+  container-type: normal;
+  border-radius: 0.7rem;
+}
+.mb-sidebar .mb-tab[aria-selected="true"] {
+  background: var(--mb-toolbar);
+  box-shadow: 0 1px 4px -2px rgb(0 0 0 / 0.5);
+}
+.mb-sidebar .mb-tab[aria-selected="true"]::before,
+.mb-sidebar .mb-tab[aria-selected="true"]::after {
+  display: none;
+}
+/* The moonlight line on the left of the active tab. */
+.mb-sidebar .mb-tab[aria-selected="true"] .mb-tab-glow {
+  top: 22%;
+  bottom: 22%;
+  left: 0;
+  right: auto;
+  width: 2px;
+  height: auto;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(180deg, transparent, var(--color-lavender-300), transparent);
+}
+.mb-sidebar .mb-tab[data-split="true"]:not([aria-selected="true"]) {
+  box-shadow: inset 2px 0 0 0 color-mix(in srgb, var(--color-lavender-400) 45%, transparent);
+}
+.mb-sidebar .mb-tab[data-drop="before"] {
+  box-shadow: inset 0 2px 0 0 var(--mb-accent);
+}
+.mb-sidebar .mb-tab[data-drop="after"] {
+  box-shadow: inset 0 -2px 0 0 var(--mb-accent);
+}
+.mb-sidebar .mb-pinned-grid .mb-tab[data-drop="before"] {
+  box-shadow: inset 2px 0 0 0 var(--mb-accent);
+}
+.mb-sidebar .mb-pinned-grid .mb-tab[data-drop="after"] {
+  box-shadow: inset -2px 0 0 0 var(--mb-accent);
+}
+.mb-sidebar .mb-tab-audio {
+  margin-right: 0.1rem;
+}
+/* A group's tabs: indented under its folder, with a line in its colour. */
+.mb-sidebar .mb-tab[data-group] {
+  margin-left: 0.8rem;
+}
+.mb-sidebar .mb-tab-group-line {
+  top: 8px;
+  bottom: 8px;
+  left: -0.45rem;
+  right: auto;
+  width: 2px;
+  height: auto;
+}
+
+/* A group: a folder in its colour. */
+.mb-group-folder,
+.mb-group-unnamed {
+  display: none;
+}
+.mb-sidebar .mb-group-chip {
+  display: flex;
+  gap: 0.55rem;
+  width: auto;
+  max-width: none;
+  height: 34px;
+  margin: 2px 0 0;
+  padding: 0 0.75rem;
+  align-self: stretch;
+  border-radius: 0.7rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--mb-text);
+  background: transparent;
+}
+.mb-sidebar .mb-group-chip:hover {
+  filter: none;
+  background: var(--mb-tab-hover);
+}
+.mb-sidebar .mb-group-folder,
+.mb-sidebar .mb-group-unnamed {
+  display: inline-flex;
+}
+.mb-sidebar .mb-group-folder {
+  color: var(--mb-group);
+}
+.mb-sidebar .mb-group-count {
+  margin-left: auto;
+  color: var(--mb-text-muted);
+  background: color-mix(in srgb, var(--color-lavender-400) 14%, transparent);
+}
+.mb-sidebar .mb-group-chip[data-drop="before"] {
+  box-shadow: inset 0 2px 0 0 var(--mb-accent);
+}
+
+/* Narrowed: only the icons. */
+.mb-sidebar[data-collapsed] .mb-tab {
+  justify-content: center;
+  margin-left: 0;
+}
+.mb-sidebar[data-collapsed] .mb-tab-icon {
+  margin-left: 0;
+}
+.mb-sidebar[data-collapsed] .mb-tab-title,
+.mb-sidebar[data-collapsed] .mb-tab-sleep,
+.mb-sidebar[data-collapsed] .mb-tab-audio,
+.mb-sidebar[data-collapsed] .mb-tab-close,
+.mb-sidebar[data-collapsed] .mb-tab-group-line,
+.mb-sidebar[data-collapsed] .mb-group-chip > :not(.mb-group-folder) {
+  display: none;
+}
+.mb-sidebar[data-collapsed] .mb-group-chip {
+  justify-content: center;
+  padding: 0;
+}
+
 /* ---- Toolbar ---- */
 
 .mb-toolbar {

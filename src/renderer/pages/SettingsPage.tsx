@@ -185,6 +185,12 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
             onChange={(v) => set({ showBookmarksBar: v })}
           />
           <Toggle
+            label="Tabs on the side"
+            hint="A bar on the left with your tabs below one another, pinned tabs as tiles and groups as folders."
+            checked={s.verticalTabs}
+            onChange={(v) => set({ verticalTabs: v })}
+          />
+          <Toggle
             label="Shortcuts on the new tab page"
             hint="Your most visited sites, from your local history."
             checked={s.newTabShortcuts}

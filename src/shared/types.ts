@@ -34,6 +34,10 @@ export interface Settings {
   homePage: string;
   showHomeButton: boolean;
   showBookmarksBar: boolean;
+  /** The tabs in a bar on the left side instead of the strip at the top. */
+  verticalTabs: boolean;
+  /** That bar shows only the tabs' icons. */
+  sidebarCollapsed: boolean;
   /** Load sites over HTTPS first and fall back to HTTP only when that fails. */
   httpsFirst: boolean;
   adblock: boolean;
@@ -306,6 +310,9 @@ export interface WindowState {
   theme: ResolvedTheme;
   showHomeButton: boolean;
   showBookmarksBar: boolean;
+  /** The tabs are in a bar on the left (see Settings.verticalTabs). */
+  verticalTabs: boolean;
+  sidebarCollapsed: boolean;
   searchEngineName: string;
   /** Tabs and toolbar are hidden (full screen, or a page's own full screen on macOS). */
   fullscreen: boolean;

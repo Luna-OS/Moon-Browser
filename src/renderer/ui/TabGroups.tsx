@@ -4,10 +4,10 @@
  */
 import { useState } from "react";
 import { GROUP_COLORS, type TabGroupInfo } from "@shared/tab-groups";
-import { CloseIcon, PlusIcon, TabIcon } from "@theme/icons";
+import { CloseIcon, FolderIcon, PlusIcon, TabIcon } from "@theme/icons";
 import { GROUP_COLOR_NAMES, GROUP_HEX } from "./group-colors";
 import { ui } from "./store";
-import type { DragLook } from "./TabStrip";
+import type { DragLook } from "./tab-drag";
 
 /**
  * The group's label: click to collapse or expand, right-click to edit, drag
@@ -36,7 +36,7 @@ export function GroupChip({
       style={
         {
           "--mb-group": GROUP_HEX[group.color],
-          ...(look.offset !== undefined ? { transform: `translateX(${look.offset}px)` } : {}),
+          ...(look.offset !== undefined ? { transform: look.offset } : {}),
         } as React.CSSProperties
       }
       aria-expanded={!group.collapsed}
@@ -51,7 +51,15 @@ export function GroupChip({
       }}
       onDoubleClick={(e) => onEdit(e.currentTarget.getBoundingClientRect())}
     >
-      {group.title ? <span className="truncate">{group.title}</span> : null}
+      {/* On the side, a group is a folder. */}
+      <span className="mb-group-folder" aria-hidden="true">
+        <FolderIcon size={15} />
+      </span>
+      {group.title ? (
+        <span className="truncate">{group.title}</span>
+      ) : (
+        <span className="mb-group-unnamed truncate">{name}</span>
+      )}
       {group.collapsed && <span className="mb-group-count">{count}</span>}
     </button>
   );
