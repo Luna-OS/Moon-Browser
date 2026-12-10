@@ -254,6 +254,17 @@ export function MainMenu({ state, onClose }: { state: WindowState; onClose: () =
           aria-hidden="true"
         />
       </button>
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={state.verticalTabs}
+        className="mb-menu-item"
+        onClick={() => run({ type: "tabLayout", vertical: !state.verticalTabs })}
+      >
+        <TabIcon />
+        <span className="flex-1">Tabs on the side</span>
+        <span className="mb-switch mb-switch-sm" data-on={state.verticalTabs} aria-hidden="true" />
+      </button>
       <Item
         icon={<PuzzleIcon />}
         label="Extensions"

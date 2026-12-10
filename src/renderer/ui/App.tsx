@@ -34,6 +34,7 @@ import {
 } from "./Popovers";
 import { keys, onUiEvent, ui, useWindowState } from "./store";
 import { GroupEditor } from "./TabGroups";
+import { TabSidebar } from "./TabSidebar";
 import { TabStrip } from "./TabStrip";
 
 export function App() {
@@ -84,7 +85,12 @@ function Browser({ state }: { state: WindowState }) {
     if (!el) return;
     const report = () => {
       const r = el.getBoundingClientRect();
-      void ui.command({ type: "insets", top: r.top, bottom: window.innerHeight - r.bottom });
+      void ui.command({
+        type: "insets",
+        top: r.top,
+        bottom: window.innerHeight - r.bottom,
+        left: r.left,
+      });
     };
     const observer = new ResizeObserver(report);
     observer.observe(el);
@@ -133,16 +139,21 @@ function Browser({ state }: { state: WindowState }) {
   const onDropdown = useCallback((open: boolean) => setDropdown(open), []);
   const shieldOn =
     state.protection.adblock && !state.protection.siteAllowed && !!state.protection.site;
+  // Tabs on the side: the toolbar is the window's title bar.
+  const vertical = state.verticalTabs;
+  const editGroup = (groupId: number, anchor: DOMRect) =>
+    setPopover({ kind: "group", anchor, groupId });
 
   return (
     <div className="flex h-full flex-col">
       {!state.fullscreen && (
         <header>
-          <TabStrip
-            state={state}
-            onEditGroup={(groupId, anchor) => setPopover({ kind: "group", anchor, groupId })}
-          />
-          <div className="mb-toolbar">
+          {!vertical && <TabStrip state={state} onEditGroup={editGroup} />}
+          <div
+            className="mb-toolbar"
+            data-titlebar={vertical || undefined}
+            data-traffic-lights={(vertical && state.trafficLights) || undefined}
+          >
             <button
               type="button"
               className="mb-icon-btn"
@@ -340,16 +351,19 @@ function Browser({ state }: { state: WindowState }) {
         </header>
       )}
 
-      <div ref={content} className="relative flex min-h-0 flex-1 flex-col">
-        <ContentArea
-          state={state}
-          snapshots={snapshots}
-          onDividerDrag={setDragging}
-          assistantMenuOpen={popover?.kind === "ai"}
-          onAssistantMenu={(anchor) =>
-            setPopover((p) => (p?.kind === "ai" ? null : { kind: "ai", anchor }))
-          }
-        />
+      <div className="flex min-h-0 flex-1">
+        {vertical && !state.fullscreen && <TabSidebar state={state} onEditGroup={editGroup} />}
+        <div ref={content} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <ContentArea
+            state={state}
+            snapshots={snapshots}
+            onDividerDrag={setDragging}
+            assistantMenuOpen={popover?.kind === "ai"}
+            onAssistantMenu={(anchor) =>
+              setPopover((p) => (p?.kind === "ai" ? null : { kind: "ai", anchor }))
+            }
+          />
+        </div>
       </div>
 
       {findOpen && !state.fullscreen && <FindBar state={state} onClose={() => setFindTab(null)} />}

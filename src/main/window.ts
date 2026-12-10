@@ -71,7 +71,14 @@ import {
 } from "@shared/tab-groups";
 import { originOf, protectionSiteOf } from "@shared/sites";
 import { asksPermissions } from "./permissions";
-import type { BookmarkFolderChoice, FindState, Rect, SplitState, WindowState } from "@shared/types";
+import type {
+  BookmarkFolderChoice,
+  FindState,
+  Rect,
+  Settings,
+  SplitState,
+  WindowState,
+} from "@shared/types";
 import { AiChat } from "./ai/chat";
 import { askPage } from "./ai/page-tools";
 import type { Browser } from "./browser";
@@ -1349,6 +1356,8 @@ export class MoonWindow {
       theme: this.browser.resolvedTheme(),
       showHomeButton: settings.showHomeButton,
       showBookmarksBar: settings.showBookmarksBar,
+      verticalTabs: settings.verticalTabs,
+      sidebarCollapsed: settings.sidebarCollapsed,
       searchEngineName: this.browser.engine().name,
       // On macOS, tabs and toolbar stay in full screen, as in Chrome there;
       // only a page's own full screen (a video) hides them.
@@ -1986,10 +1995,18 @@ export class MoonWindow {
       case "insets": {
         const top = Math.max(0, Math.min(400, Math.round(cmd.top)));
         const bottom = Math.max(0, Math.min(400, Math.round(cmd.bottom)));
-        if (top !== this.insets.top || bottom !== this.insets.bottom) {
-          this.insets = { ...this.insets, top, bottom };
+        const left = Math.max(0, Math.min(600, Math.round(cmd.left ?? 0)));
+        if (top !== this.insets.top || bottom !== this.insets.bottom || left !== this.insets.left) {
+          this.insets = { ...this.insets, top, bottom, left };
           this.layout();
         }
+        break;
+      }
+      case "tabLayout": {
+        const patch: Partial<Settings> = {};
+        if (cmd.vertical !== undefined) patch.verticalTabs = cmd.vertical;
+        if (cmd.collapsed !== undefined) patch.sidebarCollapsed = cmd.collapsed;
+        this.browser.updateSettings(patch);
         break;
       }
     }
@@ -2012,9 +2029,14 @@ export class MoonWindow {
     const inSplit = !!this.split && (this.split.leftId === id || this.split.rightId === id);
     const closeMany = (tabs: Tab[]) =>
       tabs.filter((t) => !t.pinned || t === tab).forEach((t) => t.close());
+    // On the side, tabs are above and below one another.
+    const vertical = this.browser.settings.verticalTabs;
     this.popup(
       [
-        { label: "New tab to the right", click: () => this.openTab({ index: index + 1 }) },
+        {
+          label: vertical ? "New tab below" : "New tab to the right",
+          click: () => this.openTab({ index: index + 1 }),
+        },
         { type: "separator" },
         tab.groupId === null
           ? {
@@ -2065,12 +2087,12 @@ export class MoonWindow {
           click: () => closeMany(this.tabs.filter((t) => t !== tab)),
         },
         {
-          label: "Close tabs to the left",
+          label: vertical ? "Close tabs above" : "Close tabs to the left",
           enabled: index > 0,
           click: () => closeMany(this.tabs.slice(0, index)),
         },
         {
-          label: "Close tabs to the right",
+          label: vertical ? "Close tabs below" : "Close tabs to the right",
           enabled: index < this.tabs.length - 1,
           click: () => closeMany(this.tabs.slice(index + 1)),
         },
@@ -2080,6 +2102,12 @@ export class MoonWindow {
           accelerator: "CmdOrCtrl+Shift+T",
           enabled: this.browser.hasClosedTabs(),
           click: () => this.browser.reopenClosedTab(this),
+        },
+        {
+          label: "Show tabs on the side",
+          type: "checkbox",
+          checked: vertical,
+          click: () => this.browser.updateSettings({ verticalTabs: !vertical }),
         },
       ],
       x,
