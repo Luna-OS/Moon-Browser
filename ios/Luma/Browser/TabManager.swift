@@ -15,6 +15,8 @@ final class TabManager: ObservableObject {
         }
     }
     @Published private(set) var selectedTab: Tab?
+    /// Tab groups, normal and private; a group goes when its last tab does.
+    @Published private(set) var groups: [TabGroup] = []
 
     private var suppressModeChange = false
     private var lastSelectedNormal: UUID?
@@ -90,6 +92,7 @@ final class TabManager: ObservableObject {
         popupTabIDs.remove(tab.id)
         if wasSelected { selectedTab = nil }
         tab.teardown()
+        pruneGroups()
         if tab.isPrivate, privateTabs.isEmpty {
             privateStore = nil
             SitePreferences.shared.clearPrivate()
@@ -118,6 +121,7 @@ final class TabManager: ObservableObject {
             popupTabIDs.remove(tab.id)
             tab.teardown()
         }
+        pruneGroups()
         if isPrivate {
             privateStore = nil
             SitePreferences.shared.clearPrivate()
@@ -145,6 +149,80 @@ final class TabManager: ObservableObject {
         } else {
             newTab(url: target, isPrivate: false, select: true)
         }
+    }
+
+    // MARK: - Tab groups
+
+    func group(_ id: UUID?) -> TabGroup? {
+        guard let id else { return nil }
+        return groups.first { $0.id == id }
+    }
+
+    /// Puts a tab into a new group (coloured unlike the others) and returns it.
+    @discardableResult
+    func newGroup(with tab: Tab, title: String = "") -> TabGroup {
+        let group = TabGroup(title: TabManager.cleanGroupTitle(title),
+                             color: .next(after: groups.map(\.color)))
+        groups.append(group)
+        add(tab, to: group.id)
+        return group
+    }
+
+    /// Moves a tab into a group, next to the group's other tabs.
+    func add(_ tab: Tab, to groupID: UUID) {
+        guard group(groupID) != nil, contains(tab), tab.groupID != groupID else { return }
+        objectWillChange.send()
+        tab.groupID = groupID
+        var set = tab.isPrivate ? privateTabs : tabs
+        if let from = set.firstIndex(where: { $0 === tab }) {
+            set.remove(at: from)
+            let at = set.lastIndex(where: { $0.groupID == groupID }).map { $0 + 1 } ?? min(from, set.count)
+            set.insert(tab, at: at)
+            if tab.isPrivate { privateTabs = set } else { tabs = set }
+        }
+        pruneGroups()
+    }
+
+    func removeFromGroup(_ tab: Tab) {
+        guard tab.groupID != nil else { return }
+        objectWillChange.send()
+        tab.groupID = nil
+        pruneGroups()
+    }
+
+    func updateGroup(_ id: UUID, title: String? = nil, color: TabGroupColor? = nil, collapsed: Bool? = nil) {
+        guard let index = groups.firstIndex(where: { $0.id == id }) else { return }
+        if let title { groups[index].title = TabManager.cleanGroupTitle(title) }
+        if let color { groups[index].color = color }
+        if let collapsed { groups[index].collapsed = collapsed }
+    }
+
+    /// The group goes; its tabs stay open.
+    func ungroup(_ id: UUID) {
+        objectWillChange.send()
+        for tab in tabs + privateTabs where tab.groupID == id {
+            tab.groupID = nil
+        }
+        pruneGroups()
+    }
+
+    /// Closes all of a group's tabs.
+    func closeGroup(_ id: UUID) {
+        for tab in (tabs + privateTabs).filter({ $0.groupID == id }) {
+            close(tab)
+        }
+        pruneGroups()
+    }
+
+    private func pruneGroups() {
+        let used = Set((tabs + privateTabs).compactMap(\.groupID))
+        if groups.contains(where: { !used.contains($0.id) }) {
+            groups.removeAll { !used.contains($0.id) }
+        }
+    }
+
+    nonisolated static func cleanGroupTitle(_ title: String) -> String {
+        String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
     }
 
     // MARK: - Popups (used by Tab)
@@ -187,13 +265,16 @@ final class TabManager: ObservableObject {
         for tab in tabs {
             guard let url = tab.url, TabManager.isRestorable(url) else { continue }
             if let id = lastSelectedNormal, tab.id == id { selectedIndex = entries.count }
-            entries.append(BrowserSessionFile.Entry(id: tab.id, url: url.absoluteString, title: tab.title))
+            entries.append(BrowserSessionFile.Entry(id: tab.id, url: url.absoluteString, title: tab.title,
+                                                    group: tab.groupID))
         }
         if entries.isEmpty {
             try? FileManager.default.removeItem(at: file)
             return
         }
-        let session = BrowserSessionFile(tabs: entries, selected: selectedIndex)
+        let usedGroups = Set(entries.compactMap(\.group))
+        let session = BrowserSessionFile(tabs: entries, selected: selectedIndex,
+                                         groups: groups.filter { usedGroups.contains($0.id) })
         do {
             let data = try JSONEncoder().encode(session)
             try data.write(to: file, options: [.atomic])
@@ -219,6 +300,7 @@ final class TabManager: ObservableObject {
             guard let string = entry.url, let url = URL(string: string), TabManager.isRestorable(url),
                   !existingIDs.contains(entry.id) else { continue }
             let tab = Tab(id: entry.id, isPrivate: false, manager: self, restoredURL: url, restoredTitle: entry.title)
+            tab.groupID = entry.group
             restored.append(tab)
             if offset == session.selected { restoredSelection = tab }
         }
@@ -231,6 +313,12 @@ final class TabManager: ObservableObject {
         if selectionDropped { selectedTab = nil }
         for tab in dropped { tab.teardown() }
         tabs = restored + keep
+        let restoredGroups = (session.groups ?? []).filter { group in !groups.contains { $0.id == group.id } }
+        groups.append(contentsOf: restoredGroups)
+        for tab in restored where group(tab.groupID) == nil {
+            tab.groupID = nil
+        }
+        pruneGroups()
 
         if isPrivateMode {
             lastSelectedNormal = (restoredSelection ?? restored.last)?.id
@@ -346,7 +434,10 @@ private struct BrowserSessionFile: Codable {
         var id: UUID
         var url: String?
         var title: String
+        /// Added in 0.1.2; older sessions have none.
+        var group: UUID?
     }
     var tabs: [Entry]
     var selected: Int
+    var groups: [TabGroup]?
 }

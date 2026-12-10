@@ -32,6 +32,9 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         }
     }
 
+    /// The tab group it is in (see `TabManager.groups`); set by `TabManager`.
+    @Published var groupID: UUID?
+
     /// Set by `TabManager`; used for popups and "open in new tab".
     weak var manager: TabManager?
 
@@ -423,10 +426,13 @@ final class Tab: NSObject, ObservableObject, Identifiable {
             configuration.preferences.isElementFullscreenEnabled = true
             configuration.preferences.javaScriptCanOpenWindowsAutomatically = !settings.blockPopups
             configuration.defaultWebpagePreferences.preferredContentMode = isDesktopSite ? .desktop : .mobile
+            // Saving and filling in passwords (popups share their opener's handler).
+            PasswordAgent.installHandler(in: configuration.userContentController)
         }
         adoptedConfiguration = nil
 
         let wv = WKWebView(frame: .zero, configuration: configuration)
+        PasswordAgent.shared.register(wv, for: self)
         wv.navigationDelegate = self
         wv.uiDelegate = self
         wv.allowsBackForwardNavigationGestures = true
@@ -535,6 +541,7 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         if let source = PageScripts.locationBlock(sites: blocked) {
             controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
+        PasswordAgent.installScript(in: controller)
     }
 
     /// Luma Shield: rule lists are attached per tab and dropped while the main frame is on an allowlisted site.
@@ -752,6 +759,11 @@ final class Tab: NSObject, ObservableObject, Identifiable {
             // A popup that only existed to start a download.
             manager.close(self)
         }
+    }
+
+    /// What Luma's own questions are shown over (saving a password, …).
+    func presentingController() -> UIViewController? {
+        topViewController()
     }
 
     fileprivate func topViewController() -> UIViewController? {
