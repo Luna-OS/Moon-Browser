@@ -10,6 +10,11 @@ on:
       revoke_certificates:
         description: "IDs of distribution certificates a failed run left behind, to revoke first"
         required: false
+      runner:
+        description: "Mac to build on (Intel when Apple-silicon runners are short)"
+        type: choice
+        options: [macos-latest, macos-15-intel]
+        default: macos-latest
       default_browser:
         description: "Sign with the default-browser entitlement (only once Apple granted it)"
         type: boolean
@@ -21,7 +26,7 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-latest
+    runs-on: ${{ github.event.inputs.runner || 'macos-latest' }}
     defaults:
       run:
         working-directory: ios
