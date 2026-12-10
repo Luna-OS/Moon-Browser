@@ -113,6 +113,8 @@ const MAC = process.platform === "darwin";
 const SNAPSHOT_TIMEOUT = 250;
 /** Where the traffic lights go: vertically centred on the tabs (src/renderer/ui/ui.css). */
 const TRAFFIC_LIGHTS = { x: 14, y: 23 };
+/** Round corners of the pages with the tabs on the side (--mb-card-radius in ui.css). */
+const CARD_RADIUS = 10;
 
 /** Addresses the UI may open directly (bookmarks, suggestions). */
 export function isOpenableUrl(url: string): boolean {
@@ -635,6 +637,14 @@ export class MoonWindow {
 
   // ---- Layout ----
 
+  /** Tabs and toolbar are hidden: full screen (on macOS only a page's own). */
+  private chromeHidden(): boolean {
+    return this.win.isFullScreen() && (!MAC || this.htmlFullscreen !== null);
+  }
+
+  /** The corners each page's view was last given. */
+  private readonly radii = new WeakMap<WebContentsView, number>();
+
   layout(): void {
     if (this.closed || this.win.isDestroyed()) return;
     const [width, height] = this.win.getContentSize();
@@ -665,12 +675,18 @@ export class MoonWindow {
     for (const view of this.attached) {
       if (!wanted.has(view) && this.shown.delete(view)) view.setVisible(false);
     }
+    // With the tabs on the side, pages are cards with round corners.
+    const radius = this.browser.settings.verticalTabs && !this.chromeHidden() ? CARD_RADIUS : 0;
     for (const [view, rect] of wanted) {
       if (!this.attached.has(view)) {
         this.win.contentView.addChildView(view);
         this.attached.add(view);
       }
       view.setBounds(rect);
+      if ((this.radii.get(view) ?? 0) !== radius) {
+        view.setBorderRadius(radius);
+        this.radii.set(view, radius);
+      }
       if (!this.shown.has(view)) {
         view.setVisible(true);
         this.shown.add(view);
@@ -1358,10 +1374,11 @@ export class MoonWindow {
       showBookmarksBar: settings.showBookmarksBar,
       verticalTabs: settings.verticalTabs,
       sidebarCollapsed: settings.sidebarCollapsed,
+      sidebarRight: settings.sidebarRight,
       searchEngineName: this.browser.engine().name,
       // On macOS, tabs and toolbar stay in full screen, as in Chrome there;
       // only a page's own full screen (a video) hides them.
-      fullscreen: this.win.isFullScreen() && (!MAC || this.htmlFullscreen !== null),
+      fullscreen: this.chromeHidden(),
       trafficLights: MAC && !this.win.isFullScreen(),
       updateReady: this.browser.updater.readyVersion(),
       updateManual: this.browser.updater.status().manual,
@@ -1996,8 +2013,10 @@ export class MoonWindow {
         const top = Math.max(0, Math.min(400, Math.round(cmd.top)));
         const bottom = Math.max(0, Math.min(400, Math.round(cmd.bottom)));
         const left = Math.max(0, Math.min(600, Math.round(cmd.left ?? 0)));
-        if (top !== this.insets.top || bottom !== this.insets.bottom || left !== this.insets.left) {
-          this.insets = { ...this.insets, top, bottom, left };
+        const right = Math.max(0, Math.min(600, Math.round(cmd.right ?? 0)));
+        const i = this.insets;
+        if (top !== i.top || bottom !== i.bottom || left !== i.left || right !== i.right) {
+          this.insets = { top, bottom, left, right };
           this.layout();
         }
         break;
@@ -2006,6 +2025,7 @@ export class MoonWindow {
         const patch: Partial<Settings> = {};
         if (cmd.vertical !== undefined) patch.verticalTabs = cmd.vertical;
         if (cmd.collapsed !== undefined) patch.sidebarCollapsed = cmd.collapsed;
+        if (cmd.right !== undefined) patch.sidebarRight = cmd.right;
         this.browser.updateSettings(patch);
         break;
       }
@@ -2104,10 +2124,21 @@ export class MoonWindow {
           click: () => this.browser.reopenClosedTab(this),
         },
         {
-          label: "Show tabs on the side",
-          type: "checkbox",
-          checked: vertical,
-          click: () => this.browser.updateSettings({ verticalTabs: !vertical }),
+          label: "Tabs",
+          submenu: (
+            [
+              ["At the top", false, false],
+              ["On the left", true, false],
+              ["On the right", true, true],
+            ] as const
+          ).map(([label, verticalTabs, sidebarRight]) => ({
+            label,
+            type: "radio" as const,
+            checked:
+              vertical === verticalTabs &&
+              (!verticalTabs || this.browser.settings.sidebarRight === sidebarRight),
+            click: () => this.browser.updateSettings({ verticalTabs, sidebarRight }),
+          })),
         },
       ],
       x,

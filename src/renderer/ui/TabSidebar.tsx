@@ -2,7 +2,11 @@
  * The tabs on the side (Settings → Appearance → Tabs on the side): pinned
  * tabs as tiles at the top, then a new tab button and the tabs below one
  * another, groups as folders. Narrowed, it shows only the icons.
+ *
+ * Wide, it also holds the toolbar: back, forward and reload at its top with
+ * the address bar under them, the other buttons at its foot.
  */
+import type { ReactNode } from "react";
 import type { WindowState } from "@shared/types";
 import { MaskIcon, PlusIcon } from "@theme/icons";
 import { keys, ui } from "./store";
@@ -12,9 +16,15 @@ import { tabItems, useTabDrag } from "./tab-drag";
 export function TabSidebar({
   state,
   onEditGroup,
+  toolbar,
+  windowButtons,
 }: {
   state: WindowState;
   onEditGroup: (groupId: number, anchor: DOMRect) => void;
+  /** The toolbar's parts, when they are in the bar. */
+  toolbar: { nav: ReactNode; address: ReactNode; actions: ReactNode } | null;
+  /** The system's window buttons are over the bar's top, on this side. */
+  windowButtons: "left" | "right" | null;
 }) {
   const { tabsRef, look, onPointerDown, onPointerMove, onPointerEnd, onClickCapture } = useTabDrag(
     state,
@@ -25,8 +35,16 @@ export function TabSidebar({
   const pinned = state.tabs.filter((t) => t.pinned);
 
   return (
-    <nav className="mb-sidebar" data-collapsed={collapsed || undefined} aria-label="Tabs">
-      <div className="mb-sidebar-head">
+    <nav
+      className="mb-sidebar"
+      data-collapsed={collapsed || undefined}
+      data-right={state.sidebarRight || undefined}
+      data-toolbar={toolbar ? "" : undefined}
+      aria-label="Tabs"
+    >
+      <div className="mb-sidebar-head" data-window-buttons={windowButtons ?? undefined}>
+        {toolbar?.nav}
+        {toolbar && <span className="flex-1" />}
         <button
           type="button"
           className="mb-icon-btn"
@@ -37,15 +55,14 @@ export function TabSidebar({
         >
           <SidebarIcon />
         </button>
-        {state.private && !collapsed && (
-          <span
-            className="mb-private-badge"
-            title="Private window: no history, cookies end with the window"
-          >
-            <MaskIcon size={14} /> Private
-          </span>
-        )}
+        {state.private && !collapsed && !toolbar && <PrivateBadge />}
       </div>
+      {toolbar && <div className="mb-sidebar-address">{toolbar.address}</div>}
+      {state.private && toolbar && (
+        <div className="mb-sidebar-private">
+          <PrivateBadge />
+        </div>
+      )}
       <div
         className="mb-vtabs"
         role="tablist"
@@ -83,7 +100,19 @@ export function TabSidebar({
         </button>
         {tabItems(state, look, onEditGroup, true)}
       </div>
+      {toolbar && <div className="mb-sidebar-foot">{toolbar.actions}</div>}
     </nav>
+  );
+}
+
+function PrivateBadge() {
+  return (
+    <span
+      className="mb-private-badge"
+      title="Private window: no history, cookies end with the window"
+    >
+      <MaskIcon size={14} /> Private
+    </span>
   );
 }
 

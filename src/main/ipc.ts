@@ -228,18 +228,18 @@ export function validateCommand(raw: unknown): UiCommand | null {
     case "sidePanelWidth":
       return isNum(c.width) ? { type: "sidePanelWidth", width: c.width } : null;
     case "insets":
-      return isNum(c.top) && isNum(c.bottom) && (c.left === undefined || isNum(c.left))
-        ? { type: "insets", top: c.top, bottom: c.bottom, left: c.left }
+      return isNum(c.top) &&
+        isNum(c.bottom) &&
+        (c.left === undefined || isNum(c.left)) &&
+        (c.right === undefined || isNum(c.right))
+        ? { type: "insets", top: c.top, bottom: c.bottom, left: c.left, right: c.right }
         : null;
-    case "tabLayout":
-      return (c.vertical === undefined || typeof c.vertical === "boolean") &&
-        (c.collapsed === undefined || typeof c.collapsed === "boolean")
-        ? {
-            type: "tabLayout",
-            vertical: c.vertical,
-            collapsed: c.collapsed,
-          }
+    case "tabLayout": {
+      const flag = (v: unknown) => v === undefined || typeof v === "boolean";
+      return flag(c.vertical) && flag(c.collapsed) && flag(c.right)
+        ? { type: "tabLayout", vertical: c.vertical, collapsed: c.collapsed, right: c.right }
         : null;
+    }
     default:
       return null;
   }

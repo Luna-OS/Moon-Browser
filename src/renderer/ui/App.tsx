@@ -79,7 +79,15 @@ function Browser({ state }: { state: WindowState }) {
     ? running.reduce((sum, d) => sum + (d.total ? d.received / d.total : 0), 0) / running.length
     : 0;
 
-  // Tell the main process where the page area is.
+  // Tell the main process where the page area is: when it changes size,
+  // and when it moves without changing size (the tab bar from left to right).
+  const where = [
+    state.verticalTabs,
+    state.sidebarRight,
+    state.sidebarCollapsed,
+    state.fullscreen,
+    state.showBookmarksBar,
+  ].join();
   useLayoutEffect(() => {
     const el = content.current;
     if (!el) return;
@@ -90,13 +98,14 @@ function Browser({ state }: { state: WindowState }) {
         top: r.top,
         bottom: window.innerHeight - r.bottom,
         left: r.left,
+        right: window.innerWidth - r.right,
       });
     };
     const observer = new ResizeObserver(report);
     observer.observe(el);
     report();
     return () => observer.disconnect();
-  }, []);
+  }, [where]);
 
   useEffect(
     () =>
@@ -144,9 +153,226 @@ function Browser({ state }: { state: WindowState }) {
   const editGroup = (groupId: number, anchor: DOMRect) =>
     setPopover({ kind: "group", anchor, groupId });
 
+  /** Back, forward, reload and home. */
+  const nav = (
+    <>
+      <button
+        type="button"
+        className="mb-icon-btn"
+        aria-label="Back"
+        title={`Back (${keys("back")})`}
+        disabled={!tab?.canGoBack}
+        onClick={() => void ui.command({ type: "back" })}
+      >
+        <BackIcon />
+      </button>
+      <button
+        type="button"
+        className="mb-icon-btn"
+        aria-label="Forward"
+        title={`Forward (${keys("forward")})`}
+        disabled={!tab?.canGoForward}
+        onClick={() => void ui.command({ type: "forward" })}
+      >
+        <ForwardIcon />
+      </button>
+      {tab?.loading ? (
+        <button
+          type="button"
+          className="mb-icon-btn"
+          aria-label="Stop loading"
+          title="Stop (Esc)"
+          onClick={() => void ui.command({ type: "stop" })}
+        >
+          <CloseIcon size={16} />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="mb-icon-btn"
+          aria-label="Reload"
+          title={`Reload (${keys("reload")})`}
+          onClick={(e) => void ui.command({ type: e.shiftKey ? "hardReload" : "reload" })}
+        >
+          <ReloadIcon />
+        </button>
+      )}
+      {state.showHomeButton && (
+        <button
+          type="button"
+          className="mb-icon-btn"
+          aria-label="Home"
+          title={`Home (${keys("home")})`}
+          onClick={() => void ui.command({ type: "home" })}
+        >
+          <HomeIcon />
+        </button>
+      )}
+    </>
+  );
+  const address = (
+    <div className="mx-1 flex min-w-0 flex-1">
+      <AddressBar
+        tab={tab}
+        engineName={state.searchEngineName}
+        bookmarked={state.bookmarked}
+        site={state.site}
+        onDropdownChange={onDropdown}
+        onSiteInfo={(anchor) =>
+          setPopover((p) => (p?.kind === "site" ? null : { kind: "site", anchor }))
+        }
+      />
+    </div>
+  );
+  /** Extensions, Luma Shield, split view, Luma AI, downloads, update and the menu. */
+  const buttons = (
+    <>
+      {!state.private && <ExtensionButtons state={state} actions={actions} />}
+      {!state.private && (
+        <button
+          type="button"
+          className="mb-icon-btn"
+          aria-label="Extensions"
+          title="Extensions"
+          aria-expanded={popover?.kind === "extensions"}
+          onClick={toggle("extensions")}
+        >
+          <PuzzleIcon />
+        </button>
+      )}
+      <button
+        type="button"
+        className="mb-icon-btn relative"
+        aria-label="Luma Shield"
+        title={shieldOn ? `Luma Shield: ${tab?.blocked ?? 0} blocked` : "Luma Shield is off here"}
+        aria-pressed={shieldOn}
+        aria-expanded={popover?.kind === "shield"}
+        onClick={toggle("shield")}
+      >
+        <ShieldIcon off={!!state.protection.site && !shieldOn} />
+        {shieldOn && !!tab?.blocked && (
+          <span className="mb-shield-count">{tab.blocked > 99 ? "99+" : tab.blocked}</span>
+        )}
+      </button>
+      <button
+        type="button"
+        className="mb-icon-btn"
+        aria-label={state.split ? "Close split view" : "Split view"}
+        title={state.split ? "Close split view" : "Split view: show two tabs side by side"}
+        aria-pressed={!!state.split}
+        onClick={() => void ui.command({ type: state.split ? "unsplit" : "split" })}
+      >
+        <SplitIcon />
+      </button>
+      {state.ai.showButton && (
+        <button
+          type="button"
+          className="mb-icon-btn"
+          aria-label="Luma AI"
+          title={`Luma AI: your assistant next to the page (${keys("ai")})`}
+          aria-pressed={!!state.sidePanel?.assistant}
+          onClick={() => void ui.command({ type: "toggleAi" })}
+        >
+          <SparkleIcon />
+        </button>
+      )}
+      {state.downloads.length > 0 && (
+        <button
+          type="button"
+          className="mb-icon-btn relative"
+          aria-label="Downloads"
+          title="Downloads"
+          aria-expanded={popover?.kind === "downloads"}
+          onClick={toggle("downloads")}
+        >
+          {running.length > 0 && (
+            <svg className="absolute inset-0.5" viewBox="0 0 36 36" aria-hidden="true">
+              <circle
+                cx="18"
+                cy="18"
+                r="15"
+                fill="none"
+                stroke="var(--mb-accent)"
+                strokeWidth="2.5"
+                strokeDasharray={`${Math.max(4, progress * 94)} 94`}
+                transform="rotate(-90 18 18)"
+                strokeLinecap="round"
+              />
+            </svg>
+          )}
+          <DownloadIcon />
+        </button>
+      )}
+      {state.updateReady && (
+        <button
+          type="button"
+          className="mb-update-pill"
+          title={
+            state.updateManual
+              ? `Version ${state.updateReady} is out: open its download page.`
+              : `Restart Luma to install version ${state.updateReady}. Your tabs come back.`
+          }
+          onClick={() => void ui.command({ type: "installUpdate" })}
+        >
+          <UpdateIcon size={14} /> Update
+        </button>
+      )}
+      <button
+        type="button"
+        className="mb-icon-btn"
+        aria-label="Menu"
+        title="Menu"
+        aria-expanded={popover?.kind === "menu"}
+        onClick={toggle("menu")}
+      >
+        <MenuIcon />
+      </button>
+    </>
+  );
+  const bookmarksBar = state.showBookmarksBar && (
+    <BookmarksBar
+      bookmarks={state.bookmarksBar}
+      openFolder={
+        popover?.kind === "bookmarkFolder" && popover.overflowFrom === undefined
+          ? (popover.folder?.id ?? null)
+          : null
+      }
+      overflowOpen={popover?.overflowFrom !== undefined}
+      onOpenFolder={(folder, anchor) =>
+        setPopover({
+          kind: "bookmarkFolder",
+          anchor,
+          folder: { id: folder.id, title: folder.title },
+        })
+      }
+      onOpenOverflow={(from, anchor) =>
+        setPopover({
+          kind: "bookmarkFolder",
+          anchor,
+          folder: { id: "", title: "More bookmarks" },
+          overflowFrom: from,
+        })
+      }
+    />
+  );
+  const promptBar = prompt && <PromptBar key={prompt.id} prompt={prompt} />;
+  // Tabs on the side and the bar wide: everything is in the bar, the page a
+  // card beside it. Narrowed to icons, the toolbar stays at the top.
+  const inBar = vertical && !state.sidebarCollapsed;
+  const right = vertical && state.sidebarRight;
+  // The window buttons: macOS's on the left, the others' on the right. Over
+  // the page's column, a strip above the page leaves room for them.
+  const mac = state.platform === "darwin";
+  const buttonsOverPage =
+    inBar && !state.fullscreen && (mac ? right && state.trafficLights : !right);
+
   return (
-    <div className="flex h-full flex-col">
-      {!state.fullscreen && (
+    <div
+      className="flex h-full flex-col"
+      data-cards={(vertical && !state.fullscreen) || undefined}
+      data-side={right ? "right" : undefined}
+    >
+      {!state.fullscreen && !inBar && (
         <header>
           {!vertical && <TabStrip state={state} onEditGroup={editGroup} />}
           <div
@@ -154,219 +380,56 @@ function Browser({ state }: { state: WindowState }) {
             data-titlebar={vertical || undefined}
             data-traffic-lights={(vertical && state.trafficLights) || undefined}
           >
-            <button
-              type="button"
-              className="mb-icon-btn"
-              aria-label="Back"
-              title={`Back (${keys("back")})`}
-              disabled={!tab?.canGoBack}
-              onClick={() => void ui.command({ type: "back" })}
-            >
-              <BackIcon />
-            </button>
-            <button
-              type="button"
-              className="mb-icon-btn"
-              aria-label="Forward"
-              title={`Forward (${keys("forward")})`}
-              disabled={!tab?.canGoForward}
-              onClick={() => void ui.command({ type: "forward" })}
-            >
-              <ForwardIcon />
-            </button>
-            {tab?.loading ? (
-              <button
-                type="button"
-                className="mb-icon-btn"
-                aria-label="Stop loading"
-                title="Stop (Esc)"
-                onClick={() => void ui.command({ type: "stop" })}
-              >
-                <CloseIcon size={16} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="mb-icon-btn"
-                aria-label="Reload"
-                title={`Reload (${keys("reload")})`}
-                onClick={(e) => void ui.command({ type: e.shiftKey ? "hardReload" : "reload" })}
-              >
-                <ReloadIcon />
-              </button>
-            )}
-            {state.showHomeButton && (
-              <button
-                type="button"
-                className="mb-icon-btn"
-                aria-label="Home"
-                title={`Home (${keys("home")})`}
-                onClick={() => void ui.command({ type: "home" })}
-              >
-                <HomeIcon />
-              </button>
-            )}
-            <div className="mx-1 flex min-w-0 flex-1">
-              <AddressBar
-                tab={tab}
-                engineName={state.searchEngineName}
-                bookmarked={state.bookmarked}
-                site={state.site}
-                onDropdownChange={onDropdown}
-                onSiteInfo={(anchor) =>
-                  setPopover((p) => (p?.kind === "site" ? null : { kind: "site", anchor }))
-                }
-              />
-            </div>
-            {!state.private && <ExtensionButtons state={state} actions={actions} />}
-            {!state.private && (
-              <button
-                type="button"
-                className="mb-icon-btn"
-                aria-label="Extensions"
-                title="Extensions"
-                aria-expanded={popover?.kind === "extensions"}
-                onClick={toggle("extensions")}
-              >
-                <PuzzleIcon />
-              </button>
-            )}
-            <button
-              type="button"
-              className="mb-icon-btn relative"
-              aria-label="Luma Shield"
-              title={
-                shieldOn ? `Luma Shield: ${tab?.blocked ?? 0} blocked` : "Luma Shield is off here"
-              }
-              aria-pressed={shieldOn}
-              aria-expanded={popover?.kind === "shield"}
-              onClick={toggle("shield")}
-            >
-              <ShieldIcon off={!!state.protection.site && !shieldOn} />
-              {shieldOn && !!tab?.blocked && (
-                <span className="mb-shield-count">{tab.blocked > 99 ? "99+" : tab.blocked}</span>
-              )}
-            </button>
-            <button
-              type="button"
-              className="mb-icon-btn"
-              aria-label={state.split ? "Close split view" : "Split view"}
-              title={state.split ? "Close split view" : "Split view: show two tabs side by side"}
-              aria-pressed={!!state.split}
-              onClick={() => void ui.command({ type: state.split ? "unsplit" : "split" })}
-            >
-              <SplitIcon />
-            </button>
-            {state.ai.showButton && (
-              <button
-                type="button"
-                className="mb-icon-btn"
-                aria-label="Luma AI"
-                title={`Luma AI: your assistant next to the page (${keys("ai")})`}
-                aria-pressed={!!state.sidePanel?.assistant}
-                onClick={() => void ui.command({ type: "toggleAi" })}
-              >
-                <SparkleIcon />
-              </button>
-            )}
-            {state.downloads.length > 0 && (
-              <button
-                type="button"
-                className="mb-icon-btn relative"
-                aria-label="Downloads"
-                title="Downloads"
-                aria-expanded={popover?.kind === "downloads"}
-                onClick={toggle("downloads")}
-              >
-                {running.length > 0 && (
-                  <svg className="absolute inset-0.5" viewBox="0 0 36 36" aria-hidden="true">
-                    <circle
-                      cx="18"
-                      cy="18"
-                      r="15"
-                      fill="none"
-                      stroke="var(--mb-accent)"
-                      strokeWidth="2.5"
-                      strokeDasharray={`${Math.max(4, progress * 94)} 94`}
-                      transform="rotate(-90 18 18)"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                )}
-                <DownloadIcon />
-              </button>
-            )}
-            {state.updateReady && (
-              <button
-                type="button"
-                className="mb-update-pill"
-                title={
-                  state.updateManual
-                    ? `Version ${state.updateReady} is out: open its download page.`
-                    : `Restart Luma to install version ${state.updateReady}. Your tabs come back.`
-                }
-                onClick={() => void ui.command({ type: "installUpdate" })}
-              >
-                <UpdateIcon size={14} /> Update
-              </button>
-            )}
-            <button
-              type="button"
-              className="mb-icon-btn"
-              aria-label="Menu"
-              title="Menu"
-              aria-expanded={popover?.kind === "menu"}
-              onClick={toggle("menu")}
-            >
-              <MenuIcon />
-            </button>
+            {nav}
+            {address}
+            {buttons}
           </div>
-          {state.showBookmarksBar && (
-            <BookmarksBar
-              bookmarks={state.bookmarksBar}
-              openFolder={
-                popover?.kind === "bookmarkFolder" && popover.overflowFrom === undefined
-                  ? (popover.folder?.id ?? null)
-                  : null
-              }
-              overflowOpen={popover?.overflowFrom !== undefined}
-              onOpenFolder={(folder, anchor) =>
-                setPopover({
-                  kind: "bookmarkFolder",
-                  anchor,
-                  folder: { id: folder.id, title: folder.title },
-                })
-              }
-              onOpenOverflow={(from, anchor) =>
-                setPopover({
-                  kind: "bookmarkFolder",
-                  anchor,
-                  folder: { id: "", title: "More bookmarks" },
-                  overflowFrom: from,
-                })
-              }
-            />
-          )}
-          {prompt && <PromptBar key={prompt.id} prompt={prompt} />}
+          {!vertical && bookmarksBar}
+          {!vertical && promptBar}
         </header>
       )}
 
-      <div className="flex min-h-0 flex-1">
-        {vertical && !state.fullscreen && <TabSidebar state={state} onEditGroup={editGroup} />}
-        <div ref={content} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <ContentArea
+      <div className={`flex min-h-0 flex-1 ${right ? "flex-row-reverse" : ""}`}>
+        {vertical && !state.fullscreen && (
+          <TabSidebar
             state={state}
-            snapshots={snapshots}
-            onDividerDrag={setDragging}
-            assistantMenuOpen={popover?.kind === "ai"}
-            onAssistantMenu={(anchor) =>
-              setPopover((p) => (p?.kind === "ai" ? null : { kind: "ai", anchor }))
+            onEditGroup={editGroup}
+            toolbar={inBar ? { nav, address, actions: buttons } : null}
+            windowButtons={
+              inBar && (mac ? !right && state.trafficLights : right)
+                ? mac
+                  ? "left"
+                  : "right"
+                : null
             }
           />
+        )}
+        <div className="mb-page-column flex min-h-0 min-w-0 flex-1 flex-col">
+          {buttonsOverPage && (
+            <div className="mb-title-strip" data-traffic-lights={mac || undefined} />
+          )}
+          {vertical && !state.fullscreen && bookmarksBar}
+          {vertical && !state.fullscreen && promptBar}
+          <div ref={content} className="mb-card relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <ContentArea
+              state={state}
+              snapshots={snapshots}
+              onDividerDrag={setDragging}
+              assistantMenuOpen={popover?.kind === "ai"}
+              onAssistantMenu={(anchor) =>
+                setPopover((p) => (p?.kind === "ai" ? null : { kind: "ai", anchor }))
+              }
+            />
+          </div>
+          {vertical && findOpen && !state.fullscreen && (
+            <FindBar state={state} onClose={() => setFindTab(null)} />
+          )}
         </div>
       </div>
 
-      {findOpen && !state.fullscreen && <FindBar state={state} onClose={() => setFindTab(null)} />}
+      {!vertical && findOpen && !state.fullscreen && (
+        <FindBar state={state} onClose={() => setFindTab(null)} />
+      )}
 
       {popover && popover.kind === "group" && (
         <Popover

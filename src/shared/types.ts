@@ -38,6 +38,8 @@ export interface Settings {
   verticalTabs: boolean;
   /** That bar shows only the tabs' icons. */
   sidebarCollapsed: boolean;
+  /** That bar is on the right side of the window. */
+  sidebarRight: boolean;
   /** Load sites over HTTPS first and fall back to HTTP only when that fails. */
   httpsFirst: boolean;
   adblock: boolean;
@@ -313,6 +315,7 @@ export interface WindowState {
   /** The tabs are in a bar on the left (see Settings.verticalTabs). */
   verticalTabs: boolean;
   sidebarCollapsed: boolean;
+  sidebarRight: boolean;
   searchEngineName: string;
   /** Tabs and toolbar are hidden (full screen, or a page's own full screen on macOS). */
   fullscreen: boolean;

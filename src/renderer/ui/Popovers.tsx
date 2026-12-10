@@ -82,7 +82,10 @@ function moveInMenu(event: KeyboardEvent) {
   items[next].focus();
 }
 
-/** A popover anchored below a toolbar button, closed by Escape or a click outside. */
+/**
+ * A popover anchored below a toolbar button (above one low in the window),
+ * closed by Escape or a click outside.
+ */
 export function Popover({
   anchor,
   align = "right",
@@ -140,7 +143,18 @@ export function Popover({
         role="dialog"
         aria-label={label}
         className="mb-popover mb-menu"
-        style={{ left, top: anchor.bottom + 6, width }}
+        style={
+          // Buttons low in the window (at the foot of the tab bar) open it upwards.
+          anchor.top > window.innerHeight / 2
+            ? {
+                left,
+                bottom: window.innerHeight - anchor.top + 6,
+                width,
+                maxHeight: anchor.top - 14,
+                overflowY: "auto",
+              }
+            : { left, top: anchor.bottom + 6, width }
+        }
       >
         {children}
       </div>

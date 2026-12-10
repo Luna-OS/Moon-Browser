@@ -63,8 +63,8 @@ export type UiCommand =
   | { type: "aiManage" }
   | { type: "sidePanelClose" }
   | { type: "sidePanelWidth"; width: number }
-  /** Tabs at the top or on the side, and the side bar wide or only icons. */
-  | { type: "tabLayout"; vertical?: boolean; collapsed?: boolean }
+  /** Tabs at the top or on the side (left or right), and the side bar wide or only icons. */
+  | { type: "tabLayout"; vertical?: boolean; collapsed?: boolean; right?: boolean }
   /** Put a tab into a group (a new one without groupId). */
   | { type: "groupTab"; tabId: number; groupId?: number }
   | { type: "ungroupTab"; tabId: number }
@@ -78,7 +78,7 @@ export type UiCommand =
       collapsed?: boolean;
     }
   | { type: "groupAction"; groupId: number; action: GroupAction }
-  | { type: "insets"; top: number; bottom: number; left?: number };
+  | { type: "insets"; top: number; bottom: number; left?: number; right?: number };
 
 export type GroupAction = "newTab" | "ungroup" | "close";
 
