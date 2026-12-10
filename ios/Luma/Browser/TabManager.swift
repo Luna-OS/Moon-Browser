@@ -221,7 +221,7 @@ final class TabManager: ObservableObject {
         }
     }
 
-    static func cleanGroupTitle(_ title: String) -> String {
+    nonisolated static func cleanGroupTitle(_ title: String) -> String {
         String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
     }
 
