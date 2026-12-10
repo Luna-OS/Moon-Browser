@@ -1215,9 +1215,9 @@ try {
     await waitFor(() => chip.count().then((n) => n === 0), "the group to go");
   });
 
-  await check("tabs can go on the side, and be dragged up and down there", async () => {
-    /** Where the page on show begins, from the left of the window. */
-    const pageLeft = () =>
+  await check("tabs can go on the left or right, with the toolbar in their bar", async () => {
+    /** Where the page on show is: its left and right edges, in the window. */
+    const page = () =>
       app.evaluate(({ BrowserWindow }) => {
         const win = BrowserWindow.getAllWindows().find((w) =>
           w.webContents.getURL().startsWith("moon://ui"),
@@ -1225,15 +1225,25 @@ try {
         const shown = win.contentView.children.filter(
           (v) => v.getVisible() && v.webContents && !v.webContents.getURL().startsWith("moon://ui"),
         );
-        return shown.length ? Math.min(...shown.map((v) => v.getBounds().x)) : null;
+        if (!shown.length) return null;
+        const rects = shown.map((v) => v.getBounds());
+        return {
+          left: Math.min(...rects.map((r) => r.x)),
+          right: win.getContentSize()[0] - Math.max(...rects.map((r) => r.x + r.width)),
+        };
       });
     await ui.evaluate(() => window.moonUI.command({ type: "tabLayout", vertical: true }));
     const bar = ui.locator(".mb-sidebar");
     await waitFor(() => bar.count().then((n) => n === 1), "the tab bar on the side");
     if ((await ui.locator(".mb-tabstrip").count()) !== 0)
       throw new Error("the tab strip at the top is still there");
+    // The address bar and the buttons are in the bar now.
+    if ((await bar.locator('[aria-label="Address and search bar"]').count()) !== 1)
+      throw new Error("the address bar isn't in the tab bar");
+    if ((await bar.locator('[aria-label="Menu"]').count()) !== 1)
+      throw new Error("the menu button isn't in the tab bar");
     const width = Math.round((await bar.boundingBox()).width);
-    await waitFor(async () => (await pageLeft()) === width, `the page to start at ${width}px`);
+    await waitFor(async () => (await page())?.left === width, `the page to start at ${width}px`);
     // The last tab dragged above the first one.
     const before = await stripIds();
     const all = ui.locator('.mb-vtabs [role="tab"]');
@@ -1247,23 +1257,23 @@ try {
       [Number(before.at(-1)), before.length - 1],
     );
     await waitFor(async () => (await stripIds()).join("|") === before.join("|"), "the old order");
-    // Narrowed to its icons, the page grows.
-    await ui.locator(".mb-sidebar-head button").click();
+    await shot("04-tabs-on-the-left");
+    // On the right: the page moves over to the left.
+    await ui.evaluate(() => window.moonUI.command({ type: "tabLayout", right: true }));
+    await waitFor(async () => (await page())?.right === width, `${width}px right of the page`);
+    await ui.evaluate(() => window.moonUI.command({ type: "tabLayout", right: false }));
+    await waitFor(async () => (await page())?.left === width, "the bar back on the left");
+    // Narrowed to its icons: the toolbar goes back to the top, the page grows.
+    await bar.getByRole("button", { name: "Narrow the tab bar" }).click();
     await waitFor(() => bar.getAttribute("data-collapsed").then((v) => v !== null), "icons only");
-    await waitFor(async () => (await pageLeft()) < width, "the page to grow");
-    await shot("04-tabs-on-the-side");
+    await waitFor(async () => (await page()).left < width, "the page to grow");
+    if ((await bar.locator('[aria-label="Address and search bar"]').count()) !== 0)
+      throw new Error("the narrow bar still holds the address bar");
     await ui.evaluate(() =>
       window.moonUI.command({ type: "tabLayout", vertical: false, collapsed: false }),
     );
-    await waitFor(
-      () =>
-        ui
-          .locator(".mb-tabstrip")
-          .count()
-          .then((n) => n === 1),
-      "the strip back",
-    );
-    await waitFor(async () => (await pageLeft()) === 0, "the page from the left edge again");
+    await waitFor(async () => (await ui.locator(".mb-tabstrip").count()) === 1, "the strip back");
+    await waitFor(async () => (await page())?.left === 0, "the page from the left edge again");
   });
 
   await check("pages can't put a count on the taskbar icon", async () => {

@@ -75,9 +75,11 @@ and their place as the default browser.
 - **Tab groups** like Chrome's — right-click a tab → *Add tab to new group*, give the group a
   name and a colour, click its label to collapse it, drag tabs in and out, drag the label to move
   the whole group. Extensions can use them through `chrome.tabGroups`.
-- **Tabs on the side** — a bar on the left instead of the strip at the top (*Settings →
-  Appearance*, the ⋮ menu, or right-click a tab): pinned tabs as tiles, groups as folders, drag
-  tabs up and down; narrow it to just the icons with the button at its top.
+- **Tabs on the left or right** — or at the top, as you like (*Settings → Appearance → Tabs*, or
+  right-click a tab). On the side, the bar holds everything: back, forward and reload, the address
+  bar, pinned tabs as tiles, groups as folders, and the other buttons at its foot; pages sit beside
+  it as cards with round corners, on a night sky with a soft glow and a few stars. Narrow the bar
+  to just the icons with the button at its top.
 - **Continue where you left off** — your tabs and tab groups come back after a restart (switch
   it off under *Settings → Tabs & startup*)
 - **Split view** — two tabs side by side, with a divider to resize

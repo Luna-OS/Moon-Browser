@@ -346,7 +346,7 @@ export function AddressBar({
           id="mb-suggestions"
           role="listbox"
           className="mb-popover mb-suggestions"
-          style={{ left: rect.left - 6, top: rect.bottom + 6, width: rect.width + 12 }}
+          style={suggestionsBox(rect)}
         >
           {result.suggestions.map((s, i) => (
             <button
@@ -419,4 +419,14 @@ function splitDisplay(text: string): [string, string] {
   const i = text.search(/[/?#]/);
   if (text.includes("://") || i < 0) return [text, ""];
   return [text.slice(0, i), text.slice(i)];
+}
+
+/**
+ * Where the suggestions go: under the address bar, as wide as it — or wider
+ * when it is narrow (in the tab bar on the side), kept inside the window.
+ */
+function suggestionsBox(rect: DOMRect): React.CSSProperties {
+  const width = Math.min(Math.max(rect.width + 12, 560), window.innerWidth - 16);
+  const left = Math.max(8, Math.min(rect.left - 6, window.innerWidth - width - 8));
+  return { left, top: rect.bottom + 6, width };
 }

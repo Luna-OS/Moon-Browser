@@ -184,12 +184,23 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
             checked={s.showBookmarksBar}
             onChange={(v) => set({ showBookmarksBar: v })}
           />
-          <Toggle
-            label="Tabs on the side"
-            hint="A bar on the left with your tabs below one another, pinned tabs as tiles and groups as folders."
-            checked={s.verticalTabs}
-            onChange={(v) => set({ verticalTabs: v })}
-          />
+          <Row
+            label="Tabs"
+            hint="On the left or right, the tabs are in a bar with the address bar and buttons, and pages are cards beside it — pinned tabs as tiles, groups as folders."
+          >
+            <Segmented
+              label="Tabs"
+              value={s.verticalTabs ? (s.sidebarRight ? "right" : "left") : "top"}
+              onChange={(place) =>
+                set({ verticalTabs: place !== "top", sidebarRight: place === "right" })
+              }
+              options={[
+                { value: "top", label: "Top" },
+                { value: "left", label: "Left" },
+                { value: "right", label: "Right" },
+              ]}
+            />
+          </Row>
           <Toggle
             label="Shortcuts on the new tab page"
             hint="Your most visited sites, from your local history."

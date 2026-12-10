@@ -334,6 +334,100 @@ body {
   margin-inline: auto;
 }
 
+/* With the tabs on the side, the frame around the cards is a night sky:
+   a soft lavender and blue glow rising from below, and a few stars. Its
+   top stays the frame's colour, as the window buttons are drawn on it. */
+[data-cards] {
+  /* The bar's side: the glow rises there (left, or right with the bar on the right). */
+  --mb-glow-x: 0%;
+  --mb-other-x: 100%;
+  --mb-stars:
+    radial-gradient(1.2px 1.2px at 7% 78%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1px 1px at 3% 88%, rgb(255 255 255 / 0.35), transparent),
+    radial-gradient(1.4px 1.4px at 15% 83%, rgb(255 255 255 / 0.3), transparent),
+    radial-gradient(1px 1px at 11% 95%, rgb(214 207 253 / 0.45), transparent),
+    radial-gradient(1.2px 1.2px at 18% 74%, rgb(214 207 253 / 0.4), transparent),
+    radial-gradient(1px 1px at 93% 81%, rgb(255 255 255 / 0.35), transparent),
+    radial-gradient(1.2px 1.2px at 89% 91%, rgb(214 207 253 / 0.4), transparent);
+  background:
+    var(--mb-stars),
+    /* The top: exactly the colour of the window buttons' background. */
+    linear-gradient(var(--mb-frame) 48px, transparent 160px),
+    radial-gradient(
+      75% 55% at var(--mb-glow-x) 100%,
+      color-mix(in srgb, #7d6de0 32%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      60% 45% at var(--mb-other-x) 100%,
+      color-mix(in srgb, #4a8fd8 20%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 35% at var(--mb-glow-x) 55%,
+      color-mix(in srgb, var(--color-lavender-400) 9%, transparent),
+      transparent 80%
+    ),
+    var(--mb-frame);
+}
+[data-cards][data-side="right"] {
+  --mb-glow-x: 100%;
+  --mb-other-x: 0%;
+}
+[data-cards][data-side="right"] {
+  --mb-stars:
+    radial-gradient(1.2px 1.2px at 93% 78%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1px 1px at 97% 88%, rgb(255 255 255 / 0.35), transparent),
+    radial-gradient(1.4px 1.4px at 85% 83%, rgb(255 255 255 / 0.3), transparent),
+    radial-gradient(1px 1px at 89% 95%, rgb(214 207 253 / 0.45), transparent),
+    radial-gradient(1.2px 1.2px at 82% 74%, rgb(214 207 253 / 0.4), transparent),
+    radial-gradient(1px 1px at 7% 81%, rgb(255 255 255 / 0.35), transparent),
+    radial-gradient(1.2px 1.2px at 11% 91%, rgb(214 207 253 / 0.4), transparent);
+}
+:root[data-theme="light"] [data-cards] {
+  --mb-stars: linear-gradient(transparent, transparent);
+}
+[data-cards] .mb-sidebar,
+[data-cards] .mb-toolbar[data-titlebar] {
+  background: transparent;
+}
+[data-cards] .mb-card {
+  /* Only below the card: above it, the window buttons sit on the plain frame. */
+  box-shadow: 0 14px 24px -18px rgb(0 0 0 / 0.55);
+}
+
+/* The page beside the bar: a card with round corners (CARD_RADIUS in
+   src/main/window.ts rounds the page's own view the same way). */
+[data-cards] .mb-card {
+  margin: 8px 8px 8px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--mb-toolbar);
+}
+[data-cards] .flex-row-reverse .mb-card {
+  margin: 8px 0 8px 8px;
+}
+[data-cards] .mb-title-strip + .mb-card,
+[data-cards] .mb-page-column > :not(.mb-card) + .mb-card {
+  margin-top: 0;
+}
+[data-cards] .mb-page-column .mb-find-bar {
+  margin: 0 8px 8px 0;
+  border: 0;
+  border-radius: 10px;
+}
+[data-cards] .flex-row-reverse .mb-page-column .mb-find-bar {
+  margin: 0 0 8px 8px;
+}
+
+/* Above the page, room for the window buttons, and to drag the window by. */
+.mb-title-strip {
+  /* TAB_STRIP_HEIGHT: as high as the window buttons. */
+  height: 48px;
+  flex-shrink: 0;
+  -webkit-app-region: drag;
+}
+
 .mb-sidebar {
   display: flex;
   flex-direction: column;
@@ -344,18 +438,62 @@ body {
   background: var(--mb-frame);
   transition: width var(--mb-motion);
 }
+.mb-sidebar[data-toolbar] {
+  width: 264px;
+  padding-inline: 0.5rem;
+}
 .mb-sidebar[data-collapsed] {
   width: 52px;
 }
 .mb-sidebar-head {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.15rem;
   height: 34px;
   flex-shrink: 0;
 }
+/* With the toolbar in it, the bar's top is the window's title bar. */
+.mb-sidebar[data-toolbar] .mb-sidebar-head {
+  height: 48px;
+  -webkit-app-region: drag;
+}
+.mb-sidebar-head button {
+  -webkit-app-region: no-drag;
+}
+.mb-sidebar-head[data-window-buttons="left"] {
+  padding-left: 72px;
+}
+.mb-sidebar-head[data-window-buttons="right"] {
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+}
 .mb-sidebar[data-collapsed] .mb-sidebar-head {
   justify-content: center;
+}
+.mb-sidebar-address {
+  display: flex;
+  flex-shrink: 0;
+  margin: 2px 0 10px;
+}
+.mb-sidebar-address > div {
+  margin: 0;
+}
+.mb-sidebar-private {
+  display: flex;
+  margin: -2px 0 8px;
+}
+/* The other buttons, at the bar's foot. */
+.mb-sidebar-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding-top: 6px;
+  margin-top: 6px;
+  border-top: 1px solid var(--mb-border);
+}
+.mb-sidebar-foot > :last-child {
+  margin-left: auto;
 }
 
 .mb-vtabs {
