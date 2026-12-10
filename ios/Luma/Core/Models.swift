@@ -138,3 +138,39 @@ struct TabLoadError: Equatable {
         self.canTryHTTP = canTryHTTP
     }
 }
+
+/// The colours a tab group can have (the same as on the desktop).
+enum TabGroupColor: String, Codable, CaseIterable, Identifiable {
+    case grey, blue, red, yellow, green, pink, purple, cyan, orange
+
+    var id: String { rawValue }
+
+    var name: String { rawValue == "grey" ? "Grey" : rawValue.capitalized }
+
+    /// The colour after the ones already in use, like the desktop picks it.
+    static func next(after used: [TabGroupColor]) -> TabGroupColor {
+        allCases.first { !used.contains($0) } ?? allCases[used.count % allCases.count]
+    }
+}
+
+/// A named, coloured group of tabs in the tab switcher.
+struct TabGroup: Identifiable, Codable, Hashable {
+    var id: UUID
+    var title: String
+    var color: TabGroupColor
+    /// Shows only its label in the tab switcher.
+    var collapsed: Bool
+
+    init(id: UUID = UUID(), title: String, color: TabGroupColor, collapsed: Bool = false) {
+        self.id = id
+        self.title = title
+        self.color = color
+        self.collapsed = collapsed
+    }
+
+    /// The name, or the colour's for a group without one ("Blue group").
+    var displayTitle: String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "\(color.name) group" : trimmed
+    }
+}

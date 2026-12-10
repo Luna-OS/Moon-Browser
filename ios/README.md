@@ -40,10 +40,10 @@ Connect and four repository secrets:
 | -------------------- | ------------------------------------------------------------------------------------- |
 | `Luma/App`           | The app's entry point                                                                 |
 | `Luma/Core`          | Settings, theme, search engines, bangs, the address bar's logic, moon phase            |
-| `Luma/Data`          | Bookmarks and history                                                                 |
+| `Luma/Data`          | Bookmarks, history and saved passwords (iCloud Keychain)                              |
 | `Luma/Shield`        | Luma Shield: turns the filter lists into WebKit content-blocker rules                  |
 | `Luma/Browser`       | Tabs, the web view and its delegates, downloads, favicons                              |
-| `Luma/UI`            | The browser itself: iPhone and iPad layouts, tab switcher, new tab page                |
+| `Luma/UI`            | The browser itself: iPhone and iPad layouts, tab switcher with tab groups, new tab page |
 | `Luma/Pages`         | Bookmarks, history (pages and searches), downloads, settings, per-site settings        |
 | `Luma/Reader`        | The reader view: the article without the page around it                               |
 | `LumaTests`          | Unit tests                                                                            |
@@ -58,4 +58,8 @@ Connect and four repository secrets:
 - **Default browser.** iOS only offers an app as default browser when it carries Apple's
   `com.apple.developer.web-browser` entitlement, which is
   [requested from Apple](https://developer.apple.com/documentation/xcode/preparing-your-app-to-be-the-default-browser)
-  per developer account. Once granted, add it to the target's entitlements; the URL schemes are already declared.
+  per developer account. Once granted, switch on *Default Web Browser* for the App ID
+  (Certificates, Identifiers & Profiles → Identifiers → the app → Additional Capabilities), then run the
+  *iOS TestFlight* workflow with *default browser* ticked, or set the repository variable
+  `IOS_DEFAULT_BROWSER` to `true` so every build carries it. The URL schemes are already declared, and
+  *Settings → Default browser* in the app leads to the system switch.

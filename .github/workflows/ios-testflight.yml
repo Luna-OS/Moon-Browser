@@ -10,6 +10,10 @@ on:
       revoke_certificates:
         description: "IDs of distribution certificates a failed run left behind, to revoke first"
         required: false
+      default_browser:
+        description: "Sign with the default-browser entitlement (only once Apple granted it)"
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-testflight
@@ -28,6 +32,8 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       BUILD_NUMBER: ${{ github.run_number }}
       REVOKE_CERTIFICATES: ${{ github.event.inputs.revoke_certificates }}
+      # The repository variable IOS_DEFAULT_BROWSER=true turns it on for every run.
+      DEFAULT_BROWSER: ${{ github.event.inputs.default_browser == 'true' || vars.IOS_DEFAULT_BROWSER == 'true' }}
     steps:
       - uses: actions/checkout@v5
       - name: Check the secrets

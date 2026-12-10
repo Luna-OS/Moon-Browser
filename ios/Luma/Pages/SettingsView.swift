@@ -24,6 +24,16 @@ struct SettingsView: View {
                 } footer: {
                     Text("Text size and permissions you set for single sites.")
                 }
+                Section {
+                    NavigationLink {
+                        PasswordsView()
+                    } label: {
+                        Label("Passwords", systemImage: "key")
+                            .foregroundStyle(Color.lumaText)
+                    }
+                } footer: {
+                    Text("Logins Luma saved in your keychain and fills in for you.")
+                }
                 SettingsTabsSection()
                 SettingsDefaultBrowserSection()
                 SettingsAboutSection()

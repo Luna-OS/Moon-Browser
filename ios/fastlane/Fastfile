@@ -75,6 +75,28 @@ platform :ios do
       # The name the profile really got (Apple may add a number to it).
       profile_name = lane_context[SharedValues::SIGH_NAME] || PROFILE_NAME
 
+      # Default browser: only once Apple granted the account the
+      # com.apple.developer.web-browser entitlement and it is switched on for
+      # the App ID (Additional Capabilities → Default Web Browser). Without
+      # that grant the profile lacks it and signing would fail, so it stays
+      # off unless the workflow asks for it.
+      entitlements = []
+      if ENV.fetch("DEFAULT_BROWSER", "").strip.downcase == "true"
+        path = File.expand_path("../Luma/Luma.entitlements", __dir__)
+        File.write(path, <<~PLIST)
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+          	<key>com.apple.developer.web-browser</key>
+          	<true/>
+          </dict>
+          </plist>
+        PLIST
+        entitlements << "CODE_SIGN_ENTITLEMENTS=Luma/Luma.entitlements"
+        UI.message("Signing with the default-browser entitlement.")
+      end
+
       build_app(
         project: "Luma.xcodeproj",
         scheme: "Luma",
@@ -87,7 +109,8 @@ platform :ios do
           "CODE_SIGN_STYLE=Manual",
           "CODE_SIGN_IDENTITY='Apple Distribution'",
           "PROVISIONING_PROFILE_SPECIFIER='#{profile_name}'",
-          "CURRENT_PROJECT_VERSION=#{ENV.fetch('BUILD_NUMBER')}"
+          "CURRENT_PROJECT_VERSION=#{ENV.fetch('BUILD_NUMBER')}",
+          *entitlements
         ].join(" "),
         export_options: {
           signingStyle: "manual",
