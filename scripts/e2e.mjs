@@ -2817,7 +2817,9 @@ try {
             (g) => g.visible && g.bounds.width === 280 && g.bounds.height === 214,
           ),
         "the card that follows the pointer",
-      );
+      ).catch(async (err) => {
+        throw new Error(`${err.message} — previews: ${JSON.stringify(await ghosts())}`);
+      });
       await new Promise((r) => setTimeout(r, 300));
       await shot("11b-drag-card");
       await ui.evaluate(

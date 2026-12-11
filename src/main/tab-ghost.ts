@@ -117,9 +117,11 @@ export class TabGhost {
         backgroundThrottling: false,
       },
     });
+    // Above the browser windows. Not "on all workspaces": on macOS that
+    // briefly turns Luma into a background app, and a window made just then
+    // may not come on screen.
     win.setAlwaysOnTop(true, "pop-up-menu");
     win.setIgnoreMouseEvents(true);
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     win.webContents.on("will-navigate", (e) => e.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.once("did-finish-load", () => {
