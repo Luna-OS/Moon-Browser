@@ -2680,10 +2680,14 @@ try {
           window.moonUI.command({ type: "dropTab", tabId, screenX: x, screenY: y }),
         [id, b.x + b.width + 400, b.y + 200],
       );
-      await waitFor(async () => (await windowsWith()).length === before.length + 1, "a new window");
-      const after = await windowsWith();
-      const added = after.find((w) => !before.some((o) => o.id === w.id));
-      if (!/Second page/.test(added.title)) throw new Error(`new window: ${added.title}`);
+      // A new window, named after the tab once its UI has loaded.
+      await waitFor(
+        async () =>
+          (await windowsWith()).some(
+            (w) => !before.some((o) => o.id === w.id) && /Second page/.test(w.title),
+          ),
+        "a new window with the tab",
+      );
       const samePage = await app.evaluate(
         ({ webContents }, url) =>
           webContents.getAllWebContents().find((w) => w.getURL() === url)?.id,
