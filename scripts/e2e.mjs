@@ -55,6 +55,16 @@ const PAGES = {
     <script>fetch("/shield-ad.js").then((r) => r.text(), () => "blocked").then((t) => { document.body.dataset.ad = t; });</script></body>`,
   "/shield-ad.js": "window.adLoaded = true;",
   "/shield-danger": `<!doctype html><title>Dangerous page</title><body><h1>Should not load</h1></body>`,
+  // A shop whose pay button sits in a payment provider's frame (another
+  // site), which opens the payment window — as Apple Pay and Google Pay do
+  // through Stripe or Adyen — and waits for word from it.
+  "/shop": `<!doctype html><title>Shop</title><body style="padding:2rem"><h1>Checkout</h1>
+    <iframe id="provider" src="PROVIDER/pay-button" width="420" height="160" style="border:0"></iframe>
+    <script>addEventListener("message", (e) => { if (e.data === "paid") document.title = "Paid"; });</script></body>`,
+  "/pay-button": `<!doctype html><body style="margin:0"><button id="pay" style="width:400px;height:120px"
+    onclick="setTimeout(() => window.open('/pay-window', 'pay', 'width=500,height=500'), 300)">Pay</button></body>`,
+  "/pay-window": `<!doctype html><title>Payment window</title><body><h1>Paying…</h1>
+    <script>setTimeout(() => window.opener?.parent.postMessage("paid", "*"), 300);</script></body>`,
   // A sign-in form: sending it goes on to the next page, as sign-ins do.
   "/login": `<!doctype html><title>Login page</title><body style="font:16px sans-serif;padding:2rem">
     <form id="form" onsubmit="location.href='/second';return false">
@@ -222,7 +232,11 @@ const server = createServer((req, res) => {
     res.end("MZ not really a program");
     return;
   }
-  const body = PAGES[req.url ?? "/"];
+  // The payment provider is the same server under another name: another site.
+  const body = PAGES[req.url ?? "/"]?.replace(
+    "PROVIDER",
+    `http://localhost:${server.address().port}`,
+  );
   res.writeHead(body ? 200 : 404, { "content-type": "text/html; charset=utf-8" });
   res.end(body ?? "not found");
 });
@@ -1951,6 +1965,45 @@ try {
       for (const name of added()) await rm(join(folder, name), { force: true });
     }
   });
+
+  await check(
+    "a pay button in a provider's frame opens its payment window, which reports back",
+    async () => {
+      await goTo(`${base}/shop`);
+      await waitFor(async () => (await tabs()).some((t) => t.title === "Shop"), "the shop");
+      const shop = await waitFor(
+        () => app.windows().find((p) => p.url() === `${base}/shop`),
+        "the shop's page",
+      );
+      const frame = await waitFor(
+        () => shop.frames().find((f) => f.url().endsWith("/pay-button")),
+        "the provider's frame",
+      );
+      await frame.waitForSelector("#pay");
+      const box = await shop.locator("#provider").boundingBox();
+      // A real click, in the provider's frame: not a pop-up to block.
+      await shop.mouse.click(box.x + 200, box.y + 60);
+      await waitFor(
+        async () => (await tabs()).some((t) => t.title === "Paid"),
+        "the payment window's word to the shop",
+      );
+      const blocked = await ui
+        .getByRole("alert")
+        .filter({ hasText: "tried to open a pop-up" })
+        .isVisible();
+      if (blocked) throw new Error("the payment window was blocked as a pop-up");
+      for (const t of await tabs())
+        if (t.title === "Payment window")
+          await app.evaluate(
+            ({ webContents }, url) =>
+              webContents
+                .getAllWebContents()
+                .find((w) => w.getURL() === url)
+                ?.close(),
+            t.url,
+          );
+    },
+  );
 
   await check("a sign-in's password is offered for saving, then filled in", async () => {
     const inLogin = (code) =>

@@ -309,6 +309,13 @@ export type PermissionState = "allow" | "deny" | "ask";
  */
 export const PASSWORD_FILL_CHANNEL = "moon:passwords-fill";
 
+/**
+ * A click or key press in an embedded frame (the web preload sends it): the
+ * tab counts it as the person's own, as it does input in the page itself,
+ * so a pop-up the frame opens for it isn't blocked.
+ */
+export const PAGE_GESTURE_CHANNEL = "moon:page-gesture";
+
 /** The web preload tells of a sign-in: { username, password } (password "" for a name-only step). */
 export const PASSWORD_SUBMIT_CHANNEL = "moon:passwords-submit";
 

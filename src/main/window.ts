@@ -466,7 +466,10 @@ export class MoonWindow {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
-      nodeIntegrationInSubFrames: false,
+      // Not Node (the pages are sandboxed): the preloads run in embedded
+      // frames too, so a click in one — a payment provider's Apple Pay or
+      // Google Pay button — counts for the pop-up it opens (web.ts).
+      nodeIntegrationInSubFrames: true,
       webviewTag: false,
       safeDialogs: true,
       safeDialogsMessage: "Don't let this page show more dialogs",

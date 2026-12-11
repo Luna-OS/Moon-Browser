@@ -21,6 +21,7 @@ import { completeChromeObject } from "@shared/chrome-object";
 import { installPasswords } from "./passwords";
 import {
   PAGE_DIALOG_CHANNEL,
+  PAGE_GESTURE_CHANNEL,
   PERMISSION_STATE_CHANNEL,
   type PageDialogKind,
   type PageDialogReply,
@@ -151,3 +152,21 @@ if (isolated && typeof window !== "undefined")
   contextBridge.executeInMainWorld({ func: moonDialogs, args: [askBrowser] });
 
 if (isolated) installPasswords();
+
+/**
+ * Input in an embedded frame doesn't reach the tab's own input events: the
+ * frame tells of it. Only real input (isTrusted) — a page's script can't
+ * make one up — and at most twice a second.
+ */
+if (isolated && typeof window !== "undefined" && window !== window.top) {
+  let last = 0;
+  const report = (e: Event) => {
+    if (!e.isTrusted) return;
+    const now = Date.now();
+    if (now - last < 500) return;
+    last = now;
+    ipcRenderer.send(PAGE_GESTURE_CHANNEL);
+  };
+  for (const type of ["pointerdown", "keydown", "touchstart"])
+    window.addEventListener(type, report, { capture: true, passive: true });
+}

@@ -22,6 +22,6 @@ const api: MoonInternalApi = {
   },
 };
 
-if (window.location.protocol === "moon:") {
+if (window.location.protocol === "moon:" && window === window.top) {
   contextBridge.exposeInMainWorld("moon", api);
 }
