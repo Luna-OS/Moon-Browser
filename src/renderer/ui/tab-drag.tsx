@@ -49,7 +49,7 @@ export interface DragLook {
   /** Follows the pointer: the CSS transform that moves it there. */
   offset?: string;
   drop?: "before" | "after" | "join";
-  /** Dragged out of the tabs, on its way to a split view or another window. */
+  /** Dragged out of the tabs, on its way to a split view or another window: shown faded in its place. */
   out?: boolean;
 }
 
@@ -65,9 +65,40 @@ export function useTabDrag(state: WindowState, vertical: boolean) {
   const dragRef = useRef<Drag | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const draggedAway = useRef(false);
+  /** The pointer's last place on screen while a tab is out, sent once per frame. */
+  const outAt = useRef<{ tabId: number; x: number; y: number } | null>(null);
+  const outFrame = useRef(0);
+
+  /** Tells the main process where a tab out of the tabs is, so it can show where it would go. */
+  const reportOut = (tabId: number, x: number, y: number) => {
+    outAt.current = { tabId, x: Math.round(x), y: Math.round(y) };
+    if (outFrame.current) return;
+    outFrame.current = requestAnimationFrame(() => {
+      outFrame.current = 0;
+      const at = outAt.current;
+      if (at)
+        void ui.command({ type: "dragTabOut", tabId: at.tabId, screenX: at.x, screenY: at.y });
+    });
+  };
+  const endOut = () => {
+    if (outFrame.current) cancelAnimationFrame(outFrame.current);
+    outFrame.current = 0;
+    if (!outAt.current) return;
+    outAt.current = null;
+    void ui.command({ type: "dragTabEnd" });
+  };
 
   // When the tabs don't fit even at their narrowest, the strip scrolls: the
   // active tab is always brought into view.
+  // A preview left on screen when the tabs go away mid-drag goes too.
+  useEffect(
+    () => () => {
+      if (outFrame.current) cancelAnimationFrame(outFrame.current);
+      if (outAt.current) void ui.command({ type: "dragTabEnd" });
+    },
+    [],
+  );
+
   useEffect(() => {
     tabsRef.current
       ?.querySelector(`[data-tab-id="${state.activeId}"]`)
@@ -181,12 +212,20 @@ export function useTabDrag(state: WindowState, vertical: boolean) {
     };
     dragRef.current = next;
     setDrag(next);
+    if (out && d.item.kind === "tab") reportOut(d.item.id, e.screenX, e.screenY);
+    else endOut();
   };
   const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
     const d = dragRef.current;
     dragRef.current = null;
     if (!d?.moved) return;
     setDrag(null);
+    const wasOut = outAt.current !== null;
+    if (outFrame.current) cancelAnimationFrame(outFrame.current);
+    outFrame.current = 0;
+    outAt.current = null;
+    // Let go out of the tabs, "dropTab" below takes the preview away; else it goes now.
+    if (wasOut && !(e.type === "pointerup" && d.out)) void ui.command({ type: "dragTabEnd" });
     // The click that ends a drag isn't one.
     draggedAway.current = true;
     if (e.type !== "pointerup") return;
@@ -219,8 +258,10 @@ export function useTabDrag(state: WindowState, vertical: boolean) {
         ? el.tabId === item.id
         : el.chipId === item.id || (el.tabId !== undefined && el.groupId === item.id);
     if (dragged)
+      // Out of the tabs, the preview that follows the pointer stands for it;
+      // its place in the tabs stays, faded, until it is let go.
       return drag.out
-        ? { offset: `translate(${dx}px, ${dy}px)`, out: true }
+        ? { out: true }
         : { offset: vertical ? `translate(${dx}px, ${dy}px)` : `translateX(${dx}px)` };
     if (!target) return NO_LOOK;
     if (target.kind === "tab" && el.tabId === target.id) return { drop: target.side };

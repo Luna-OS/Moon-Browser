@@ -2700,11 +2700,37 @@ try {
       await ui.mouse.down();
       await ui.mouse.move(box.x + box.width / 2, box.y + 60, { steps: 4 });
       await ui.mouse.move(size.w * 0.75, size.h * 0.6, { steps: 8 });
+      // On the way, the half it would open in lights up.
+      const ghosts = () =>
+        app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()
+            .filter((w) => !w.isDestroyed() && w.webContents.getURL().startsWith("data:text/html"))
+            .map((w) => ({ visible: w.isVisible(), bounds: w.getBounds() })),
+        );
+      const uiBounds = await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().startsWith("moon://ui"))
+          .getBounds(),
+      );
+      await waitFor(
+        async () =>
+          (await ghosts()).some(
+            (g) =>
+              g.visible &&
+              g.bounds.x >= uiBounds.x + uiBounds.width * 0.4 &&
+              g.bounds.width < uiBounds.width * 0.6 &&
+              g.bounds.height > uiBounds.height * 0.5,
+          ),
+        "the right half lit up as the place it goes",
+      );
+      await new Promise((r) => setTimeout(r, 300));
+      await shot("11a-drag-split-preview");
       await ui.mouse.up();
       await waitFor(
         async () => (await ui.getByRole("button", { name: "Close split view" }).count()) > 0,
         "the split view",
       );
+      await waitFor(async () => (await ghosts()).length === 0, "the preview to go");
       const windowsWith = () =>
         app.evaluate(({ BrowserWindow }) =>
           BrowserWindow.getAllWindows()
@@ -2726,11 +2752,27 @@ try {
         `${base}/second`,
       );
       const b = before[0].bounds;
+      // Out of the window, a card with the tab follows the pointer.
+      await ui.evaluate(
+        ([tabId, x, y]) =>
+          window.moonUI.command({ type: "dragTabOut", tabId, screenX: x, screenY: y }),
+        [id, b.x + b.width + 400, b.y + 200],
+      );
+      await waitFor(
+        async () =>
+          (await ghosts()).some(
+            (g) => g.visible && g.bounds.width === 280 && g.bounds.height === 214,
+          ),
+        "the card that follows the pointer",
+      );
+      await new Promise((r) => setTimeout(r, 300));
+      await shot("11b-drag-card");
       await ui.evaluate(
         ([tabId, x, y]) =>
           window.moonUI.command({ type: "dropTab", tabId, screenX: x, screenY: y }),
         [id, b.x + b.width + 400, b.y + 200],
       );
+      await waitFor(async () => (await ghosts()).length === 0, "the card to go");
       // A new window, named after the tab once its UI has loaded.
       await waitFor(
         async () =>

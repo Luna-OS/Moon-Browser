@@ -36,6 +36,7 @@ import { Profile, type SavedTab } from "./profile";
 import { Importer } from "./importer";
 import { installPageDialogs } from "./page-dialogs";
 import { PasswordManager } from "./passwords";
+import { TabGhost } from "./tab-ghost";
 import { handleInternalProtocol } from "./protocol";
 import { applySpellcheck, configureBrowsingSession } from "./sessions";
 import type { Tab } from "./tab";
@@ -62,6 +63,7 @@ export class Browser {
   });
   /** The API key of "Claude (API key)", encrypted in the profile. */
   readonly aiKey = new AiKeyStore();
+  readonly tabGhost = new TabGhost(() => this.uiSession);
   readonly passwords = new PasswordManager(this);
   /** Settings → Luma AI → "Let Claude use Luma". */
   readonly mcp = new McpServer(this);

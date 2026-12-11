@@ -60,6 +60,7 @@ import { descendantsOf, folderChoices } from "@shared/bookmarks";
 import { type DialogAnswer, DialogQueue, type DialogSpec } from "@shared/dialogs";
 import { resolveInput } from "@shared/omnibox";
 import { withTimeout } from "@shared/timeout";
+import { TabGhost } from "./tab-ghost";
 import {
   cleanGroupTitle,
   groupAfterMove,
@@ -171,6 +172,13 @@ const FOCUS_COMPOSER = `(() => {
 
 /** How long after a click or key a page may open a window, as for tabs. */
 const PANEL_GESTURE_WINDOW = 5_000;
+
+/** Where a tab dragged out of the tabs would go (see dropTargetAt). */
+type DropTarget =
+  | { kind: "none" }
+  | { kind: "new" }
+  | { kind: "move"; window: MoonWindow }
+  | { kind: "split"; window: MoonWindow; left: boolean };
 
 export class MoonWindow {
   readonly win: BrowserWindow;
@@ -652,7 +660,7 @@ export class MoonWindow {
   private pages: Rect = { x: 0, y: 0, width: 0, height: 0 };
 
   /** Where the pages are on screen. */
-  private pagesOnScreen(): Rect {
+  pagesOnScreen(): Rect {
     const content = this.win.getContentBounds();
     return { ...this.pages, x: content.x + this.pages.x, y: content.y + this.pages.y };
   }
@@ -1761,18 +1769,43 @@ export class MoonWindow {
    * split view (on the half it was dropped on); onto another window's tabs,
    * it moves there; anywhere else, it gets a window of its own.
    */
-  private dropTab(id: number, x: number, y: number): void {
-    const tab = this.tab(id);
-    if (!tab) return;
+  /**
+   * What letting go of a tab dragged out of the tabs at (x, y) on screen
+   * would do: open it beside the page (here, or in another window), move
+   * it into another window, take it into a window of its own — or nothing.
+   */
+  private dropTargetAt(tab: Tab, x: number, y: number): DropTarget {
     const inside = (r: Rect) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
     if (inside(this.win.getBounds())) {
-      if (inside(this.pagesOnScreen())) this.splitIn(tab, x);
-      return;
+      if (!inside(this.pagesOnScreen()) || !this.splitPartner(tab)) return { kind: "none" };
+      return { kind: "split", window: this, left: this.isLeftHalf(x) };
     }
     const target = this.browser.windowAt(x, y, this);
     if (target) {
-      if (target.isPrivate !== this.isPrivate) return;
-      target.receiveTab(tab, x, y);
+      if (target.isPrivate !== this.isPrivate) return { kind: "none" };
+      return inside(target.pagesOnScreen()) && target.activeTab
+        ? { kind: "split", window: target, left: target.isLeftHalf(x) }
+        : { kind: "move", window: target };
+    }
+    return { kind: "new" };
+  }
+
+  private isLeftHalf(x: number): boolean {
+    const pages = this.pagesOnScreen();
+    return x < pages.x + pages.width / 2;
+  }
+
+  private dropTab(id: number, x: number, y: number): void {
+    const tab = this.tab(id);
+    if (!tab) return;
+    const target = this.dropTargetAt(tab, x, y);
+    if (target.kind === "none") return;
+    if (target.kind === "split" && target.window === this) {
+      this.splitIn(tab, x);
+      return;
+    }
+    if (target.kind !== "new") {
+      target.window.receiveTab(tab, x, y);
       return;
     }
     // Its own window, with the tab under the pointer. The only tab of a
@@ -1785,6 +1818,70 @@ export class MoonWindow {
     }
     this.browser.createWindow({ private: this.isPrivate, adopt: tab, bounds });
   }
+
+  /** A picture of the tab being dragged out, for the card that follows the pointer. */
+  private dragImage: { tabId: number; url: string | null } | null = null;
+
+  /** Shows where a tab dragged out of the tabs would go, as the pointer moves. */
+  private previewDrop(id: number, x: number, y: number): void {
+    const tab = this.tab(id);
+    const ghost = this.browser.tabGhost;
+    if (!tab) return ghost.hide();
+    if (this.dragImage?.tabId !== id) {
+      const drag = { tabId: id, url: null as string | null };
+      this.dragImage = drag;
+      const contents = tab.view?.webContents;
+      if (contents && !contents.isDestroyed())
+        void withTimeout(contents.capturePage(), 1000, null).then((image) => {
+          if (!image || image.isEmpty() || this.dragImage !== drag) return;
+          drag.url = image.resize({ width: 528, quality: "good" }).toDataURL();
+          if (this.lastPreview) this.previewDrop(id, this.lastPreview.x, this.lastPreview.y);
+        });
+    }
+    this.lastPreview = { x, y };
+    const target = this.dropTargetAt(tab, x, y);
+    if (target.kind === "none") return ghost.hide();
+    const info = tab.info();
+    const look = {
+      title: info.title || info.url,
+      favicon: info.favicon,
+      image: this.dragImage.url,
+      theme: this.browser.resolvedTheme(),
+    };
+    if (target.kind === "split") {
+      const pages = target.window.pagesOnScreen();
+      const half = pages.width / 2;
+      ghost.show(
+        {
+          ...look,
+          mode: "zone",
+          label: target.window === this ? "Open beside" : "Move here, beside",
+        },
+        {
+          x: pages.x + (target.left ? 0 : half),
+          y: pages.y,
+          width: half,
+          height: pages.height,
+        },
+      );
+      return;
+    }
+    ghost.show(
+      {
+        ...look,
+        mode: "card",
+        label:
+          target.kind === "move"
+            ? "Move to this window"
+            : this.tabs.length < 2
+              ? "Move the window here"
+              : "Open in a new window",
+      },
+      TabGhost.cardAt(x, y),
+    );
+  }
+
+  private lastPreview: { x: number; y: number } | null = null;
 
   /** A tab from another window, let go at (x, y) on screen over this one. */
   receiveTab(tab: Tab, x: number, y: number): void {
@@ -1807,23 +1904,23 @@ export class MoonWindow {
       });
   }
 
+  /**
+   * The tab a dragged tab would open beside: the one in front — or, as the
+   * dragged tab came to the front as it was picked up, the one in front before.
+   */
+  private splitPartner(tab: Tab): Tab | undefined {
+    const active = this.activeTab;
+    if (!active) return undefined;
+    if (active !== tab) return active;
+    return this.tabs
+      .filter((t) => t !== tab)
+      .reduce<Tab | undefined>((a, t) => (!a || t.lastActive > a.lastActive ? t : a), undefined);
+  }
+
   /** Opens the tab next to the page in front, on the half of the pages x is in. */
   private splitIn(tab: Tab, x: number): void {
-    const active = this.activeTab;
-    if (!active) return;
-    const pages = this.pagesOnScreen();
-    const left = x < pages.x + pages.width / 2;
-    // The dragged tab came to the front as it was picked up: it goes beside
-    // the one that was in front before.
-    let keep: Tab | undefined =
-      active !== tab
-        ? active
-        : this.tabs
-            .filter((t) => t !== tab)
-            .reduce<Tab | undefined>(
-              (a, t) => (!a || t.lastActive > a.lastActive ? t : a),
-              undefined,
-            );
+    const left = this.isLeftHalf(x);
+    let keep = this.splitPartner(tab);
     // In a split view already: the tab takes the place of the half it was dropped on.
     const split = this.split;
     if (keep && split && (split.leftId === keep.id || split.rightId === keep.id))
@@ -2089,7 +2186,16 @@ export class MoonWindow {
         this.startSplit(cmd.tabId);
         break;
       case "dropTab":
+        this.browser.tabGhost.hide();
+        this.dragImage = null;
         this.dropTab(cmd.tabId, cmd.screenX, cmd.screenY);
+        break;
+      case "dragTabOut":
+        this.previewDrop(cmd.tabId, cmd.screenX, cmd.screenY);
+        break;
+      case "dragTabEnd":
+        this.browser.tabGhost.hide();
+        this.dragImage = null;
         break;
       case "unsplit":
         this.split = null;
