@@ -1,7 +1,7 @@
 /**
- * Reading the data of Chromium-based browsers (Comet, Chrome, Brave, Edge,
- * Helium, …): their bookmarks file and the rows of their history database.
- * Pure parts, so they are tested without a real profile.
+ * Reading the data of other browsers: Chromium-based ones (Comet, Chrome, Brave, Edge,
+ * Helium, …) and Firefox-based ones (Zen, Firefox, …). Pure parts, tested
+ * without a real profile.
  */
 
 /** Chromium stores times as microseconds since 1601-01-01 (UTC). */
@@ -130,4 +130,138 @@ export function profilesFromLocalState(json: unknown): { dir: string; name: stri
       dir,
       name: typeof info?.name === "string" && info.name ? info.name : dir,
     }));
+}
+
+/*
+ * Firefox-based browsers (Zen, Firefox, LibreWolf, …) keep bookmarks and
+ * history together in one database, `places.sqlite`, and list their
+ * profiles in `profiles.ini`.
+ */
+
+/** The database a Firefox profile keeps bookmarks and history in. */
+export const PLACES_FILE = "places.sqlite";
+
+/** Visited pages of `places.sqlite`; Firefox's times are microseconds since 1970. */
+export const PLACES_HISTORY_QUERY = `SELECT url, title, visit_count, typed AS typed_count,
+  CASE WHEN last_visit_date > 0 THEN last_visit_date / 1000 ELSE 0 END AS last_visit
+  FROM moz_places WHERE hidden = 0 AND last_visit_date IS NOT NULL
+  ORDER BY last_visit_date DESC LIMIT 20000`;
+
+/** Every bookmark, folder and separator of `places.sqlite`, in their order. */
+export const PLACES_BOOKMARKS_QUERY = `SELECT b.id, b.parent, b.type, b.title, b.guid,
+  p.url, p.title AS page_title
+  FROM moz_bookmarks b LEFT JOIN moz_places p ON p.id = b.fk
+  ORDER BY b.parent, b.position`;
+
+export interface PlacesBookmarkRow {
+  id: unknown;
+  parent: unknown;
+  /** 1 a bookmark, 2 a folder, 3 a separator. */
+  type: unknown;
+  title: unknown;
+  guid: unknown;
+  url: unknown;
+  page_title: unknown;
+}
+
+/** Firefox's built-in folders, by their fixed guid; the toolbar's contents come first. */
+const PLACES_ROOTS: [guid: string, name: string][] = [
+  ["menu________", "Bookmarks Menu"],
+  ["unfiled_____", "Other Bookmarks"],
+  ["mobile______", "Mobile Bookmarks"],
+];
+
+/**
+ * The bookmarks of `places.sqlite` (see PLACES_BOOKMARKS_QUERY) as a tree
+ * like bookmarkTree's: the toolbar's contents as they are, then the menu,
+ * "Other Bookmarks" and the mobile ones as folders (when they hold anything).
+ */
+export function placesBookmarkTree(rows: readonly PlacesBookmarkRow[]): ImportedNode[] {
+  const children = new Map<number, PlacesBookmarkRow[]>();
+  const byGuid = new Map<string, number>();
+  for (const row of rows) {
+    const parent = Number(row.parent);
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent)!.push(row);
+    if (typeof row.guid === "string") byGuid.set(row.guid, Number(row.id));
+  }
+  const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 512) : "");
+
+  const contents = (id: number, depth: number, seen: Set<number>): ImportedNode[] => {
+    if (depth > 32 || seen.has(id)) return [];
+    seen.add(id);
+    const out: ImportedNode[] = [];
+    for (const row of children.get(id) ?? []) {
+      const type = Number(row.type);
+      if (type === 1) {
+        if (typeof row.url === "string" && IMPORTABLE.test(row.url) && row.url.length <= 8192)
+          out.push({ kind: "url", url: row.url, title: text(row.title) || text(row.page_title) });
+      } else if (type === 2) {
+        out.push({
+          kind: "folder",
+          title: text(row.title),
+          children: contents(Number(row.id), depth + 1, seen),
+        });
+      }
+    }
+    return out;
+  };
+
+  const seen = new Set<number>();
+  const root = (guid: string) => {
+    const id = byGuid.get(guid);
+    return id === undefined ? [] : contents(id, 0, seen);
+  };
+  const out = root("toolbar_____");
+  for (const [guid, name] of PLACES_ROOTS) {
+    const items = root(guid);
+    if (items.length) out.push({ kind: "folder", title: name, children: items });
+  }
+  return out;
+}
+
+export interface FirefoxProfile {
+  name: string;
+  /** As written in profiles.ini: relative to its folder, or absolute. */
+  path: string;
+  relative: boolean;
+  /** The profile the browser opens by default. */
+  default: boolean;
+}
+
+/**
+ * The profiles of a `profiles.ini`. Newer versions name the profile in use
+ * in an `[Install…]` section; older ones mark it `Default=1`.
+ */
+export function profilesFromIni(ini: string): FirefoxProfile[] {
+  const sections: { name: string; keys: Record<string, string> }[] = [];
+  for (const raw of ini.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith(";") || line.startsWith("#")) continue;
+    const header = /^\[(.+)\]$/.exec(line);
+    if (header) {
+      sections.push({ name: header[1], keys: {} });
+      continue;
+    }
+    const eq = line.indexOf("=");
+    const current = sections[sections.length - 1];
+    if (eq > 0 && current) current.keys[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+  }
+  const installed = new Set(
+    sections.filter((s) => /^Install/i.test(s.name) && s.keys.Default).map((s) => s.keys.Default),
+  );
+  const out: FirefoxProfile[] = [];
+  for (const s of sections) {
+    if (!/^Profile\d+$/i.test(s.name) || !s.keys.Path) continue;
+    const path = s.keys.Path;
+    if (path.split(/[\\/]/).includes("..")) continue;
+    out.push({
+      name: s.keys.Name || path,
+      path,
+      relative: s.keys.IsRelative !== "0",
+      default: installed.size ? installed.has(path) : s.keys.Default === "1",
+    });
+  }
+  // The one in use first.
+  return out.sort((a, b) => Number(b.default) - Number(a.default));
 }

@@ -644,7 +644,7 @@ function ImportCard() {
     <Card
       id="import"
       title="Import from another browser"
-      description="Bookmarks and history from Comet, Chrome, Brave, Edge, Helium and other Chromium browsers — read directly from their profile folder, nothing goes online."
+      description="Bookmarks and history from Comet, Chrome, Brave, Edge, Helium, Zen, Firefox and other Chromium or Firefox browsers — read directly from their profile folder, nothing goes online."
     >
       <Row
         label="Import from"
