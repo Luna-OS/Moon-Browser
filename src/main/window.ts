@@ -1805,10 +1805,20 @@ export class MoonWindow {
     if (!active) return;
     const pages = this.pagesOnScreen();
     const left = x < pages.x + pages.width / 2;
+    // The dragged tab came to the front as it was picked up: it goes beside
+    // the one that was in front before.
+    let keep: Tab | undefined =
+      active !== tab
+        ? active
+        : this.tabs
+            .filter((t) => t !== tab)
+            .reduce<Tab | undefined>(
+              (a, t) => (!a || t.lastActive > a.lastActive ? t : a),
+              undefined,
+            );
     // In a split view already: the tab takes the place of the half it was dropped on.
-    let keep: Tab | undefined = active;
     const split = this.split;
-    if (split && (split.leftId === active.id || split.rightId === active.id))
+    if (keep && split && (split.leftId === keep.id || split.rightId === keep.id))
       keep = this.tab(left ? split.rightId : split.leftId);
     if (!keep || keep === tab) return;
     this.split = left

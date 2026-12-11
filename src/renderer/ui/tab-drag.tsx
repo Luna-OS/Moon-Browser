@@ -166,7 +166,8 @@ export function useTabDrag(state: WindowState, vertical: boolean) {
     const dx = e.clientX - d.startX;
     const dy = vertical || out ? e.clientY - d.startY : 0;
     if (!d.moved) {
-      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      // Any direction starts a drag: straight down is how a tab comes out.
+      if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < DRAG_THRESHOLD) return;
       // From here on the strip gets the pointer wherever it goes.
       e.currentTarget.setPointerCapture(e.pointerId);
     }
