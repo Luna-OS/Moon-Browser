@@ -2671,7 +2671,12 @@ try {
       const id = Number(await tab.getAttribute("data-tab-id"));
       const pageId = await app.evaluate(
         ({ webContents }, url) =>
-          webContents.getAllWebContents().find((w) => w.getURL() === url)?.id,
+          Math.max(
+            ...webContents
+              .getAllWebContents()
+              .filter((w) => w.getURL() === url)
+              .map((w) => w.id),
+          ),
         `${base}/second`,
       );
       const b = before[0].bounds;
@@ -2690,7 +2695,12 @@ try {
       );
       const samePage = await app.evaluate(
         ({ webContents }, url) =>
-          webContents.getAllWebContents().find((w) => w.getURL() === url)?.id,
+          Math.max(
+            ...webContents
+              .getAllWebContents()
+              .filter((w) => w.getURL() === url)
+              .map((w) => w.id),
+          ),
         `${base}/second`,
       );
       if (samePage !== pageId) throw new Error("the page was loaded again");
@@ -2801,7 +2811,8 @@ try {
         ({ webContents }, [url, code]) =>
           webContents
             .getAllWebContents()
-            .find((w) => w.getURL() === url)
+            .filter((w) => w.getURL() === url)
+            .sort((a, b) => b.id - a.id)[0]
             ?.executeJavaScript(code, true),
         [`${base}/drm`, js],
       );
@@ -2979,7 +2990,8 @@ try {
         ({ webContents }, url) =>
           void webContents
             .getAllWebContents()
-            .find((w) => w.getURL() === url)
+            .filter((w) => w.getURL() === url)
+            .sort((a, b) => b.id - a.id)[0]
             ?.executeJavaScript(
               "document.documentElement.requestFullscreen().catch(() => null), true",
               true,
