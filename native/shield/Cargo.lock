@@ -10,7 +10,7 @@ checksum = "7d0e54f8c5fda98d15b910f3d787a6290cbdf5448b6318ce4fcaa39ff8ce2b0c"
 dependencies = [
  "addr",
  "arrayvec",
- "base64 0.23.1",
+ "base64",
  "bitflags",
  "flatbuffers",
  "idna",
@@ -49,12 +49,6 @@ name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
-
-[[package]]
-name = "base64"
-version = "0.22.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "base64"
@@ -362,7 +356,7 @@ name = "luma-shield"
 version = "0.1.0"
 dependencies = [
  "adblock",
- "base64 0.22.1",
+ "base64",
  "napi",
  "napi-build",
  "napi-derive",
