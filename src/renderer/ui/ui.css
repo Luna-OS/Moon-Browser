@@ -830,9 +830,10 @@ body {
 }
 /* Out of the tabs: on its way into a split view or another window. */
 .mb-tab[data-out] {
-  z-index: 50;
-  outline: 1px solid var(--mb-accent);
-  box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.7);
+  opacity: 0.45;
+  outline: 1px dashed var(--mb-accent);
+  outline-offset: -1px;
+  transition: opacity 0.12s ease;
 }
 .mb-group-count {
   padding: 0 0.3rem;

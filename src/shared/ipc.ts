@@ -46,6 +46,8 @@ export type UiCommand =
   | { type: "split"; tabId?: number }
   /** A tab dragged out of the tabs and let go there (screen coordinates). */
   | { type: "dropTab"; tabId: number; screenX: number; screenY: number }
+  | { type: "dragTabOut"; tabId: number; screenX: number; screenY: number }
+  | { type: "dragTabEnd" }
   | { type: "unsplit" }
   | { type: "splitRatio"; ratio: number }
   | { type: "download"; id: string; action: DownloadAction }
