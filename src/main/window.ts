@@ -1790,6 +1790,7 @@ export class MoonWindow {
     const pages = this.pagesOnScreen();
     const onPages =
       x >= pages.x && x < pages.x + pages.width && y >= pages.y && y < pages.y + pages.height;
+    const from = tab.window;
     if (!tab.moveTo(this)) return;
     this.insertTab(tab, this.tabs.length);
     if (onPages && this.activeTab) this.splitIn(tab, x);
@@ -1797,6 +1798,12 @@ export class MoonWindow {
     this.browser.saveSessionSoon();
     if (this.win.isMinimized()) this.win.restore();
     this.win.focus();
+    // Its last tab gone, the other window closes: the focus comes back here
+    // rather than going to whatever was behind it.
+    if (from.tabs.length === 0 && !from.win.isDestroyed())
+      from.win.once("closed", () => {
+        if (!this.win.isDestroyed()) this.win.focus();
+      });
   }
 
   /** Opens the tab next to the page in front, on the half of the pages x is in. */
