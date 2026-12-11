@@ -3,10 +3,11 @@
  * other Chromium-based browsers, and from Zen and the other Firefox-based
  * ones, read straight from their profile folders.
  *
- * Passwords, cookies and payment data are deliberately not imported: they
- * are encrypted with the other browser's key, and Luma keeps no
- * password store of its own — a dedicated password manager is the safer
- * home for them.
+ * Passwords come along from Firefox-based browsers, whose key is in the
+ * profile (firefox-logins.ts). Chromium-based browsers lock theirs with a
+ * key of their own app (Chrome's "app-bound" encryption), which no other
+ * program may use: their passwords come in through the CSV file they
+ * export (password-files.ts). Cookies and payment data stay behind.
  */
 import { dialog, type BrowserWindow } from "electron";
 import { randomUUID } from "node:crypto";
@@ -28,7 +29,15 @@ import {
   type PlacesBookmarkRow,
 } from "@shared/import";
 import type { ImportableProfile, ImportResult } from "@shared/types";
+import { firefoxKey, firefoxLogins, PrimaryPasswordError } from "./firefox-logins";
+import type { PasswordStore } from "./passwords";
 import type { Profile } from "./profile";
+
+export interface ImportChoice {
+  bookmarks: boolean;
+  history: boolean;
+  passwords: boolean;
+}
 
 interface KnownBrowser {
   name: string;
@@ -190,7 +199,10 @@ export class Importer {
   /** Folders the import may read: detected profiles and ones the user picked. */
   private readonly allowed = new Set<string>();
 
-  constructor(private readonly profile: Profile) {}
+  constructor(
+    private readonly profile: Profile,
+    private readonly passwords: PasswordStore,
+  ) {}
 
   async detect(): Promise<ImportableProfile[]> {
     const platform = process.platform as "win32" | "linux" | "darwin";
@@ -240,11 +252,19 @@ export class Importer {
     };
   }
 
-  async run(dir: string, what: { bookmarks: boolean; history: boolean }): Promise<ImportResult> {
+  async run(dir: string, what: ImportChoice): Promise<ImportResult> {
     const path = resolve(dir);
     if (!isAbsolute(dir) || !this.allowed.has(path)) throw new Error("Unknown profile folder");
-    const result: ImportResult = { bookmarks: 0, history: 0, errors: [] };
-    if (await exists(join(path, PLACES_FILE))) return this.runFirefox(path, what, result);
+    const result: ImportResult = { bookmarks: 0, history: 0, passwords: 0, errors: [] };
+    if (await exists(join(path, PLACES_FILE))) {
+      await this.runFirefox(path, what, result);
+      if (what.passwords) await this.firefoxPasswords(path, result);
+      return result;
+    }
+    if (what.passwords)
+      result.errors.push(
+        "Passwords: Chromium browsers lock them for their own app — export them as a CSV file from the browser's password settings and use “Import passwords from a file” below.",
+      );
 
     if (what.bookmarks) {
       // Chrome's bookmarks on this computer and those in the Google Account.
@@ -284,9 +304,55 @@ export class Importer {
   }
 
   /** Zen, Firefox and their kin: bookmarks and history both live in places.sqlite. */
+  /** logins.json, opened with the key in key4.db. */
+  private async firefoxPasswords(path: string, result: ImportResult): Promise<void> {
+    let json: unknown;
+    try {
+      json = JSON.parse(await readFile(join(path, "logins.json"), "utf8"));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT")
+        result.errors.push("Passwords: this profile has none saved");
+      else result.errors.push(`Passwords: ${err instanceof Error ? err.message : String(err)}`);
+      return;
+    }
+    const copy = join(tmpdir(), `moon-import-${randomUUID()}.sqlite`);
+    try {
+      await copyFile(join(path, "key4.db"), copy);
+      await copyFile(join(path, "key4.db-wal"), `${copy}-wal`).catch(() => undefined);
+      const { DatabaseSync } = await import("node:sqlite");
+      const db = new DatabaseSync(copy);
+      let key: Buffer;
+      try {
+        const meta = db.prepare("SELECT item1, item2 FROM metaData WHERE id = 'password'").get() as
+          { item1?: Uint8Array; item2?: Uint8Array } | undefined;
+        const rows = db.prepare("SELECT a11 FROM nssPrivate").all() as { a11?: Uint8Array }[];
+        if (!meta?.item1 || !meta.item2) throw new Error("key4.db has no key");
+        key = firefoxKey({
+          globalSalt: Buffer.from(meta.item1),
+          check: Buffer.from(meta.item2),
+          keys: rows.flatMap((r) => (r.a11 ? [Buffer.from(r.a11)] : [])),
+        });
+      } finally {
+        db.close();
+      }
+      const { logins, skipped } = firefoxLogins(json, key);
+      result.passwords = this.passwords.add(logins);
+      if (skipped) result.errors.push(`Passwords: ${skipped} couldn't be read and were skipped`);
+    } catch (err) {
+      result.errors.push(
+        err instanceof PrimaryPasswordError
+          ? "Passwords: this profile is locked with a primary password. Export them from the browser as a CSV file instead (Passwords → ⋯ → Export) and import that file below."
+          : `Passwords: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      for (const suffix of ["", "-wal", "-shm", "-journal"])
+        await rm(`${copy}${suffix}`, { force: true }).catch(() => undefined);
+    }
+  }
+
   private async runFirefox(
     path: string,
-    what: { bookmarks: boolean; history: boolean },
+    what: ImportChoice,
     result: ImportResult,
   ): Promise<ImportResult> {
     if (!what.bookmarks && !what.history) return result;

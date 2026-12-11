@@ -5,6 +5,7 @@
 
 import type { AiModelId, CustomAssistant } from "./ai";
 import type { CustomDnsServer, DnsSetting } from "./dns";
+import type { PasswordPrompt } from "./passwords";
 import type { TabGroupInfo } from "./tab-groups";
 
 export type ThemeChoice = "dark" | "light" | "system";
@@ -101,6 +102,8 @@ export interface Settings {
   aiAskBeforeActing: boolean;
   /** Claude Code and the Claude app may use Luma's tabs, through Luma's MCP server. */
   aiMcpServer: boolean;
+  /** Offer to save passwords, and fill saved ones into sign-in forms. */
+  savePasswords: boolean;
 }
 
 export interface TabInfo {
@@ -295,6 +298,8 @@ export interface WindowState {
   activeId: number;
   split: SplitState | null;
   prompts: PermissionPrompt[];
+  /** Sign-ins of this window's tabs, offered for saving. */
+  passwordPrompts: PasswordPrompt[];
   find: FindState | null;
   downloads: DownloadInfo[];
   bookmarked: boolean;
@@ -475,6 +480,7 @@ export interface ImportableProfile {
 export interface ImportResult {
   bookmarks: number;
   history: number;
+  passwords: number;
   errors: string[];
 }
 

@@ -35,6 +35,7 @@ import { Permissions } from "./permissions";
 import { Profile, type SavedTab } from "./profile";
 import { Importer } from "./importer";
 import { installPageDialogs } from "./page-dialogs";
+import { PasswordManager } from "./passwords";
 import { handleInternalProtocol } from "./protocol";
 import { applySpellcheck, configureBrowsingSession } from "./sessions";
 import type { Tab } from "./tab";
@@ -61,6 +62,7 @@ export class Browser {
   });
   /** The API key of "Claude (API key)", encrypted in the profile. */
   readonly aiKey = new AiKeyStore();
+  readonly passwords = new PasswordManager(this);
   /** Settings → Luma AI → "Let Claude use Luma". */
   readonly mcp = new McpServer(this);
   readonly windows = new Set<MoonWindow>();
@@ -96,7 +98,7 @@ export class Browser {
     this.startedWith = { protectedContent, hardwareAcceleration, webgpuEverywhere };
     this.permissions = new Permissions(this);
     this.downloads = new Downloads(this);
-    this.importer = new Importer(this.profile);
+    this.importer = new Importer(this.profile, this.passwords.store);
     this.extensions = new Extensions(this);
     this.adblock = new Adblocker({
       annoyances: () => this.settings.adblockAnnoyances,
@@ -187,6 +189,7 @@ export class Browser {
     this.setupBrowsingSession(this.normalSession, false);
 
     installPageDialogs(this);
+    this.passwords.listen();
     this.permissions.listen();
     this.adblock.registerCosmeticHandlers((event, url) => {
       const tab = this.tabFor(event.sender.id);

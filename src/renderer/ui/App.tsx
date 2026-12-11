@@ -16,7 +16,7 @@ import {
 } from "@theme/icons";
 import { useDocumentTheme } from "@theme/useTheme";
 import { AddressBar } from "./AddressBar";
-import { FindBar, PromptBar } from "./Bars";
+import { FindBar, PasswordBar, PromptBar } from "./Bars";
 import { BookmarkEditor, BookmarkFolderMenu, BookmarksBar } from "./Bookmarks";
 import { ContentArea } from "./ContentArea";
 import { MoonDialog } from "./Dialog";
@@ -355,7 +355,17 @@ function Browser({ state }: { state: WindowState }) {
       }
     />
   );
-  const promptBar = prompt && <PromptBar key={prompt.id} prompt={prompt} />;
+  const passwordPrompt = prompt
+    ? undefined
+    : (state.passwordPrompts.find((p) => p.tabId === state.activeId) ??
+      state.passwordPrompts.find((p) =>
+        state.split ? p.tabId === state.split.leftId || p.tabId === state.split.rightId : false,
+      ));
+  const promptBar = prompt ? (
+    <PromptBar key={prompt.id} prompt={prompt} />
+  ) : (
+    passwordPrompt && <PasswordBar key={`pw${passwordPrompt.id}`} prompt={passwordPrompt} />
+  );
   // Tabs on the side and the bar wide: everything is in the bar, the page a
   // card beside it. Narrowed to icons, the toolbar stays at the top.
   const inBar = vertical && !state.sidebarCollapsed;

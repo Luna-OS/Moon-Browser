@@ -34,6 +34,7 @@ import { inlineCompletion, suggest } from "@shared/suggest";
 import type { AboutInfo, ClearDataOptions, PermissionKind, Suggestion } from "@shared/types";
 import { SITE_KINDS } from "./permissions";
 import type { Browser } from "./browser";
+import { exportPasswordFile, importPasswordFile } from "./password-files";
 import { engineSettingsChanged } from "./engine-settings";
 import type { Tab } from "./tab";
 import { isOpenableUrl, type MoonWindow } from "./window";
@@ -167,6 +168,10 @@ export function validateCommand(raw: unknown): UiCommand | null {
     case "respondPrompt":
       return isNum(c.id) && typeof c.allow === "boolean" && typeof c.remember === "boolean"
         ? { type: "respondPrompt", id: c.id, allow: c.allow, remember: c.remember }
+        : null;
+    case "respondPassword":
+      return isNum(c.id) && (c.answer === "save" || c.answer === "never" || c.answer === "dismiss")
+        ? { type: "respondPassword", id: c.id, answer: c.answer }
         : null;
     case "sitePermission":
       return SITE_KINDS.includes(c.kind as PermissionKind) &&
@@ -490,7 +495,9 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
       const result = await browser.importer.run(path, {
         bookmarks: w.bookmarks === true,
         history: w.history === true,
+        passwords: w.passwords === true,
       });
+      if (result.passwords > 0) browser.notifyInternal("passwords");
       // As in Chrome: imported bookmarks show on the bookmarks bar at once.
       if (result.bookmarks > 0 && !browser.settings.showBookmarksBar)
         browser.updateSettings({ showBookmarksBar: true });
@@ -499,6 +506,21 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
       browser.updateAllWindows();
       return result;
     },
+    "passwords.list": () => ({
+      logins: browser.passwords.store.list(),
+      ...browser.passwords.store.status(),
+    }),
+    "passwords.reveal": (_tab, id) => (isStr(id, 64) ? browser.passwords.store.reveal(id) : null),
+    "passwords.remove": (_tab, id) => {
+      if (isStr(id, 64)) browser.passwords.store.remove(id);
+      browser.notifyInternal("passwords");
+    },
+    "passwords.importCsv": async (tab) => {
+      const result = await importPasswordFile(tab.window.win, browser.passwords.store);
+      if (result?.added) browser.notifyInternal("passwords");
+      return result;
+    },
+    "passwords.export": (tab) => exportPasswordFile(tab.window.win, browser.passwords.store),
     "import.dismissHint": () => {
       profile.stats.get().importHintDismissed = true;
       profile.stats.changed();

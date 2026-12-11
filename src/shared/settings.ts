@@ -64,6 +64,7 @@ export function defaultSettings(platform: string): Settings {
     aiModel: DEFAULT_AI_MODEL,
     aiAskBeforeActing: true,
     aiMcpServer: false,
+    savePasswords: true,
   };
 }
 
@@ -169,6 +170,7 @@ export function sanitizeSettings(input: unknown, platform: string): Settings {
     aiModel: oneOf(raw.aiModel, AI_MODEL_IDS, d.aiModel),
     aiAskBeforeActing: bool(raw.aiAskBeforeActing, d.aiAskBeforeActing),
     aiMcpServer: bool(raw.aiMcpServer, d.aiMcpServer),
+    savePasswords: bool(raw.savePasswords, d.savePasswords),
   };
 }
 

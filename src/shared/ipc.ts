@@ -11,6 +11,7 @@
 import type { ShortcutCommand } from "./shortcuts";
 import type { InternalPage } from "./internal";
 import type { GroupColor } from "./tab-groups";
+import type { PasswordPromptAnswer } from "./passwords";
 import type { PermissionKind, Rect, SiteDecision, WindowState } from "./types";
 
 export type Disposition = "current" | "foreground" | "background" | "window" | "private";
@@ -36,6 +37,7 @@ export type UiCommand =
   | { type: "openBookmarkFolder"; id: string; disposition: "background" | "window" | "private" }
   | { type: "toggleMute"; tabId: number }
   | { type: "respondPrompt"; id: number; allow: boolean; remember: boolean }
+  | { type: "respondPassword"; id: number; answer: PasswordPromptAnswer }
   | { type: "answerDialog"; id: number; response: number; text?: string; checked?: boolean }
   | { type: "findInPage"; text: string; forward: boolean; findNext: boolean }
   | { type: "stopFind" }
@@ -165,6 +167,11 @@ export type InternalMethod =
   | "import.choose"
   | "import.run"
   | "import.dismissHint"
+  | "passwords.list"
+  | "passwords.reveal"
+  | "passwords.remove"
+  | "passwords.importCsv"
+  | "passwords.export"
   | "ai.keyStatus"
   | "ai.setKey"
   | "ai.removeKey"
@@ -210,6 +217,11 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "import.detect",
     "import.choose",
     "import.run",
+    "passwords.list",
+    "passwords.reveal",
+    "passwords.remove",
+    "passwords.importCsv",
+    "passwords.export",
     // The API key is set and removed here too; the chat itself is the AI page's alone.
     "ai.keyStatus",
     "ai.setKey",
@@ -288,5 +300,23 @@ export const PERMISSION_STATE_CHANNEL = "moon:permission-state";
 /** "ask": nobody decided yet, so the page may ask (Chrome's "default" and "prompt"). */
 export type PermissionState = "allow" | "deny" | "ask";
 
+/**
+ * The web preload asks for the saved logins of its frame's origin (the
+ * main process takes the origin from the frame, never from the page); the
+ * answer is a FillLogin[].
+ */
+export const PASSWORD_FILL_CHANNEL = "moon:passwords-fill";
+
+/** The web preload tells of a sign-in: { username, password } (password "" for a name-only step). */
+export const PASSWORD_SUBMIT_CHANNEL = "moon:passwords-submit";
+
 export type InternalEvent =
-  "settings" | "downloads" | "bookmarks" | "history" | "adblock" | "extensions" | "update" | "ai";
+  | "settings"
+  | "passwords"
+  | "downloads"
+  | "bookmarks"
+  | "history"
+  | "adblock"
+  | "extensions"
+  | "update"
+  | "ai";

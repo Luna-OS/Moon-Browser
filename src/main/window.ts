@@ -1365,6 +1365,7 @@ export class MoonWindow {
       activeId: this.activeId,
       split,
       prompts: this.browser.permissions.prompts(tabIds),
+      passwordPrompts: this.browser.passwords.prompts(tabIds),
       find: this.find,
       downloads: this.browser.downloads.recent(this.isPrivate),
       bookmarked: !!current,
@@ -2064,6 +2065,9 @@ export class MoonWindow {
         break;
       case "respondPrompt":
         this.browser.permissions.respond(cmd.id, cmd.allow, cmd.remember);
+        break;
+      case "respondPassword":
+        this.browser.passwords.respond(cmd.id, cmd.answer);
         break;
       case "answerDialog":
         this.dialogs.answer(cmd.id, cmd.response, cmd.text, cmd.checked);

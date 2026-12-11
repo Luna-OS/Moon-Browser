@@ -16,6 +16,7 @@ import {
   FolderIcon,
   GlobeIcon,
   InfoIcon,
+  KeyIcon,
   MoonIcon,
   SearchIcon,
   ShieldIcon,
@@ -34,6 +35,7 @@ const SECTIONS: { id: string; label: string; icon: ReactNode }[] = [
   { id: "appearance", label: "Appearance", icon: <MoonIcon /> },
   { id: "search", label: "Search", icon: <SearchIcon size={16} /> },
   { id: "ai", label: "Luma AI", icon: <SparkleIcon /> },
+  { id: "passwords", label: "Passwords", icon: <KeyIcon /> },
   { id: "import", label: "Import", icon: <FolderIcon size={16} /> },
   { id: "privacy", label: "Privacy & Shield", icon: <ShieldIcon /> },
   { id: "permissions", label: "Site permissions", icon: <GlobeIcon /> },
@@ -309,6 +311,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
         </Card>
 
         <AiSettings settings={s} platform={info.platform} set={set} />
+        <PasswordsCard enabled={s.savePasswords} onEnabled={(v) => set({ savePasswords: v })} />
         <ImportCard />
 
         <Card id="privacy" title="Privacy & Luma Shield">
@@ -608,10 +611,166 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
   );
 }
 
+function PasswordsCard({
+  enabled,
+  onEnabled,
+}: {
+  enabled: boolean;
+  onEnabled: (value: boolean) => void;
+}) {
+  const [data, reload] = useLive(api.passwords, ["passwords"]);
+  const [filter, setFilter] = useState("");
+  const [shown, setShown] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<{ text: string; warn: boolean } | null>(null);
+  const logins = data?.logins ?? [];
+  const q = filter.trim().toLowerCase();
+  const visible = q
+    ? logins.filter(
+        (l) => l.origin.toLowerCase().includes(q) || l.username.toLowerCase().includes(q),
+      )
+    : logins;
+
+  const reveal = (id: string) => {
+    if (shown[id] !== undefined) {
+      setShown(({ [id]: _, ...rest }) => rest);
+      return;
+    }
+    void api.revealPassword(id).then((pw) => {
+      if (pw !== null) setShown((s) => ({ ...s, [id]: pw }));
+    });
+  };
+  const copy = (id: string) =>
+    void api.revealPassword(id).then((pw) => {
+      if (pw === null) return;
+      void navigator.clipboard
+        .writeText(pw)
+        .then(() => setMessage({ text: "Copied.", warn: false }));
+    });
+  const importFile = () =>
+    void api.importPasswords().then((r) => {
+      if (!r) return;
+      setMessage(
+        r.error
+          ? { text: r.error, warn: true }
+          : {
+              text: `Imported ${formatNumber(r.added)} passwords${r.skipped ? `, skipped ${formatNumber(r.skipped)} without a web address or password` : ""}. Delete the CSV file now — it holds your passwords unprotected.`,
+              warn: !!r.skipped,
+            },
+      );
+      reload();
+    });
+  const exportFile = () => {
+    if (
+      !window.confirm(
+        "The exported file holds all your passwords unprotected — anyone who gets it can read them. Export anyway?",
+      )
+    )
+      return;
+    void api.exportPasswords().then((done) => {
+      if (done)
+        setMessage({ text: "Exported. Keep the file safe, and delete it once used.", warn: true });
+    });
+  };
+
+  return (
+    <Card
+      id="passwords"
+      title="Passwords"
+      description={
+        data && !data.persistent
+          ? "This system has no keyring to encrypt with: saved passwords last until Luma closes."
+          : "Kept on this computer only, encrypted with your system's keyring."
+      }
+    >
+      <Toggle
+        label="Offer to save passwords"
+        hint="After you sign in, Luma asks to save the password, and fills it in next time. Never in private windows."
+        checked={enabled}
+        onChange={onEnabled}
+      />
+      <div className="flex flex-wrap items-center gap-2 border-b border-(--mb-border) px-5 py-3.5">
+        <input
+          className="mb-input min-w-40 flex-1"
+          type="search"
+          placeholder={`Search ${formatNumber(logins.length)} saved passwords`}
+          aria-label="Search passwords"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+        <button type="button" className="mb-btn mb-btn-ghost" onClick={importFile}>
+          Import from a file…
+        </button>
+        <button
+          type="button"
+          className="mb-btn mb-btn-ghost"
+          disabled={!logins.length}
+          onClick={exportFile}
+        >
+          Export…
+        </button>
+      </div>
+      {message && (
+        <p
+          className={`m-0 border-b border-(--mb-border) px-5 py-3 text-sm ${message.warn ? "text-(--mb-warning)" : "text-(--mb-success)"}`}
+          role="status"
+        >
+          {message.text}
+        </p>
+      )}
+      {visible.length > 0 ? (
+        <ul className="m-0 max-h-96 list-none overflow-auto p-0" aria-label="Saved passwords">
+          {visible.map((l) => (
+            <li
+              key={l.id}
+              className="flex items-center gap-3 border-b border-(--mb-border) px-5 py-2.5 text-sm last:border-b-0"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate">{l.origin.replace(/^https:\/\//, "")}</div>
+                <div className="truncate text-xs text-(--mb-text-muted)">
+                  {l.username || "(no name)"}
+                </div>
+              </div>
+              <code className="w-36 truncate text-xs text-(--mb-text-muted)">
+                {shown[l.id] ?? "••••••••"}
+              </code>
+              <button
+                type="button"
+                className="mb-btn mb-btn-ghost mb-btn-sm"
+                onClick={() => reveal(l.id)}
+              >
+                {shown[l.id] !== undefined ? "Hide" : "Show"}
+              </button>
+              <button
+                type="button"
+                className="mb-btn mb-btn-ghost mb-btn-sm"
+                onClick={() => copy(l.id)}
+              >
+                Copy
+              </button>
+              <button
+                type="button"
+                className="mb-btn mb-btn-ghost mb-btn-sm"
+                aria-label={`Delete the password for ${l.origin}`}
+                onClick={() => void api.removePassword(l.id).then(reload)}
+              >
+                <TrashIcon size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="m-0 px-5 py-3.5 text-xs text-(--mb-text-muted)">
+          {logins.length ? "No password matches." : "No passwords saved yet."}
+        </p>
+      )}
+    </Card>
+  );
+}
+
 function ImportCard() {
   const [profiles, setProfiles] = useState<ImportableProfile[] | null>(null);
   const [selected, setSelected] = useState("");
-  const [what, setWhat] = useState({ bookmarks: true, history: true });
+  const [what, setWhat] = useState({ bookmarks: true, history: true, passwords: true });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
 
@@ -635,7 +794,7 @@ function ImportCard() {
     void api
       .runImport(selected, what)
       .then(setResult, (err: unknown) =>
-        setResult({ bookmarks: 0, history: 0, errors: [String(err)] }),
+        setResult({ bookmarks: 0, history: 0, passwords: 0, errors: [String(err)] }),
       )
       .finally(() => setBusy(false));
   };
@@ -644,7 +803,7 @@ function ImportCard() {
     <Card
       id="import"
       title="Import from another browser"
-      description="Bookmarks and history from Comet, Chrome, Brave, Edge, Helium, Zen, Firefox and other Chromium or Firefox browsers — read directly from their profile folder, nothing goes online."
+      description="Bookmarks, history and passwords from Comet, Chrome, Brave, Edge, Helium, Zen, Firefox and other Chromium or Firefox browsers — read directly from their profile folder, nothing goes online."
     >
       <Row
         label="Import from"
@@ -679,6 +838,7 @@ function ImportCard() {
           [
             ["bookmarks", "Bookmarks"],
             ["history", "History"],
+            ["passwords", "Passwords"],
           ] as const
         ).map(([key, label]) => (
           <label key={key} className="flex cursor-pointer items-center gap-2">
@@ -694,7 +854,7 @@ function ImportCard() {
         <button
           type="button"
           className="mb-btn mb-btn-primary"
-          disabled={!selected || busy || (!what.bookmarks && !what.history)}
+          disabled={!selected || busy || (!what.bookmarks && !what.history && !what.passwords)}
           onClick={run}
         >
           {busy ? "Importing…" : "Import"}
@@ -705,8 +865,8 @@ function ImportCard() {
           className={`m-0 px-5 py-3 text-sm ${result.errors.length ? "text-(--mb-warning)" : "text-(--mb-success)"}`}
           role="status"
         >
-          Imported {formatNumber(result.bookmarks)} bookmarks and {formatNumber(result.history)}{" "}
-          history entries.
+          Imported {formatNumber(result.bookmarks)} bookmarks, {formatNumber(result.history)}{" "}
+          history entries and {formatNumber(result.passwords)} passwords.
           {result.errors.map((e) => (
             <span key={e} className="block text-xs">
               {e}
@@ -715,10 +875,10 @@ function ImportCard() {
         </p>
       )}
       <p className="m-0 px-5 py-3.5 text-xs leading-relaxed text-(--mb-text-muted)">
-        Passwords, cookies and payment data are not imported: they are locked with the other
-        browser's key, and Luma keeps no password store on purpose. Export your passwords from Comet
-        into a password manager such as Bitwarden or KeePassXC — that keeps them safe in every
-        browser.
+        Passwords come straight from Zen and Firefox (unless a primary password locks them). Chrome,
+        Comet, Helium and the other Chromium browsers lock theirs so only they can read them: export
+        them there as a CSV file (Settings → Passwords → Export) and import the file under Passwords
+        above. Cookies and payment data are not imported.
       </p>
     </Card>
   );
