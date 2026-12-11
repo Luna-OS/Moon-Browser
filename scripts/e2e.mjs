@@ -2638,6 +2638,111 @@ try {
     await ui.getByRole("button", { name: "Close split view" }).first().click();
   });
 
+  await check(
+    "a tab dragged onto the page opens beside it, out of the window into its own",
+    async () => {
+      await ui.evaluate(
+        (url) => window.moonUI.command({ type: "navigate", input: url, disposition: "background" }),
+        `${base}/second`,
+      );
+      const tab = ui.getByRole("tab", { name: /Second page/ }).first();
+      await waitFor(() => tab.isVisible(), "the tab to drag");
+      // Dragged down into the right half of the page: a split view.
+      const box = await tab.boundingBox();
+      const size = await ui.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+      await ui.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await ui.mouse.down();
+      await ui.mouse.move(box.x + box.width / 2, box.y + 60, { steps: 4 });
+      await ui.mouse.move(size.w * 0.75, size.h * 0.6, { steps: 8 });
+      await ui.mouse.up();
+      await waitFor(
+        async () => (await ui.getByRole("button", { name: "Close split view" }).count()) > 0,
+        "the split view",
+      );
+      const windowsWith = () =>
+        app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()
+            .filter((w) => w.webContents.getURL().startsWith("moon://ui") && !w.isDestroyed())
+            .map((w) => ({ id: w.id, title: w.getTitle(), bounds: w.getBounds() })),
+        );
+      const before = await windowsWith();
+      // Let go outside the window: the tab moves into a window of its own,
+      // its page still the same one (not loaded again).
+      const id = Number(await tab.getAttribute("data-tab-id"));
+      const pageId = await app.evaluate(
+        ({ webContents }, url) =>
+          Math.max(
+            ...webContents
+              .getAllWebContents()
+              .filter((w) => w.getURL() === url)
+              .map((w) => w.id),
+          ),
+        `${base}/second`,
+      );
+      const b = before[0].bounds;
+      await ui.evaluate(
+        ([tabId, x, y]) =>
+          window.moonUI.command({ type: "dropTab", tabId, screenX: x, screenY: y }),
+        [id, b.x + b.width + 400, b.y + 200],
+      );
+      // A new window, named after the tab once its UI has loaded.
+      await waitFor(
+        async () =>
+          (await windowsWith()).some(
+            (w) => !before.some((o) => o.id === w.id) && /Second page/.test(w.title),
+          ),
+        "a new window with the tab",
+      );
+      const samePage = await app.evaluate(
+        ({ webContents }, url) =>
+          Math.max(
+            ...webContents
+              .getAllWebContents()
+              .filter((w) => w.getURL() === url)
+              .map((w) => w.id),
+          ),
+        `${base}/second`,
+      );
+      if (samePage !== pageId) throw new Error("the page was loaded again");
+      if ((await ui.getByRole("button", { name: "Close split view" }).count()) !== 0)
+        throw new Error("the split view stayed after its tab left");
+      // Back home: dropped onto the first window's tabs, it moves in again and
+      // its own window closes.
+      const newUi = await waitFor(
+        () =>
+          app
+            .windows()
+            .filter((p) => p.url().startsWith("moon://ui"))
+            .find((p) => p !== ui),
+        "the new window's UI",
+      );
+      await waitFor(() => newUi.getByRole("tab", { name: /Second page/ }).isVisible(), "its tab");
+      // Small screens put the new window over the first one: out of the way
+      // of the first window's tabs, where the tab goes back.
+      await app.evaluate(
+        ({ BrowserWindow }, [ids, x, y]) =>
+          BrowserWindow.getAllWindows()
+            .find((w) => !ids.includes(w.id) && w.webContents.getURL().startsWith("moon://ui"))
+            ?.setBounds({ x, y, width: 500, height: 360 }),
+        [before.map((w) => w.id), b.x + 360, b.y + 160],
+      );
+      // Its window closes as the tab leaves: the call may not get its answer.
+      await newUi
+        .evaluate(
+          ([tabId, x, y]) =>
+            window.moonUI.command({ type: "dropTab", tabId, screenX: x, screenY: y }),
+          [id, b.x + 120, b.y + 20],
+        )
+        .catch(() => undefined);
+      await waitFor(
+        async () => (await windowsWith()).length === before.length,
+        "the window to close",
+      );
+      await waitFor(() => tab.isVisible(), "the tab back in the first window");
+      await ui.evaluate((tabId) => window.moonUI.command({ type: "close", tabId }), id);
+    },
+  );
+
   await check("protected content (Widevine) plays, as Netflix needs it", async () => {
     await ui.evaluate(
       (url) => window.moonUI.command({ type: "navigate", input: url, disposition: "background" }),
@@ -2706,7 +2811,8 @@ try {
         ({ webContents }, [url, code]) =>
           webContents
             .getAllWebContents()
-            .find((w) => w.getURL() === url)
+            .filter((w) => w.getURL() === url)
+            .sort((a, b) => b.id - a.id)[0]
             ?.executeJavaScript(code, true),
         [`${base}/drm`, js],
       );
@@ -2760,8 +2866,17 @@ try {
       "the window to go fullscreen",
     )
       .then(() => true)
-      .catch((err) => {
-        if (windows) throw err;
+      .catch(async (err) => {
+        if (windows) {
+          // What the pages looked like when it didn't happen.
+          const pages = await app.evaluate(({ webContents }) =>
+            webContents.getAllWebContents().map((w) => `${w.id} ${w.getType()} ${w.getURL()}`),
+          );
+          const page = await inDrm(
+            `Promise.race([document.documentElement.requestFullscreen().then(() => "ok", (e) => String(e)), new Promise((r) => setTimeout(() => r("no answer in 3 s"), 3000))]).then((r) => r + " " + document.visibilityState + " " + document.hasFocus())`,
+          ).catch((e) => String(e));
+          throw new Error(`${err.message}\n${pages.join("\n")}\nretry: ${page}`);
+        }
         return false;
       });
     if (!went) {
@@ -2875,7 +2990,8 @@ try {
         ({ webContents }, url) =>
           void webContents
             .getAllWebContents()
-            .find((w) => w.getURL() === url)
+            .filter((w) => w.getURL() === url)
+            .sort((a, b) => b.id - a.id)[0]
             ?.executeJavaScript(
               "document.documentElement.requestFullscreen().catch(() => null), true",
               true,

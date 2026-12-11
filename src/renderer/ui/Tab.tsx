@@ -65,6 +65,7 @@ export const Tab = memo(
     a.inSplit === b.inSplit &&
     a.look.offset === b.look.offset &&
     a.look.drop === b.look.drop &&
+    a.look.out === b.look.out &&
     sameFields(a.tab, b.tab) &&
     sameFields(a.group, b.group),
 );
@@ -96,6 +97,7 @@ function TabView({ tab, group, active, inSplit, look }: TabProps) {
       data-split={inSplit}
       data-drop={look.drop}
       data-dragging={look.offset !== undefined || undefined}
+      data-out={look.out || undefined}
       data-group={group ? "" : undefined}
       data-group-id={group?.id}
       style={style}

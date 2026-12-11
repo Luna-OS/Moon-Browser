@@ -29,8 +29,9 @@ and their place as the default browser.
   and scriptlets, on Brave's fast adblock-rust engine. Optional cookie-banner and annoyance lists.
   One click switches it off per site.
 - **Import from Comet** — bookmarks (with their folders, just as they were) and history from
-  Comet, Chrome, Brave, Edge, Helium, Vivaldi or any other Chromium browser, read directly from
-  its profile folder — Chrome's bookmarks saved in your Google Account included
+  Comet, Chrome, Brave, Edge, Helium, Vivaldi or any other Chromium browser, and from Zen, Firefox
+  and other Firefox-based browsers, read directly from its profile folder — Chrome's bookmarks
+  saved in your Google Account included
 - **Chrome extensions** from the Chrome Web Store — your password manager (NordPass, Bitwarden,
   1Password, …) with its toolbar button and pop-up, and side-panel extensions like Claude. The
   puzzle button lists them like Chrome does (*Full access* / *No access needed* on the current

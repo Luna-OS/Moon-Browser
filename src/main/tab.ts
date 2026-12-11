@@ -200,6 +200,28 @@ export class Tab {
     }
   }
 
+  /**
+   * Moves the tab, its page and all, into another window of the same kind
+   * (private or not: a page can't change its session). Whatever the page
+   * holds — a video playing, a form half filled in — goes along.
+   */
+  moveTo(target: MoonWindow): boolean {
+    const from = this.window;
+    if (target === from || target.isPrivate !== from.isPrivate || this.closing) return false;
+    if (this.pageDialogs > 0 || this.dialogOpen) return false;
+    const wc = this.wc;
+    if (this.view) from.detach(this.view);
+    if (wc) this.browser.extensions.removeTab(wc);
+    this.window = target;
+    if (wc) this.browser.extensions.addTab(wc, target);
+    // Groups belong to a window; pinned tabs stay with theirs.
+    this.groupId = null;
+    this.pinned = false;
+    this.openerId = null;
+    from.removeTab(this);
+    return true;
+  }
+
   /** Wakes a sleeping tab. */
   wake(): void {
     if (this.view || this.closing) return;

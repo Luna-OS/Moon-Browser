@@ -331,6 +331,54 @@ FunctionEnd
   StrCpy $isForceCurrentInstall "1"
 !macroend
 
+;  ---- Waiting for Luma to close ----
+;
+; electron-builder's own check starts PowerShell up to three times (each
+; can take seconds) with fixed pauses in between, so an update sat there
+; for ten seconds or more before the new version opened. Luma is closed
+; once its program file can be opened for writing — Windows refuses that
+; while any of its processes runs — which is checked every tenth of a
+; second. An update waits for Luma to quit by itself (it is quitting
+; already), asks it after 5 s and ends it after 10; a setup started by
+; hand asks first, as before.
+!macro customCheckAppRunning
+  Push $0
+  Push $1
+  StrCpy $1 0
+  ${Do}
+    ${IfNot} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      ${Break}
+    ${EndIf}
+    ClearErrors
+    FileOpen $0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" a
+    ${IfNot} ${Errors}
+      FileClose $0
+      ${Break}
+    ${EndIf}
+    ${If} $1 = 0
+    ${AndIfNot} ${isUpdated}
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK +2
+      Quit
+      StrCpy $1 49
+    ${EndIf}
+    ${If} $1 = 50
+      DetailPrint "$(appClosing)"
+      nsExec::Exec `"$SYSDIR\taskkill.exe" /IM "${APP_EXECUTABLE_FILENAME}"`
+      Pop $0
+    ${ElseIf} $1 = 100
+      nsExec::Exec `"$SYSDIR\taskkill.exe" /F /IM "${APP_EXECUTABLE_FILENAME}"`
+      Pop $0
+    ${ElseIf} $1 >= 200
+      ; Still in use after 20 s: the extraction retries and asks on its own.
+      ${Break}
+    ${EndIf}
+    Sleep 100
+    IntOp $1 $1 + 1
+  ${Loop}
+  Pop $1
+  Pop $0
+!macroend
+
 ; ---- Texts (after the languages are loaded) ----
 
 !macro customHeader
@@ -384,8 +432,12 @@ FunctionEnd
   WriteRegStr SHCTX "Software\Classes\MoonBrowserHTML\DefaultIcon" "" "${MOON_EXE},0"
   WriteRegStr SHCTX "Software\Classes\MoonBrowserHTML\shell\open\command" "" '"${MOON_EXE}" -- "%1"'
 
-  ; Tell Explorer that file associations changed.
-  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ; Tell Explorer that file associations changed. Not on an update: they
+  ; are the same as before, and the notice holds up the start of the new
+  ; version while every open window handles it.
+  ${ifNot} ${isUpdated}
+    System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ${endIf}
 !macroend
 
 !macro customUnInstall

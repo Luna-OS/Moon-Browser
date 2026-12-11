@@ -105,6 +105,10 @@ export interface WindowOptions {
   private?: boolean;
   urls?: string[];
   saved?: SavedWindow;
+  /** A tab dragged out of another window: it moves in, page and all. */
+  adopt?: Tab;
+  /** Where the window goes (screen coordinates, DIP). */
+  bounds?: Rect;
 }
 
 const MAC = process.platform === "darwin";
@@ -231,7 +235,7 @@ export class MoonWindow {
     this.session = this.isPrivate ? browser.privateSession() : browser.normalSession;
     const theme = browser.resolvedTheme();
     const colors = FRAME_COLORS[theme];
-    const bounds = options.saved?.bounds;
+    const bounds = options.bounds ?? options.saved?.bounds;
 
     this.win = new BrowserWindow({
       width: bounds?.width ?? 1280,
@@ -412,6 +416,8 @@ export class MoonWindow {
         this.tabs.push(tab);
         if (i === options.saved.active) this.activeId = tab.id;
       }
+    } else if (options.adopt?.moveTo(this)) {
+      this.tabs.push(options.adopt);
     } else {
       for (const url of options.urls?.length ? options.urls : [NEWTAB_URL]) {
         this.tabs.push(new Tab(this, { url }));
@@ -642,6 +648,15 @@ export class MoonWindow {
     return this.win.isFullScreen() && (!MAC || this.htmlFullscreen !== null);
   }
 
+  /** Where the pages were laid out last (window coordinates). */
+  private pages: Rect = { x: 0, y: 0, width: 0, height: 0 };
+
+  /** Where the pages are on screen. */
+  private pagesOnScreen(): Rect {
+    const content = this.win.getContentBounds();
+    return { ...this.pages, x: content.x + this.pages.x, y: content.y + this.pages.y };
+  }
+
   /** The corners each page's view was last given. */
   private readonly radii = new WeakMap<WebContentsView, number>();
 
@@ -662,6 +677,7 @@ export class MoonWindow {
           wanted.set(this.sidePanel.view, rects.view);
           area = rects.pages;
         }
+        this.pages = area;
         const visible = this.visibleTabs();
         const rects =
           visible.length === 2 && this.split ? splitRects(area, this.split.ratio) : [area];
@@ -1738,6 +1754,87 @@ export class MoonWindow {
     this.browser.saveSessionSoon();
   }
 
+  /**
+   * A tab dragged out of the tabs and let go at (x, y) on screen: onto the
+   * pages of this window or another, it opens next to the page there in a
+   * split view (on the half it was dropped on); onto another window's tabs,
+   * it moves there; anywhere else, it gets a window of its own.
+   */
+  private dropTab(id: number, x: number, y: number): void {
+    const tab = this.tab(id);
+    if (!tab) return;
+    const inside = (r: Rect) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+    if (inside(this.win.getBounds())) {
+      if (inside(this.pagesOnScreen())) this.splitIn(tab, x);
+      return;
+    }
+    const target = this.browser.windowAt(x, y, this);
+    if (target) {
+      if (target.isPrivate !== this.isPrivate) return;
+      target.receiveTab(tab, x, y);
+      return;
+    }
+    // Its own window, with the tab under the pointer. The only tab of a
+    // window just takes the window along.
+    const { width, height } = this.win.getBounds();
+    const bounds = { x: Math.round(x - 120), y: Math.round(y - 20), width, height };
+    if (this.tabs.length < 2) {
+      if (!this.win.isMaximized() && !this.win.isFullScreen()) this.win.setBounds(bounds);
+      return;
+    }
+    this.browser.createWindow({ private: this.isPrivate, adopt: tab, bounds });
+  }
+
+  /** A tab from another window, let go at (x, y) on screen over this one. */
+  receiveTab(tab: Tab, x: number, y: number): void {
+    const pages = this.pagesOnScreen();
+    const onPages =
+      x >= pages.x && x < pages.x + pages.width && y >= pages.y && y < pages.y + pages.height;
+    const from = tab.window;
+    if (!tab.moveTo(this)) return;
+    this.insertTab(tab, this.tabs.length);
+    if (onPages && this.activeTab) this.splitIn(tab, x);
+    else this.activate(tab.id);
+    this.browser.saveSessionSoon();
+    if (this.win.isMinimized()) this.win.restore();
+    this.win.focus();
+    // Its last tab gone, the other window closes: the focus comes back here
+    // rather than going to whatever was behind it.
+    if (from.tabs.length === 0 && !from.win.isDestroyed())
+      from.win.once("closed", () => {
+        if (!this.win.isDestroyed()) this.win.focus();
+      });
+  }
+
+  /** Opens the tab next to the page in front, on the half of the pages x is in. */
+  private splitIn(tab: Tab, x: number): void {
+    const active = this.activeTab;
+    if (!active) return;
+    const pages = this.pagesOnScreen();
+    const left = x < pages.x + pages.width / 2;
+    // The dragged tab came to the front as it was picked up: it goes beside
+    // the one that was in front before.
+    let keep: Tab | undefined =
+      active !== tab
+        ? active
+        : this.tabs
+            .filter((t) => t !== tab)
+            .reduce<Tab | undefined>(
+              (a, t) => (!a || t.lastActive > a.lastActive ? t : a),
+              undefined,
+            );
+    // In a split view already: the tab takes the place of the half it was dropped on.
+    const split = this.split;
+    if (keep && split && (split.leftId === keep.id || split.rightId === keep.id))
+      keep = this.tab(left ? split.rightId : split.leftId);
+    if (!keep || keep === tab) return;
+    this.split = left
+      ? { leftId: tab.id, rightId: keep.id, ratio: split?.ratio ?? 0.5 }
+      : { leftId: keep.id, rightId: tab.id, ratio: split?.ratio ?? 0.5 };
+    this.activate(tab.id, { focusPage: false });
+    this.browser.saveSessionSoon();
+  }
+
   command(cmd: UiCommand): void {
     const tab = this.activeTab;
     switch (cmd.type) {
@@ -1987,6 +2084,9 @@ export class MoonWindow {
       case "split":
         this.startSplit(cmd.tabId);
         break;
+      case "dropTab":
+        this.dropTab(cmd.tabId, cmd.screenX, cmd.screenY);
+        break;
       case "unsplit":
         this.split = null;
         this.layout();
@@ -2094,6 +2194,18 @@ export class MoonWindow {
               enabled: tab.id !== this.activeId,
               click: () => this.startSplit(tab.id),
             },
+        {
+          label: "Move to new window",
+          enabled: this.tabs.length > 1,
+          click: () => {
+            const { x, y, width, height } = this.win.getBounds();
+            this.browser.createWindow({
+              private: this.isPrivate,
+              adopt: tab,
+              bounds: { x: x + 40, y: y + 40, width, height },
+            });
+          },
+        },
         {
           label: "Put to sleep",
           enabled: !tab.sleeping && !this.visibleTabs().includes(tab),

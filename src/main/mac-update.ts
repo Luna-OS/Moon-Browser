@@ -149,7 +149,8 @@ export function canReplace(bundle: string): boolean {
 /**
  * Waits for the process to end, then puts the new app in place of the old
  * one, under the new app's name. The old one is set aside first and only
- * deleted once the new one is in place; if the move fails, it comes back.
+ * deleted once the new one is in place and opened again; if the move fails,
+ * it comes back.
  * Arguments: pid, old app, new app, "1" to open it again.
  */
 export const SWAP_SCRIPT = `
@@ -162,15 +163,16 @@ if [ "$target" != "$old" ] && [ -e "$target" ]; then target="$old"; fi
 aside="$old.moon-previous"
 rm -rf "$aside"
 if mv "$old" "$aside"; then
-  if mv "$new" "$target"; then
-    rm -rf "$aside"
-  else
+  if ! mv "$new" "$target"; then
     mv "$aside" "$old"
     target="$old"
   fi
 fi
 command -v xattr >/dev/null 2>&1 && xattr -dr com.apple.quarantine "$target" 2>/dev/null
 if [ "$relaunch" = 1 ]; then open "$target" 2>/dev/null; fi
+# The old app goes once the new one is open: deleting thousands of files
+# takes a while, and nobody should wait for it.
+rm -rf "$aside"
 exit 0
 `;
 

@@ -828,6 +828,12 @@ body {
   background: var(--mb-tab-hover);
   box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.6);
 }
+/* Out of the tabs: on its way into a split view or another window. */
+.mb-tab[data-out] {
+  z-index: 50;
+  outline: 1px solid var(--mb-accent);
+  box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.7);
+}
 .mb-group-count {
   padding: 0 0.3rem;
   border-radius: 999px;

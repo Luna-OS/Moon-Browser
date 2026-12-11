@@ -237,6 +237,20 @@ export class Browser {
     return win;
   }
 
+  /** The Luma window at (x, y) on screen other than `except`, the last focused first. */
+  windowAt(x: number, y: number, except?: MoonWindow): MoonWindow | null {
+    const order = [...this.windows].reverse();
+    const last = this.lastFocused;
+    if (last && order.includes(last)) order.unshift(...order.splice(order.indexOf(last), 1));
+    for (const w of order) {
+      if (w === except || w.win.isDestroyed() || !w.win.isVisible() || w.win.isMinimized())
+        continue;
+      const b = w.win.getBounds();
+      if (x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height) return w;
+    }
+    return null;
+  }
+
   /**
    * Safety net after the GPU process restarted or the displays changed:
    * Windows' compositor may then draw the surface of a hidden window on the
