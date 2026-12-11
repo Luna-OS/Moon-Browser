@@ -2638,6 +2638,85 @@ try {
     await ui.getByRole("button", { name: "Close split view" }).first().click();
   });
 
+  await check(
+    "a tab dragged onto the page opens beside it, out of the window into its own",
+    async () => {
+      await ui.evaluate(
+        (url) => window.moonUI.command({ type: "navigate", input: url, disposition: "background" }),
+        `${base}/second`,
+      );
+      const tab = ui.getByRole("tab", { name: /Second page/ }).first();
+      await waitFor(() => tab.isVisible(), "the tab to drag");
+      // Dragged down into the right half of the page: a split view.
+      const box = await tab.boundingBox();
+      const size = await ui.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+      await ui.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await ui.mouse.down();
+      await ui.mouse.move(box.x + box.width / 2, box.y + 60, { steps: 4 });
+      await ui.mouse.move(size.w * 0.75, size.h * 0.6, { steps: 8 });
+      await ui.mouse.up();
+      await waitFor(
+        async () => (await ui.getByRole("button", { name: "Close split view" }).count()) > 0,
+        "the split view",
+      );
+      const windowsWith = () =>
+        app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()
+            .filter((w) => w.webContents.getURL().startsWith("moon://ui") && !w.isDestroyed())
+            .map((w) => ({ id: w.id, title: w.getTitle(), bounds: w.getBounds() })),
+        );
+      const before = await windowsWith();
+      // Let go outside the window: the tab moves into a window of its own,
+      // its page still the same one (not loaded again).
+      const id = Number(await tab.getAttribute("data-tab-id"));
+      const pageId = await app.evaluate(
+        ({ webContents }, url) =>
+          webContents.getAllWebContents().find((w) => w.getURL() === url)?.id,
+        `${base}/second`,
+      );
+      const b = before[0].bounds;
+      await ui.evaluate(
+        ([tabId, x, y]) =>
+          window.moonUI.command({ type: "dropTab", tabId, screenX: x, screenY: y }),
+        [id, b.x + b.width + 400, b.y + 200],
+      );
+      await waitFor(async () => (await windowsWith()).length === before.length + 1, "a new window");
+      const after = await windowsWith();
+      const added = after.find((w) => !before.some((o) => o.id === w.id));
+      if (!/Second page/.test(added.title)) throw new Error(`new window: ${added.title}`);
+      const samePage = await app.evaluate(
+        ({ webContents }, url) =>
+          webContents.getAllWebContents().find((w) => w.getURL() === url)?.id,
+        `${base}/second`,
+      );
+      if (samePage !== pageId) throw new Error("the page was loaded again");
+      if ((await ui.getByRole("button", { name: "Close split view" }).count()) !== 0)
+        throw new Error("the split view stayed after its tab left");
+      // Back home: dropped onto the first window's tabs, it moves in again and
+      // its own window closes.
+      const newUi = await waitFor(
+        () =>
+          app
+            .windows()
+            .filter((p) => p.url().startsWith("moon://ui"))
+            .find((p) => p !== ui),
+        "the new window's UI",
+      );
+      await waitFor(() => newUi.getByRole("tab", { name: /Second page/ }).isVisible(), "its tab");
+      await newUi.evaluate(
+        ([tabId, x, y]) =>
+          window.moonUI.command({ type: "dropTab", tabId, screenX: x, screenY: y }),
+        [id, b.x + 200, b.y + 20],
+      );
+      await waitFor(
+        async () => (await windowsWith()).length === before.length,
+        "the window to close",
+      );
+      await waitFor(() => tab.isVisible(), "the tab back in the first window");
+      await ui.evaluate((tabId) => window.moonUI.command({ type: "close", tabId }), id);
+    },
+  );
+
   await check("protected content (Widevine) plays, as Netflix needs it", async () => {
     await ui.evaluate(
       (url) => window.moonUI.command({ type: "navigate", input: url, disposition: "background" }),

@@ -181,6 +181,10 @@ export function validateCommand(raw: unknown): UiCommand | null {
         : null;
     case "split":
       return { type: "split", tabId: isNum(c.tabId) ? c.tabId : undefined };
+    case "dropTab":
+      return isNum(c.tabId) && isNum(c.screenX) && isNum(c.screenY)
+        ? { type: "dropTab", tabId: c.tabId, screenX: c.screenX, screenY: c.screenY }
+        : null;
     case "splitRatio":
       return isNum(c.ratio) ? { type: "splitRatio", ratio: c.ratio } : null;
     case "download":

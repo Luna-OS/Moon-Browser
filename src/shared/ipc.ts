@@ -42,6 +42,8 @@ export type UiCommand =
   | { type: "toggleProtection" }
   | { type: "sitePermission"; kind: PermissionKind; decision: SiteDecision }
   | { type: "split"; tabId?: number }
+  /** A tab dragged out of the tabs and let go there (screen coordinates). */
+  | { type: "dropTab"; tabId: number; screenX: number; screenY: number }
   | { type: "unsplit" }
   | { type: "splitRatio"; ratio: number }
   | { type: "download"; id: string; action: DownloadAction }

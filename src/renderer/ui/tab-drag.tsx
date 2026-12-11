@@ -29,6 +29,11 @@ interface Drag {
   dy: number;
   moved: boolean;
   target: DropTarget | null;
+  /**
+   * Dragged out of the tabs: let go over the page it opens in a split view,
+   * over another window it moves there, anywhere else into a window of its own.
+   */
+  out: boolean;
 }
 
 /** No part in a drag: shared rather than made anew each render. */
@@ -36,12 +41,16 @@ const NO_LOOK: DragLook = {};
 
 /** Pixels the pointer has to travel before a press becomes a drag. */
 const DRAG_THRESHOLD = 6;
+/** How far beyond the tabs a tab has to be dragged to come out of them. */
+const OUT_DISTANCE = 36;
 
 /** How a tab or group label shows its part in a drag. */
 export interface DragLook {
   /** Follows the pointer: the CSS transform that moves it there. */
   offset?: string;
   drop?: "before" | "after" | "join";
+  /** Dragged out of the tabs, on its way to a split view or another window. */
+  out?: boolean;
 }
 
 /**
@@ -138,20 +147,37 @@ export function useTabDrag(state: WindowState, vertical: boolean) {
     draggedAway.current = false;
     const item = e.button === 0 ? itemAt(e.target) : null;
     dragRef.current = item
-      ? { item, startX: e.clientX, startY: e.clientY, dx: 0, dy: 0, moved: false, target: null }
+      ? {
+          item,
+          startX: e.clientX,
+          startY: e.clientY,
+          dx: 0,
+          dy: 0,
+          moved: false,
+          target: null,
+          out: false,
+        }
       : null;
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = dragRef.current;
     if (!d) return;
+    const out = d.item.kind === "tab" && isOut(e.clientX, e.clientY);
     const dx = e.clientX - d.startX;
-    const dy = vertical ? e.clientY - d.startY : 0;
+    const dy = vertical || out ? e.clientY - d.startY : 0;
     if (!d.moved) {
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
       // From here on the strip gets the pointer wherever it goes.
       e.currentTarget.setPointerCapture(e.pointerId);
     }
-    const next = { ...d, dx, dy, moved: true, target: targetAt(e.clientX, e.clientY, d.item) };
+    const next = {
+      ...d,
+      dx,
+      dy,
+      moved: true,
+      out,
+      target: out ? null : targetAt(e.clientX, e.clientY, d.item),
+    };
     dragRef.current = next;
     setDrag(next);
   };
@@ -162,7 +188,25 @@ export function useTabDrag(state: WindowState, vertical: boolean) {
     setDrag(null);
     // The click that ends a drag isn't one.
     draggedAway.current = true;
-    if (d.target && e.type === "pointerup") drop(d.item, d.target);
+    if (e.type !== "pointerup") return;
+    if (d.out && d.item.kind === "tab")
+      void ui.command({
+        type: "dropTab",
+        tabId: d.item.id,
+        screenX: Math.round(e.screenX),
+        screenY: Math.round(e.screenY),
+      });
+    else if (d.target) drop(d.item, d.target);
+  };
+
+  /** Whether the pointer is out of the tabs: past them across, or out of the window. */
+  const isOut = (x: number, y: number): boolean => {
+    if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return true;
+    const r = tabsRef.current?.getBoundingClientRect();
+    if (!r) return false;
+    return vertical
+      ? x < r.left - OUT_DISTANCE || x > r.right + OUT_DISTANCE
+      : y > r.bottom + OUT_DISTANCE;
   };
 
   /** How an element looks in the current drag. */
@@ -174,7 +218,9 @@ export function useTabDrag(state: WindowState, vertical: boolean) {
         ? el.tabId === item.id
         : el.chipId === item.id || (el.tabId !== undefined && el.groupId === item.id);
     if (dragged)
-      return { offset: vertical ? `translate(${dx}px, ${dy}px)` : `translateX(${dx}px)` };
+      return drag.out
+        ? { offset: `translate(${dx}px, ${dy}px)`, out: true }
+        : { offset: vertical ? `translate(${dx}px, ${dy}px)` : `translateX(${dx}px)` };
     if (!target) return NO_LOOK;
     if (target.kind === "tab" && el.tabId === target.id) return { drop: target.side };
     if (target.kind === "chip" && el.chipId === target.id)
