@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { PasswordPrompt } from "@shared/passwords";
 import type { PermissionKind, PermissionPrompt, WindowState } from "@shared/types";
 import {
   BellIcon,
@@ -8,6 +9,7 @@ import {
   ClipboardIcon,
   CloseIcon,
   ExternalIcon,
+  KeyIcon,
   MicIcon,
   PinIcon,
   PopupIcon,
@@ -86,6 +88,52 @@ export function PromptBar({ prompt }: { prompt: PermissionPrompt }) {
           : prompt.kind === "open-external"
             ? "Open app"
             : "Allow"}
+      </button>
+    </div>
+  );
+}
+
+/** After a sign-in: save the password (or the new one) in Luma? */
+export function PasswordBar({ prompt }: { prompt: PasswordPrompt }) {
+  const respond = (answer: "save" | "never" | "dismiss") =>
+    void ui.command({ type: "respondPassword", id: prompt.id, answer });
+  return (
+    <div className="mb-prompt-bar" role="alert">
+      <span className="text-(--mb-accent)">
+        <KeyIcon />
+      </span>
+      <span className="min-w-0 flex-1 truncate">
+        {prompt.update ? "Update the saved password" : "Save the password"}
+        {prompt.username && (
+          <>
+            {" "}
+            of <strong className="font-semibold">{prompt.username}</strong>
+          </>
+        )}{" "}
+        for <strong className="font-semibold">{hostOf(prompt.origin)}</strong>?
+      </span>
+      {!prompt.update && (
+        <button
+          type="button"
+          className="mb-btn mb-btn-ghost mb-btn-sm"
+          onClick={() => respond("never")}
+        >
+          Never for this site
+        </button>
+      )}
+      <button
+        type="button"
+        className="mb-btn mb-btn-ghost mb-btn-sm"
+        onClick={() => respond("dismiss")}
+      >
+        Not now
+      </button>
+      <button
+        type="button"
+        className="mb-btn mb-btn-primary mb-btn-sm"
+        onClick={() => respond("save")}
+      >
+        {prompt.update ? "Update" : "Save"}
       </button>
     </div>
   );

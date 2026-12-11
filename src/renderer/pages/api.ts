@@ -12,6 +12,7 @@ import type {
   McpServerStatus,
 } from "@shared/ai";
 import type { Bang } from "@shared/bangs";
+import type { LoginSummary, PasswordStatus } from "@shared/passwords";
 import type { SearchEngine } from "@shared/engines";
 import type { Disposition, InternalEvent } from "@shared/ipc";
 import type {
@@ -112,8 +113,19 @@ export const api = {
   about: () => m().invoke("about.info") as Promise<AboutInfo>,
   detectImports: () => m().invoke("import.detect") as Promise<ImportableProfile[]>,
   chooseImportFolder: () => m().invoke("import.choose") as Promise<ImportableProfile | null>,
-  runImport: (path: string, what: { bookmarks: boolean; history: boolean }) =>
+  runImport: (path: string, what: { bookmarks: boolean; history: boolean; passwords: boolean }) =>
     m().invoke("import.run", path, what) as Promise<ImportResult>,
+  passwords: () =>
+    m().invoke("passwords.list") as Promise<PasswordStatus & { logins: LoginSummary[] }>,
+  revealPassword: (id: string) => m().invoke("passwords.reveal", id) as Promise<string | null>,
+  removePassword: (id: string) => m().invoke("passwords.remove", id) as Promise<void>,
+  importPasswords: () =>
+    m().invoke("passwords.importCsv") as Promise<{
+      added: number;
+      skipped: number;
+      error?: string;
+    } | null>,
+  exportPasswords: () => m().invoke("passwords.export") as Promise<boolean>,
   dismissImportHint: () => m().invoke("import.dismissHint") as Promise<void>,
   // Luma AI. The key goes in and never comes back: pages only learn whether one is set.
   aiKeyStatus: () => m().invoke("ai.keyStatus") as Promise<AiKeyStatus>,

@@ -55,6 +55,12 @@ const PAGES = {
     <script>fetch("/shield-ad.js").then((r) => r.text(), () => "blocked").then((t) => { document.body.dataset.ad = t; });</script></body>`,
   "/shield-ad.js": "window.adLoaded = true;",
   "/shield-danger": `<!doctype html><title>Dangerous page</title><body><h1>Should not load</h1></body>`,
+  // A sign-in form: sending it goes on to the next page, as sign-ins do.
+  "/login": `<!doctype html><title>Login page</title><body style="font:16px sans-serif;padding:2rem">
+    <form id="form" onsubmit="location.href='/second';return false">
+      <input id="user" name="user" autocomplete="username" placeholder="Name">
+      <input id="pw" name="pw" type="password" placeholder="Password">
+      <button>Sign in</button></form></body>`,
   "/dialogs": `<!doctype html><title>Dialog test page</title><body style="font:16px sans-serif;padding:2rem">
     <h1>Pages ask questions</h1><p>alert(), confirm() and prompt() answer here.</p></body>`,
 };
@@ -1944,6 +1950,46 @@ try {
     } finally {
       for (const name of added()) await rm(join(folder, name), { force: true });
     }
+  });
+
+  await check("a sign-in's password is offered for saving, then filled in", async () => {
+    const inLogin = (code) =>
+      app.evaluate(({ webContents }, js) => {
+        const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith("/login"));
+        return wc.executeJavaScript(js, true);
+      }, code);
+    const openLogin = async () => {
+      await goTo(`${base}/login`);
+      await waitFor(
+        async () => (await tabs()).some((t) => t.title === "Login page"),
+        "the login page",
+      );
+    };
+    await openLogin();
+    await inLogin(`user.value = "luna"; pw.value = "moonlight-42"; form.requestSubmit(); 0`);
+    const bar = ui.getByRole("alert").filter({ hasText: "Save the password" });
+    await waitFor(() => bar.isVisible(), "the offer to save the password");
+    const text = await bar.textContent();
+    if (!text.includes("luna") || text.includes("moonlight")) throw new Error(`save bar: ${text}`);
+    await shot("09c-save-password");
+    await bar.getByRole("button", { name: "Save", exact: true }).click();
+    await waitFor(async () => !(await bar.isVisible()), "the save bar to go");
+    // Next time, the form is filled in.
+    await openLogin();
+    await waitFor(
+      async () =>
+        (await inLogin("user.value + ' ' + pw.value").catch(() => "")) === "luna moonlight-42",
+      "the saved login filled in",
+    );
+    // Sent again unchanged: nothing to ask.
+    await inLogin(`form.requestSubmit(); 0`);
+    await waitFor(
+      async () => (await tabs()).some((t) => t.title === "Second page"),
+      "the page after signing in",
+    );
+    await new Promise((r) => setTimeout(r, 500));
+    if (await ui.getByRole("alert").filter({ hasText: "password" }).isVisible())
+      throw new Error("asked again for a saved password");
   });
 
   await check("your own DNS server, named in Settings, finds the pages", async () => {

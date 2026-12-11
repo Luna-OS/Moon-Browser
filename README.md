@@ -31,7 +31,8 @@ and their place as the default browser.
 - **Import from Comet** — bookmarks (with their folders, just as they were) and history from
   Comet, Chrome, Brave, Edge, Helium, Vivaldi or any other Chromium browser, and from Zen, Firefox
   and other Firefox-based browsers, read directly from its profile folder — Chrome's bookmarks
-  saved in your Google Account included
+  saved in your Google Account included; passwords straight from Zen and Firefox, or from the
+  CSV file Chrome, Comet and Helium export
 - **Chrome extensions** from the Chrome Web Store — your password manager (NordPass, Bitwarden,
   1Password, …) with its toolbar button and pop-up, and side-panel extensions like Claude. The
   puzzle button lists them like Chrome does (*Full access* / *No access needed* on the current
@@ -165,8 +166,10 @@ Luma is built to be safe by default. See [SECURITY.md](SECURITY.md) for the deta
 - **Hardened app** — Electron fuses are flipped in the shipped binary: no running as Node.js,
   no `--inspect`, no `NODE_OPTIONS`, only the integrity-checked `app.asar` is loaded, and
   **cookies are encrypted on disk** with the system's key store.
-- **No built-in password store** — on purpose. Add your password manager's extension (NordPass,
-  Bitwarden, 1Password, …) from the Chrome Web Store instead.
+- **Saved passwords stay on your computer** — encrypted with the system's key store (Windows'
+  DPAPI, the macOS Keychain, the Linux keyring), never synced anywhere, and filled only into
+  the site they belong to. Prefer a password manager? Its extension (NordPass, Bitwarden,
+  1Password, …) works too, and *Settings → Passwords* can switch Luma's own off.
 - **Extensions only with your OK** — each one shows its permissions before it is added, only
   comes from the Chrome Web Store, and never runs in private windows.
 - Optional: delete cookies and site data every time Luma closes.
@@ -291,8 +294,10 @@ Open *Settings → Import* (the new tab page offers it on a fresh profile too), 
 import your bookmarks and history. The bookmarks keep their folders, and the bookmarks bar
 switches on to show them. If Comet isn't found automatically, *Choose folder…* and
 point Luma at Comet's profile folder (on Windows usually
-`%LOCALAPPDATA%\Perplexity\Comet\User Data\Default`). Passwords stay out on purpose: export them
-from Comet into a password manager.
+`%LOCALAPPDATA%\Perplexity\Comet\User Data\Default`). Comet, like Chrome and Helium, locks its
+passwords so only it can read them: export them in Comet (*Settings → Passwords → Export*) and
+import the CSV file in *Settings → Passwords → Import from a file…* — then delete the file. From
+Zen and Firefox, passwords come along with the import directly.
 
 ## How it compares to Helium
 

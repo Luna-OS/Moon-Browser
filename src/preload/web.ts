@@ -13,9 +13,12 @@
  * - Permissions nobody decided yet read as undecided, as in Chrome
  *   (permissions.ts): Notification.permission "default" and
  *   navigator.permissions "prompt", where Electron says "denied".
+ * - Saved passwords are filled into sign-in forms, and new ones offered
+ *   for saving (passwords.ts).
  */
 import { contextBridge, ipcRenderer } from "electron";
 import { completeChromeObject } from "@shared/chrome-object";
+import { installPasswords } from "./passwords";
 import {
   PAGE_DIALOG_CHANNEL,
   PERMISSION_STATE_CHANNEL,
@@ -146,3 +149,5 @@ function moonDialogs(ask: typeof askBrowser): void {
 
 if (isolated && typeof window !== "undefined")
   contextBridge.executeInMainWorld({ func: moonDialogs, args: [askBrowser] });
+
+if (isolated) installPasswords();
