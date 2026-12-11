@@ -2846,8 +2846,17 @@ try {
       "the window to go fullscreen",
     )
       .then(() => true)
-      .catch((err) => {
-        if (windows) throw err;
+      .catch(async (err) => {
+        if (windows) {
+          // What the pages looked like when it didn't happen.
+          const pages = await app.evaluate(({ webContents }) =>
+            webContents.getAllWebContents().map((w) => `${w.id} ${w.getType()} ${w.getURL()}`),
+          );
+          const page = await inDrm(
+            `document.documentElement.requestFullscreen().then(() => "ok", (e) => String(e)).then((r) => r + " " + document.visibilityState + " " + document.hasFocus())`,
+          ).catch((e) => String(e));
+          throw new Error(`${err.message}\n${pages.join("\n")}\nretry: ${page}`);
+        }
         return false;
       });
     if (!went) {
