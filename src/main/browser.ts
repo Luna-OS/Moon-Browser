@@ -7,6 +7,7 @@ import {
   app,
   BrowserWindow,
   dialog,
+  ipcMain,
   nativeTheme,
   session,
   webContents,
@@ -17,7 +18,7 @@ import { messageBoxOptions, type DialogSpec } from "@shared/dialogs";
 import { chosenCustomDns, hostResolverConfig } from "@shared/dns";
 import { resolveEngine, type SearchEngine } from "@shared/engines";
 import { isInternalUrl } from "@shared/internal";
-import { INTERNAL_EVENT_CHANNEL, type InternalEvent } from "@shared/ipc";
+import { INTERNAL_EVENT_CHANNEL, PAGE_GESTURE_CHANNEL, type InternalEvent } from "@shared/ipc";
 import { mergeSettings } from "@shared/settings";
 import { shortcutFor, type ShortcutCommand } from "@shared/shortcuts";
 import { protectionSiteOf } from "@shared/sites";
@@ -192,6 +193,7 @@ export class Browser {
 
     installPageDialogs(this);
     this.passwords.listen();
+    ipcMain.on(PAGE_GESTURE_CHANNEL, (event) => this.tabFor(event.sender.id)?.markGesture());
     this.permissions.listen();
     this.adblock.registerCosmeticHandlers((event, url) => {
       const tab = this.tabFor(event.sender.id);
