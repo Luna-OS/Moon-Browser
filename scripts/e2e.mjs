@@ -2707,12 +2707,21 @@ try {
         "the new window's UI",
       );
       await waitFor(() => newUi.getByRole("tab", { name: /Second page/ }).isVisible(), "its tab");
+      // Small screens put the new window over the first one: out of the way
+      // of the first window's tabs, where the tab goes back.
+      await app.evaluate(
+        ({ BrowserWindow }, [ids, x, y]) =>
+          BrowserWindow.getAllWindows()
+            .find((w) => !ids.includes(w.id) && w.webContents.getURL().startsWith("moon://ui"))
+            ?.setBounds({ x, y, width: 500, height: 360 }),
+        [before.map((w) => w.id), b.x + 360, b.y + 160],
+      );
       // Its window closes as the tab leaves: the call may not get its answer.
       await newUi
         .evaluate(
           ([tabId, x, y]) =>
             window.moonUI.command({ type: "dropTab", tabId, screenX: x, screenY: y }),
-          [id, b.x + 200, b.y + 20],
+          [id, b.x + 120, b.y + 20],
         )
         .catch(() => undefined);
       await waitFor(
