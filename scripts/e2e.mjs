@@ -2862,7 +2862,7 @@ try {
             webContents.getAllWebContents().map((w) => `${w.id} ${w.getType()} ${w.getURL()}`),
           );
           const page = await inDrm(
-            `document.documentElement.requestFullscreen().then(() => "ok", (e) => String(e)).then((r) => r + " " + document.visibilityState + " " + document.hasFocus())`,
+            `Promise.race([document.documentElement.requestFullscreen().then(() => "ok", (e) => String(e)), new Promise((r) => setTimeout(() => r("no answer in 3 s"), 3000))]).then((r) => r + " " + document.visibilityState + " " + document.hasFocus())`,
           ).catch((e) => String(e));
           throw new Error(`${err.message}\n${pages.join("\n")}\nretry: ${page}`);
         }
