@@ -2703,11 +2703,14 @@ try {
         "the new window's UI",
       );
       await waitFor(() => newUi.getByRole("tab", { name: /Second page/ }).isVisible(), "its tab");
-      await newUi.evaluate(
-        ([tabId, x, y]) =>
-          window.moonUI.command({ type: "dropTab", tabId, screenX: x, screenY: y }),
-        [id, b.x + 200, b.y + 20],
-      );
+      // Its window closes as the tab leaves: the call may not get its answer.
+      await newUi
+        .evaluate(
+          ([tabId, x, y]) =>
+            window.moonUI.command({ type: "dropTab", tabId, screenX: x, screenY: y }),
+          [id, b.x + 200, b.y + 20],
+        )
+        .catch(() => undefined);
       await waitFor(
         async () => (await windowsWith()).length === before.length,
         "the window to close",
