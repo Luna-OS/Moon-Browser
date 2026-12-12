@@ -669,10 +669,7 @@ export class Extensions {
         unpacked: !!ext.unpacked,
         path: ext.unpacked ? ext.path : null,
         damaged: this.damaged.has(ext.id),
-        siteAccess: siteAccessEntries(
-          ext.manifest,
-          this.grantedPermissions(ext.id, ext.manifest),
-        ),
+        siteAccess: siteAccessEntries(ext.manifest, this.grantedPermissions(ext.id, ext.manifest)),
       });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -1079,8 +1076,7 @@ export class Extensions {
    */
   async setSiteAccess(id: string, pattern: string, allowed: boolean): Promise<void> {
     const loaded = this.session?.extensions.getExtension(id)?.manifest as ManifestLike | undefined;
-    const manifest =
-      loaded ?? ((await this.all()).find((e) => e.id === id)?.manifest);
+    const manifest = loaded ?? (await this.all()).find((e) => e.id === id)?.manifest;
     if (!manifest || !optionalPermissions(manifest).origins.includes(pattern)) return;
     const prefs = this.prefs();
     const granted = prefs.granted[id] ?? { permissions: [], origins: [] };
