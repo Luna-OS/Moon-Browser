@@ -935,6 +935,55 @@ try {
     await waitFor(() => popupBounds().then((b) => b === null), "the pop-up to close");
   });
 
+  await check("an extension's pop-up stays on screen near its edge", async () => {
+    // The window low on the screen, as with a button low in a side bar or
+    // a taskbar at the side: under the button there is no room.
+    const main = (op = {}) =>
+      app.evaluate(({ BrowserWindow, screen }, op) => {
+        const win = BrowserWindow.getAllWindows().find((w) =>
+          w.webContents.getURL().startsWith("moon://ui"),
+        );
+        if (op.set) win.setBounds(op.set);
+        return {
+          bounds: win.getBounds(),
+          work: screen.getDisplayMatching(win.getBounds()).workArea,
+        };
+      }, op);
+    const { bounds: before, work } = await main();
+    // The button 20px above the bottom of the screen.
+    const { y: buttonY } = await extensionButton();
+    const y = Math.round(
+      work.y +
+        work.height -
+        20 -
+        buttonY -
+        (before.height - (await ui.evaluate(() => window.innerHeight))),
+    );
+    await main({ set: { x: work.x, y, width: before.width, height: before.height } });
+    try {
+      const button = await extensionButton();
+      await ui.mouse.click(button.x, button.y);
+      const popup = await waitFor(() => popupBounds(), "the pop-up window to show");
+      await waitFor(
+        async () => {
+          const b = await popupBounds();
+          return (
+            b &&
+            b.x >= work.x &&
+            b.y >= work.y &&
+            b.x + b.width <= work.x + work.width &&
+            b.y + b.height <= work.y + work.height
+          );
+        },
+        `the pop-up on screen (at ${JSON.stringify(popup)}, screen ${JSON.stringify(work)})`,
+      );
+      await ui.mouse.click(button.x, button.y);
+      await waitFor(() => popupBounds().then((b) => b === null), "the pop-up to close");
+    } finally {
+      await main({ set: before });
+    }
+  });
+
   await check("the extensions menu lists the extension and pins it", async () => {
     await ui.getByRole("button", { name: "Extensions", exact: true }).click();
     const menu = ui.getByRole("menu", { name: "Extensions" });

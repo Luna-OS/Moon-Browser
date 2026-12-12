@@ -16,6 +16,7 @@ import {
   dialog,
   Menu,
   nativeImage,
+  screen,
   webContents,
   type BaseWindow,
   type BrowserWindow,
@@ -59,6 +60,7 @@ import {
   type PermissionSet,
 } from "@shared/extensions";
 import { internalUrl, NEWTAB_URL } from "@shared/internal";
+import { placePopup } from "@shared/popup-placement";
 import type { TabGroupInfo } from "@shared/tab-groups";
 import type { ExtensionEntry, ExtensionError, ExtensionInfo } from "@shared/types";
 import type { Browser } from "./browser";
@@ -91,6 +93,10 @@ interface PopupView {
   usingPreferredSize?: boolean;
   show?: () => void;
   queryPreferredSize?: () => Promise<void>;
+  /** The button it belongs to, in the parent window's content. */
+  anchorRect?: { x: number; y: number; width: number; height: number };
+  parent?: BrowserWindow;
+  on(event: "moved", listener: () => void): void;
 }
 
 /** How long a pop-up may wait for Chromium to report its page's size. */
@@ -520,6 +526,9 @@ export class Extensions {
     win.once("show", () => {
       if (!win.isDestroyed()) win.focus();
     });
+    // The library puts it under the button whatever the screen: kept on
+    // screen instead (above or beside a button low in a side bar).
+    popup.on("moved", () => this.keepPopupOnScreen(popup));
     // The library closes the pop-up when it loses the focus to another of
     // Luma's windows, but asks too early: the other window isn't
     // focused yet then. So: closed when another window gets the focus.
@@ -552,6 +561,24 @@ export class Extensions {
       await queryPreferredSize.call(popup).catch(() => undefined);
       if (!popup.isDestroyed() && !win.isVisible()) show.call(popup);
     });
+  }
+
+  private keepPopupOnScreen(popup: PopupView): void {
+    const win = popup.browserWindow;
+    const parent = popup.parent;
+    const anchor = popup.anchorRect;
+    if (!win || win.isDestroyed() || !parent || parent.isDestroyed() || !anchor) return;
+    const content = parent.getContentBounds();
+    const button = {
+      x: content.x + anchor.x,
+      y: content.y + anchor.y,
+      width: anchor.width,
+      height: anchor.height,
+    };
+    const { workArea } = screen.getDisplayMatching(button);
+    const bounds = win.getBounds();
+    const at = placePopup(button, bounds, workArea);
+    if (at.x !== bounds.x || at.y !== bounds.y) win.setBounds({ ...bounds, ...at });
   }
 
   /**
