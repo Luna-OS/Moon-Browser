@@ -19,6 +19,7 @@ import { chosenCustomDns, hostResolverConfig } from "@shared/dns";
 import { resolveEngine, type SearchEngine } from "@shared/engines";
 import { isInternalUrl } from "@shared/internal";
 import { INTERNAL_EVENT_CHANNEL, PAGE_GESTURE_CHANNEL, type InternalEvent } from "@shared/ipc";
+import { memoryBudgetKB, tabsToSleepForMemory } from "@shared/memory-saver";
 import { mergeSettings } from "@shared/settings";
 import { shortcutFor, type ShortcutCommand } from "@shared/shortcuts";
 import { protectionSiteOf } from "@shared/sites";
@@ -211,8 +212,9 @@ export class Browser {
         .catch((err: unknown) => console.error("[moon] extensions failed to start:", err)),
     ]);
 
-    // Tabs nobody looked at for a while go to sleep.
-    setInterval(() => this.sleepIdleTabs(), 60_000).unref();
+    // Tabs nobody looked at for a while go to sleep, and sooner when memory
+    // runs short.
+    setInterval(() => this.sleepIdleTabs(), 30_000).unref();
 
     this.updater.start();
     void this.defaultBrowser.refresh();
@@ -417,13 +419,41 @@ export class Browser {
   private sleepIdleTabs(): void {
     const s = this.settings;
     if (!s.sleepTabs) return;
-    const cutoff = Date.now() - s.sleepAfterMinutes * 60_000;
+    const now = Date.now();
+    const cutoff = now - s.sleepAfterMinutes * 60_000;
+    const candidates: Tab[] = [];
     for (const tab of this.allTabs()) {
       if (tab.sleeping || tab.audible || tab.pinned || tab.loading || tab.mustStayAwake()) continue;
-      if (tab.lastActive > cutoff || tab.window.isVisible(tab)) continue;
-      if (tab.window.visibleTabs().includes(tab)) continue;
-      tab.sleep();
+      if (tab.window.isVisible(tab) || tab.window.visibleTabs().includes(tab)) continue;
+      if (tab.lastActive <= cutoff) tab.sleep();
+      else candidates.push(tab);
     }
+    if (candidates.length) this.saveMemory(candidates, now);
+  }
+
+  /**
+   * Memory saver: when Luma as a whole uses more than its share of the
+   * machine's RAM, the background tabs unused the longest go to sleep early.
+   */
+  private saveMemory(candidates: Tab[], now: number): void {
+    const metrics = app.getAppMetrics();
+    const byPid = new Map(metrics.map((m) => [m.pid, m.memory.workingSetSize]));
+    const used = metrics.reduce((sum, m) => sum + m.memory.workingSetSize, 0);
+    // MOON_MEMORY_BUDGET_MB stands in for the machine's RAM in tests.
+    const forced = Number(process.env.MOON_MEMORY_BUDGET_MB) * 1024;
+    const budget = forced > 0 ? forced : memoryBudgetKB(process.getSystemMemoryInfo().total);
+    const tabs = new Map(candidates.map((t) => [t.id, t]));
+    const ids = tabsToSleepForMemory(
+      candidates.map((t) => {
+        const wc = t.wc;
+        const pid = wc && !wc.isDestroyed() ? wc.getOSProcessId() : 0;
+        return { id: t.id, lastActive: t.lastActive, memoryKB: byPid.get(pid) ?? 0 };
+      }),
+      used,
+      budget,
+      now,
+    );
+    for (const id of ids) tabs.get(id)?.sleep();
   }
 
   // ---- Protection ----
