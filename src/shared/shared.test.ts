@@ -188,7 +188,7 @@ describe("settings", () => {
       "linux",
     );
     expect(s.theme).toBe("dark");
-    expect(s.sleepAfterMinutes).toBe(60);
+    expect(s.sleepAfterMinutes).toBe(30);
     expect(s.homePage).toBe("");
   });
 

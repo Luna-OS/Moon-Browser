@@ -15,7 +15,7 @@ import { sanitizeCustomDns, sanitizeDnsSetting } from "./dns";
 import { isValidCustomSearchUrl, SEARCH_ENGINES } from "./engines";
 import type { SearchEngineId, Settings } from "./types";
 
-export const SLEEP_CHOICES = [15, 30, 60, 120, 240] as const;
+export const SLEEP_CHOICES = [5, 10, 15, 30, 60, 120, 240] as const;
 
 export function defaultSettings(platform: string): Settings {
   return {
@@ -43,7 +43,7 @@ export function defaultSettings(platform: string): Settings {
     customDns: [],
     clearOnExit: false,
     sleepTabs: true,
-    sleepAfterMinutes: 60,
+    sleepAfterMinutes: 30,
     openTabsNextToActive: true,
     askDownloadLocation: false,
     downloadDir: "",

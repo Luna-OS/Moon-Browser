@@ -468,7 +468,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
           </Row>
           <Toggle
             label="Put unused tabs to sleep"
-            hint="Frees memory from tabs you haven't looked at for a while. They wake up when you switch to them."
+            hint="Frees memory from tabs you haven't looked at for a while, and sooner when Luma uses a lot of memory. They wake up when you switch to them."
             checked={s.sleepTabs}
             onChange={(v) => set({ sleepTabs: v })}
           />
