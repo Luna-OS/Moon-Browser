@@ -54,6 +54,8 @@ import {
   pickIcon,
   requiredPermissions,
   sidePanelPage,
+  siteAccessEntries,
+  siteOfPattern,
   unitePermissions,
   unsupportedFeatures,
   type ManifestLike,
@@ -667,6 +669,7 @@ export class Extensions {
         unpacked: !!ext.unpacked,
         path: ext.unpacked ? ext.path : null,
         damaged: this.damaged.has(ext.id),
+        siteAccess: siteAccessEntries(ext.manifest, this.grantedPermissions(ext.id, ext.manifest)),
       });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -1043,6 +1046,7 @@ export class Extensions {
       wanted,
     );
     this.browser.profile.extensions.changed();
+    this.changed();
     this.apis?.emit(id, "permissions.onAdded", wanted);
     return true;
   }
@@ -1063,6 +1067,35 @@ export class Extensions {
       cancelId: 0,
     });
     return response === 1;
+  }
+
+  /**
+   * A switch under "Site access" on the extensions page: allows or takes back
+   * a site the extension may ask for (its optional host permissions). Only
+   * sites its manifest names that way; never one it got with the manifest.
+   */
+  async setSiteAccess(id: string, pattern: string, allowed: boolean): Promise<void> {
+    const loaded = this.session?.extensions.getExtension(id)?.manifest as ManifestLike | undefined;
+    const manifest = loaded ?? (await this.all()).find((e) => e.id === id)?.manifest;
+    if (!manifest || !optionalPermissions(manifest).origins.includes(pattern)) return;
+    const prefs = this.prefs();
+    const granted = prefs.granted[id] ?? { permissions: [], origins: [] };
+    const change = { permissions: [], origins: [pattern] };
+    if (allowed) {
+      if (granted.origins.includes(pattern)) return;
+      prefs.granted[id] = unitePermissions(granted, change);
+    } else {
+      const site = siteOfPattern(pattern);
+      // Every grant the switch stood for: the pattern, or one naming the same site.
+      const left = granted.origins.filter((o) => siteOfPattern(o) !== site);
+      if (left.length === granted.origins.length) return;
+      if (left.length === 0 && granted.permissions.length === 0) delete prefs.granted[id];
+      else prefs.granted[id] = { permissions: granted.permissions, origins: left };
+    }
+    this.browser.profile.extensions.changed();
+    this.changed();
+    if (loaded)
+      this.apis?.emit(id, allowed ? "permissions.onAdded" : "permissions.onRemoved", change);
   }
 
   /** chrome.permissions.contains. */
@@ -1098,6 +1131,7 @@ export class Extensions {
     if (isEmptyPermissionSet(left)) delete prefs.granted[id];
     else prefs.granted[id] = left;
     this.browser.profile.extensions.changed();
+    this.changed();
     this.apis?.emit(id, "permissions.onRemoved", removed);
     return true;
   }

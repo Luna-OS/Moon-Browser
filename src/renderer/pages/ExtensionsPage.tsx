@@ -284,6 +284,8 @@ function ExtensionCard({ ext, developer }: { ext: ExtensionInfo; developer: bool
           </ul>
         )}
 
+        {ext.siteAccess.length > 0 && <SiteAccess ext={ext} />}
+
         {ext.unsupported.map((text) => (
           <p key={text} className="m-0 flex items-start gap-1.5 text-xs text-(--mb-warning)">
             <span className="mt-px">
@@ -421,6 +423,68 @@ function ExtensionCard({ ext, developer }: { ext: ExtensionInfo; developer: bool
 }
 
 /** Re-renders now and then, so "2 min ago" stays true. */
+/**
+ * "Site access": the sites the extension works on. Those it got with its
+ * manifest were allowed when it was installed (as in Chrome); those it may
+ * ask for later are switched on and off here.
+ */
+function SiteAccess({ ext }: { ext: ExtensionInfo }) {
+  const [open, setOpen] = useState(false);
+  const allowed = ext.siteAccess.filter((s) => s.allowed).length;
+  const askable = ext.siteAccess.some((s) => s.optional);
+  return (
+    <section className="rounded-[0.7rem] border border-(--mb-border) bg-(--mb-inset)">
+      <button
+        type="button"
+        className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3 py-2 text-left text-xs text-(--mb-text)"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="text-(--mb-accent)">
+          <GlobeIcon size={12} />
+        </span>
+        <span className="flex-1 font-medium">Site access</span>
+        <span className="text-(--mb-text-faint)">
+          {allowed} of {ext.siteAccess.length} allowed
+        </span>
+        {open ? <ChevronUpIcon size={12} /> : <ChevronDownIcon size={12} />}
+      </button>
+      {open && (
+        <div className="border-t border-(--mb-border) px-3 py-2">
+          <ul
+            className="m-0 flex list-none flex-col gap-1.5 p-0"
+            aria-label={`${ext.name} site access`}
+          >
+            {ext.siteAccess.map((site) => (
+              <li key={site.pattern} className="flex min-h-6 items-center gap-2 text-xs">
+                <span className="min-w-0 flex-1 truncate" title={site.pattern}>
+                  {site.label}
+                </span>
+                {site.optional ? (
+                  <input
+                    type="checkbox"
+                    className="mb-switch"
+                    aria-label={`Allow ${ext.name} on ${site.label}`}
+                    checked={site.allowed}
+                    onChange={(e) => void api.setSiteAccess(ext.id, site.pattern, e.target.checked)}
+                  />
+                ) : (
+                  <span className="text-(--mb-text-faint)">Allowed when installed</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 mt-2 text-[0.7rem] leading-relaxed text-(--mb-text-faint)">
+            {askable ? "Sites it asks for later are yours to switch on and off. " : ""}
+            Sites from its install are part of the extension; to take them away, switch the
+            extension off or remove it.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function useNow(every: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

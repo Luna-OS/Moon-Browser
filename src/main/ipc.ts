@@ -683,6 +683,10 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
     "extensions.repair": (_tab, id) => {
       if (isExtensionId(id)) return browser.extensions.repair(id);
     },
+    "extensions.setSiteAccess": (_tab, id, pattern, allowed) => {
+      if (isExtensionId(id) && isStr(pattern, 512) && typeof allowed === "boolean")
+        return browser.extensions.setSiteAccess(id, pattern, allowed);
+    },
     "update.status": () => browser.updater.status(),
     "update.check": () => browser.updater.check(),
     "update.install": () => browser.updater.install(),

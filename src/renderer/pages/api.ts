@@ -107,6 +107,8 @@ export const api = {
   loadUnpacked: () => m().invoke("extensions.loadUnpacked") as Promise<string | null>,
   reloadExtension: (id: string) => m().invoke("extensions.reload", id) as Promise<void>,
   repairExtension: (id: string) => m().invoke("extensions.repair", id) as Promise<void>,
+  setSiteAccess: (id: string, pattern: string, allowed: boolean) =>
+    m().invoke("extensions.setSiteAccess", id, pattern, allowed) as Promise<void>,
   updateStatus: () => m().invoke("update.status") as Promise<UpdateStatus>,
   checkForUpdate: () => m().invoke("update.check") as Promise<UpdateStatus>,
   installUpdate: () => m().invoke("update.install") as Promise<void>,
