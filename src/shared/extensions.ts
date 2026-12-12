@@ -336,13 +336,28 @@ export function parsePermissionSet(raw: unknown): PermissionSet {
   return { permissions: list(permissions), origins: list(origins) };
 }
 
-/** What an extension holds from the start: the manifest's permissions and sites. */
+/**
+ * What an extension holds from the start: the manifest's permissions and
+ * sites — the sites its content scripts run on among them, as in Chrome
+ * (chrome.permissions.contains says yes for those).
+ */
 export function requiredPermissions(manifest: ManifestLike): PermissionSet {
   const permissions = strings(manifest.permissions);
+  const scripted = Array.isArray(manifest.content_scripts)
+    ? manifest.content_scripts.flatMap((cs: unknown) =>
+        cs && typeof cs === "object" ? strings((cs as { matches?: unknown }).matches) : [],
+      )
+    : [];
   return {
     permissions: permissions.filter((p) => !isHostPattern(p)),
     // Manifest V2 put host patterns among the permissions.
-    origins: [...strings(manifest.host_permissions), ...permissions.filter(isHostPattern)],
+    origins: [
+      ...new Set([
+        ...strings(manifest.host_permissions),
+        ...permissions.filter(isHostPattern),
+        ...scripted.filter(isHostPattern),
+      ]),
+    ],
   };
 }
 
@@ -379,11 +394,22 @@ export function coversPattern(outer: string, inner: string): boolean {
   return glob.test(iPath);
 }
 
+/**
+ * A host permission as Chrome holds it: the path doesn't count
+ * (`*://*.example.com/` grants the whole site, as `/*` does).
+ */
+export function siteOfPattern(pattern: string): string {
+  const m = PATTERN.exec(pattern);
+  return m ? `${m[1]}://${m[2]}/*` : pattern;
+}
+
 /** The part of `request` that `held` doesn't include. */
 export function missingPermissions(held: PermissionSet, request: PermissionSet): PermissionSet {
   return {
     permissions: request.permissions.filter((p) => !held.permissions.includes(p)),
-    origins: request.origins.filter((o) => !held.origins.some((h) => coversPattern(h, o))),
+    origins: request.origins.filter(
+      (o) => !held.origins.some((h) => coversPattern(siteOfPattern(h), siteOfPattern(o))),
+    ),
   };
 }
 

@@ -97,6 +97,29 @@ describe("extension errors", () => {
     expect(
       missingPermissions(held, { permissions: ["tabs"], origins: ["https://moon.example/*"] }),
     ).toEqual({ permissions: [], origins: [] });
+    // ReBTRoblox: sites named without a path, and its content scripts' sites,
+    // are held as Chrome holds them — whole sites, path ignored.
+    const btr = requiredPermissions({
+      host_permissions: ["*://*.roblox.com/", "*://*.rbxcdn.com/"],
+      content_scripts: [{ matches: ["*://www.roblox.com/*", "*://create.roblox.com/*"] }],
+    });
+    expect(btr.origins).toContain("*://www.roblox.com/*");
+    for (const origin of ["*://www.roblox.com/*", "*://*.roblox.com/*", "*://*.rbxcdn.com/*"])
+      expect(missingPermissions(btr, { permissions: [], origins: [origin] }).origins).toEqual([]);
+    expect(
+      missingPermissions(btr, { permissions: [], origins: ["*://example.com/*"] }).origins,
+    ).toEqual(["*://example.com/*"]);
+    // What ReBTRoblox 5.2.2 checks one by one (its host permissions, and its
+    // content scripts' sites cut to the site): all held, so no red banner,
+    // and request() of the same list answers yes without a question.
+    for (const origin of [
+      "*://*.roblox.com/",
+      "*://*.rbxcdn.com/",
+      "*://www.roblox.com/*",
+      "*://web.roblox.com/*",
+      "*://create.roblox.com/*",
+    ])
+      expect(missingPermissions(btr, { permissions: [], origins: [origin] }).origins).toEqual([]);
     expect(() => parsePermissionSet({ permissions: "tabs" })).toThrow();
     expect(() => parsePermissionSet(null)).toThrow();
   });
