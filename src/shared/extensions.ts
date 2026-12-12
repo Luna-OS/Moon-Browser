@@ -423,3 +423,64 @@ export function unitePermissions(a: PermissionSet, b: PermissionSet): Permission
 
 export const isEmptyPermissionSet = (set: PermissionSet) =>
   set.permissions.length === 0 && set.origins.length === 0;
+
+/** One site in an extension's "Site access" list on the extensions page. */
+export interface SiteAccessEntry {
+  /** The match pattern, as the manifest names it. */
+  pattern: string;
+  /** "*.roblox.com", "All websites", … */
+  label: string;
+  /** Asked for later (optional_host_permissions): people switch it on and off. */
+  optional: boolean;
+  /** Whether the extension holds it now. */
+  allowed: boolean;
+}
+
+/** How a host pattern reads on the extensions page. */
+export function siteLabel(pattern: string): string {
+  if (pattern === "<all_urls>") return "All websites";
+  const m = PATTERN.exec(pattern);
+  if (!m) return pattern;
+  const [, scheme, host] = m;
+  if (scheme === "file") return "Files on this computer";
+  if (host === "*") return "All websites";
+  return host;
+}
+
+/**
+ * The sites an extension can work on: those it got with its manifest
+ * (allowed when installed, as in Chrome), then those it may ask for later,
+ * each switched on only once people allowed it. One entry per site.
+ */
+export function siteAccessEntries(
+  manifest: ManifestLike,
+  granted: PermissionSet,
+): SiteAccessEntry[] {
+  const out: SiteAccessEntry[] = [];
+  const seen = new Set<string>();
+  const add = (pattern: string, optional: boolean, allowed: boolean) => {
+    const key = pattern === "<all_urls>" ? pattern : siteOfPattern(pattern);
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ pattern, label: siteLabel(pattern), optional, allowed });
+  };
+  const required = requiredPermissions(manifest).origins;
+  for (const pattern of required) add(pattern, false, true);
+  for (const pattern of optionalPermissions(manifest).origins) {
+    // Already held from the manifest: listed there.
+    if (
+      isEmptyPermissionSet(
+        missingPermissions(
+          { permissions: [], origins: required },
+          { permissions: [], origins: [pattern] },
+        ),
+      )
+    )
+      continue;
+    const held = isEmptyPermissionSet(
+      missingPermissions(granted, { permissions: [], origins: [pattern] }),
+    );
+    add(pattern, true, held);
+  }
+  return out;
+}

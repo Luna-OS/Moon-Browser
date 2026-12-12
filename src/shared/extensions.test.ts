@@ -14,6 +14,7 @@ import {
   optionalPermissions,
   parsePermissionSet,
   requiredPermissions,
+  siteAccessEntries,
   sidePanelPage,
   localize,
   optionsPage,
@@ -433,5 +434,29 @@ describe("tab groups", () => {
     expect(cleanGroupTitle("  Work \n stuff  ")).toBe("Work stuff");
     expect(cleanGroupTitle("x".repeat(100))).toHaveLength(60);
     expect(cleanGroupTitle(42)).toBe("");
+  });
+});
+
+describe("site access on the extensions page", () => {
+  const manifest = {
+    host_permissions: ["*://*.roblox.com/"],
+    content_scripts: [{ matches: ["*://www.roblox.com/*"] }],
+    optional_host_permissions: ["https://moon.example/*", "<all_urls>"],
+  };
+  it("lists the manifest's sites as allowed and the optional ones as switches", () => {
+    expect(siteAccessEntries(manifest, { permissions: [], origins: [] })).toEqual([
+      { pattern: "*://*.roblox.com/", label: "*.roblox.com", optional: false, allowed: true },
+      { pattern: "*://www.roblox.com/*", label: "www.roblox.com", optional: false, allowed: true },
+      { pattern: "https://moon.example/*", label: "moon.example", optional: true, allowed: false },
+      { pattern: "<all_urls>", label: "All websites", optional: true, allowed: false },
+    ]);
+  });
+  it("shows an optional site on once it was allowed", () => {
+    const list = siteAccessEntries(manifest, {
+      permissions: [],
+      origins: ["https://moon.example/*"],
+    });
+    expect(list.find((s) => s.label === "moon.example")?.allowed).toBe(true);
+    expect(list.find((s) => s.label === "All websites")?.allowed).toBe(false);
   });
 });

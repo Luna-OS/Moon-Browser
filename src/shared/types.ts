@@ -5,6 +5,7 @@
 
 import type { AiModelId, CustomAssistant } from "./ai";
 import type { CustomDnsServer, DnsSetting } from "./dns";
+import type { SiteAccessEntry } from "./extensions";
 import type { PasswordPrompt } from "./passwords";
 import type { TabGroupInfo } from "./tab-groups";
 
@@ -467,6 +468,8 @@ export interface ExtensionInfo {
   path: string | null;
   /** Its files turned out damaged; installing it again repairs it. */
   damaged: boolean;
+  /** The sites it can work on, and those it may ask for. */
+  siteAccess: SiteAccessEntry[];
 }
 
 export interface ImportableProfile {

@@ -1856,6 +1856,51 @@ try {
       session.defaultSession.extensions.getAllExtensions().map((e) => e.id),
     );
 
+  await check(
+    "the extensions page shows site access and switches a site asked for later",
+    async () => {
+      const page = await waitFor(
+        () => app.windows().find((p) => p.url().startsWith("moon://extensions")),
+        "the extensions page",
+      );
+      const card = page.getByRole("article", { name: "Moon Test Extension" });
+      await card.getByRole("button", { name: /Site access/ }).click();
+      const list = card.getByRole("list", { name: "Moon Test Extension site access" });
+      await waitFor(() => list.isVisible(), "the site access list");
+      const text = await list.textContent();
+      // From the manifest (its host permission and content script): allowed at install.
+      if (!text.includes("127.0.0.1") || !text.includes("Allowed when installed"))
+        throw new Error(`list: ${text}`);
+      const toggle = list.getByRole("checkbox", {
+        name: "Allow Moon Test Extension on moon.example",
+      });
+      if (await toggle.isChecked()) throw new Error("an optional site was on from the start");
+      const contains = () =>
+        app.evaluate(({ webContents }) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getURL().startsWith("moon://extensions"))
+            .executeJavaScript("window.moon.invoke('extensions.list')")
+            .then((l) => l.find((e) => e.name === "Moon Test Extension").siteAccess),
+        );
+      await toggle.click();
+      await waitFor(
+        async () => (await contains()).some((s) => s.label === "moon.example" && s.allowed),
+        "the site to be allowed",
+      );
+      await waitFor(async () => {
+        const prefs = JSON.parse(await readFile(join(profile, "extensions.json"), "utf8"));
+        return prefs.granted?.[EXTENSION_ID]?.origins?.includes("https://moon.example/*");
+      }, "the allowed site in extensions.json");
+      await waitFor(() => toggle.isChecked(), "the switch to show it on");
+      await toggle.click();
+      await waitFor(
+        async () => (await contains()).some((s) => s.label === "moon.example" && !s.allowed),
+        "the site to be taken back",
+      );
+    },
+  );
+
   await check("developer mode loads, reloads and removes an unpacked extension", async () => {
     const folder = join(profile, "my-extension");
     await mkdir(folder, { recursive: true });

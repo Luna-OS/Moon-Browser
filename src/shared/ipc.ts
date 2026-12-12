@@ -162,6 +162,7 @@ export type InternalMethod =
   | "extensions.loadUnpacked"
   | "extensions.reload"
   | "extensions.repair"
+  | "extensions.setSiteAccess"
   | "update.status"
   | "update.check"
   | "update.install"
@@ -260,6 +261,7 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "extensions.loadUnpacked",
     "extensions.reload",
     "extensions.repair",
+    "extensions.setSiteAccess",
   ],
   about: [...COMMON, "about.info", "update.status", "update.check", "update.install"],
   // Luma's chat with Claude (the side panel's page). It stays where it is: no

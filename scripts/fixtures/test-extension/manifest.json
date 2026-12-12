@@ -29,6 +29,7 @@
     "offscreen"
   ],
   "optional_permissions": ["clipboardRead", "clipboardWrite"],
+  "optional_host_permissions": ["https://moon.example/*"],
   "host_permissions": ["http://127.0.0.1/*"],
   "content_scripts": [
     {
