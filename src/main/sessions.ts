@@ -13,6 +13,7 @@ import { addClientHints, clientHints, getsClientHints } from "@shared/useragent"
 import type { Browser } from "./browser";
 import type { Tab } from "./tab";
 import { adblockPreload, webPreload } from "./paths";
+import { SHIELD_SCHEME } from "./adblock";
 import { handleInternalProtocol } from "./protocol";
 
 function hostOf(url: string): string {
@@ -48,6 +49,7 @@ export function applySpellcheck(ses: Session, enabled: boolean): void {
 
 export function configureBrowsingSession(browser: Browser, ses: Session, isPrivate: boolean): void {
   handleInternalProtocol(ses, { ui: false, theme: () => browser.resolvedTheme() });
+  ses.protocol.handle(SHIELD_SCHEME, (request) => browser.adblock.serveStandIn(request.url));
   browser.permissions.install(ses, isPrivate);
   browser.downloads.install(ses, isPrivate);
   ses.registerPreloadScript({ type: "frame", filePath: adblockPreload });

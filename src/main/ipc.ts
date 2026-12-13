@@ -4,7 +4,7 @@
  * frame of a tab showing that internal page — and each page may only use
  * the methods listed for it in PAGE_METHODS.
  */
-import { app, dialog, ipcMain, type IpcMainInvokeEvent } from "electron";
+import { app, dialog, ipcMain, net, type IpcMainInvokeEvent } from "electron";
 import {
   AI_APPROVAL_ANSWERS,
   AI_MODEL_IDS,
@@ -14,7 +14,7 @@ import {
 } from "@shared/ai";
 import { BANGS } from "@shared/bangs";
 import { folderChoices } from "@shared/bookmarks";
-import { SEARCH_ENGINES } from "@shared/engines";
+import { SEARCH_ENGINES, searchUrl } from "@shared/engines";
 import { EXTENSION_ID } from "@shared/extensions";
 import { isGroupColor } from "@shared/tab-groups";
 import { internalPageOf } from "@shared/internal";
@@ -28,7 +28,12 @@ import {
   type InternalMethod,
   type UiCommand,
 } from "@shared/ipc";
-import { resolveInput } from "@shared/omnibox";
+import {
+  firstResultUrl,
+  onlineSuggestUrl,
+  parseOnlineSuggestions,
+  resolveInput,
+} from "@shared/omnibox";
 import { normalizeSite } from "@shared/settings";
 import { inlineCompletion, suggest } from "@shared/suggest";
 import type { AboutInfo, ClearDataOptions, PermissionKind, Suggestion } from "@shared/types";
@@ -324,16 +329,55 @@ export function registerIpc(browser: Browser): void {
                 detail: `Search with ${engine.name}`,
               },
       );
+      // A name like "liner" is usually a site, not a question: one row (or
+      // Shift+Enter) skips the results page and opens the top result.
+      if (resolved.kind === "search" && resolved.query) {
+        first.push({
+          kind: "first-result",
+          title: resolved.query,
+          url: firstResultUrl(resolved.query),
+          detail: "Go to first result",
+        });
+      }
     }
     const inline =
       resolved?.kind === "bang"
         ? null
         : inlineCompletion(text, browser.profile.history.get().values(), now);
     return {
-      suggestions: [...first, ...local.filter((s) => s.url !== first[0]?.url)].slice(0, 8),
+      suggestions: [...first, ...local.filter((s) => !first.some((f) => f.url === s.url))].slice(
+        0,
+        8,
+      ),
       inline,
       engine: engine.name,
     };
+  });
+
+  ipcMain.handle(UI_CHANNELS.suggestOnline, async (event, text: unknown) => {
+    const win = uiWindow(event);
+    const settings = browser.settings;
+    // Off unless switched on, and never from a private window.
+    if (!settings.onlineSuggestions || win.isPrivate || !isStr(text, 512)) return [];
+    const engine = browser.engine();
+    const resolved = resolveInput(text, { engine, bangs: settings.bangs });
+    if (resolved?.kind !== "search" || !resolved.query) return [];
+    try {
+      const res = await net.fetch(onlineSuggestUrl(resolved.query), {
+        credentials: "omit",
+        signal: AbortSignal.timeout(1500),
+      });
+      if (!res.ok) return [];
+      const found = parseOnlineSuggestions(await res.json(), resolved.query);
+      return found.map((query): Suggestion => ({
+        kind: "online",
+        title: query,
+        url: searchUrl(engine, query),
+        detail: `Search with ${engine.name}`,
+      }));
+    } catch {
+      return [];
+    }
   });
 
   ipcMain.handle(UI_CHANNELS.overlayOpen, (event) => uiWindow(event).openOverlay());

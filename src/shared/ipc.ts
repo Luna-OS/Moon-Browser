@@ -108,6 +108,7 @@ export interface OverlaySnapshot {
 export const UI_CHANNELS = {
   command: "ui:command",
   suggest: "ui:suggest",
+  suggestOnline: "ui:suggest-online",
   bookmarkChildren: "ui:bookmark-children",
   bookmarkFolders: "ui:bookmark-folders",
   addBookmarkFolder: "ui:add-bookmark-folder",

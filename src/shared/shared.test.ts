@@ -8,7 +8,7 @@ import { internalPageOf } from "./internal";
 import { clampRatio, contentArea, splitRects, SPLIT_GAP } from "./layout";
 import { moonPhase } from "./moon";
 import { displayUrl, shortHost } from "./display";
-import { resolveInput } from "./omnibox";
+import { firstResultUrl, onlineSuggestUrl, parseOnlineSuggestions, resolveInput } from "./omnibox";
 import { defaultSettings, mergeSettings, normalizeSite, sanitizeSettings } from "./settings";
 import { shortcutFor, shortcutHint, type KeyInput } from "./shortcuts";
 import {
@@ -733,5 +733,36 @@ describe("window colors", () => {
     expect(mixColors("#ffffff", "#000000", 1)).toBe("#000000");
     expect(mixColors("#ffffff", "#000000", 0.5)).toBe("#808080");
     expect(mixColors("#ece7f7", "#2b2160", 0.28)).toBe("#b6b0cd");
+  });
+});
+
+describe("first result and online suggestions", () => {
+  it("goes straight to the first result through DuckDuckGo", () => {
+    expect(firstResultUrl(" liner ")).toBe("https://duckduckgo.com/?q=%5Cliner");
+    expect(firstResultUrl("a&b")).toBe("https://duckduckgo.com/?q=%5Ca%26b");
+  });
+
+  it("asks DuckDuckGo for suggestions with the text encoded", () => {
+    expect(onlineSuggestUrl("liner fun")).toBe(
+      "https://duckduckgo.com/ac/?q=liner%20fun&type=list",
+    );
+  });
+
+  it("reads DuckDuckGo's answer, skipping what was typed and junk", () => {
+    expect(
+      parseOnlineSuggestions(
+        ["liner", ["Liner", "liner ai", 3, "", "liner ai", "liner fun"]],
+        "liner",
+      ),
+    ).toEqual(["liner ai", "liner fun"]);
+    expect(parseOnlineSuggestions(["x", ["a", "b", "c", "d", "e"]], "x")).toHaveLength(4);
+    expect(parseOnlineSuggestions({ nope: true }, "x")).toEqual([]);
+    expect(parseOnlineSuggestions(null, "x")).toEqual([]);
+  });
+
+  it("keeps online suggestions off unless switched on", () => {
+    expect(defaultSettings("darwin").onlineSuggestions).toBe(false);
+    expect(sanitizeSettings({ onlineSuggestions: true }, "darwin").onlineSuggestions).toBe(true);
+    expect(sanitizeSettings({ onlineSuggestions: "yes" }, "darwin").onlineSuggestions).toBe(false);
   });
 });

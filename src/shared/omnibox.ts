@@ -113,6 +113,34 @@ function guessUrl(text: string): string | null {
   return hasPathOrPort ? url.href : null;
 }
 
+/**
+ * Straight to the first result for a search, with no results page in
+ * between: DuckDuckGo's "\\query" redirects to its top result.
+ */
+export function firstResultUrl(query: string): string {
+  return `https://duckduckgo.com/?q=${encodeURIComponent(`\\${query.trim()}`)}`;
+}
+
+/** Where online search suggestions come from (DuckDuckGo, without cookies). */
+export function onlineSuggestUrl(text: string): string {
+  return `https://duckduckgo.com/ac/?q=${encodeURIComponent(text.trim())}&type=list`;
+}
+
+/** DuckDuckGo's answer (["liner", ["liner", "liner ai", …]]) → the suggestions. */
+export function parseOnlineSuggestions(raw: unknown, typed: string): string[] {
+  if (!Array.isArray(raw) || !Array.isArray(raw[1])) return [];
+  const own = typed.trim().toLowerCase();
+  const out: string[] = [];
+  for (const item of raw[1] as unknown[]) {
+    if (typeof item !== "string") continue;
+    const text = item.trim().slice(0, 200);
+    if (!text || text.toLowerCase() === own || out.includes(text)) continue;
+    out.push(text);
+    if (out.length === 4) break;
+  }
+  return out;
+}
+
 export function isIpAddress(host: string): boolean {
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
     return host.split(".").every((n) => Number(n) <= 255);

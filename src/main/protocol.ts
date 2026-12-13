@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { INTERNAL_PAGES, INTERNAL_SCHEME } from "@shared/internal";
 import type { ResolvedTheme } from "@shared/types";
+import { SHIELD_SCHEME } from "./adblock";
 import { rendererDir } from "./paths";
 
 const TYPES: Record<string, string> = {
@@ -49,6 +50,17 @@ export function registerSchemes(): void {
     // electron-chrome-extensions registers it (a later call replaces an
     // earlier one, so both are listed here).
     { scheme: "crx", privileges: { bypassCSP: true } },
+    // The stand-ins of the blocker's $redirect rules (see adblock.ts).
+    {
+      scheme: SHIELD_SCHEME,
+      privileges: {
+        standard: true,
+        secure: true,
+        bypassCSP: true,
+        corsEnabled: true,
+        supportFetchAPI: true,
+      },
+    },
   ]);
 }
 

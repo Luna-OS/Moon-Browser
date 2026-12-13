@@ -308,6 +308,18 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
               ))}
             </div>
           )}
+          <Toggle
+            label="Search suggestions while typing"
+            hint={
+              <>
+                Suggests searches from DuckDuckGo as you type. What you type is sent to DuckDuckGo
+                (without cookies, never from a private window), so it is off by default. Either way,{" "}
+                <kbd>Shift</kbd>+<kbd>Enter</kbd> goes straight to the first result.
+              </>
+            }
+            checked={s.onlineSuggestions}
+            onChange={(v) => set({ onlineSuggestions: v })}
+          />
         </Card>
 
         <AiSettings settings={s} platform={info.platform} set={set} />
