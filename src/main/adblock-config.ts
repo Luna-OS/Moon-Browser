@@ -38,6 +38,8 @@ export const FILTER_LISTS: readonly FilterList[] = [
   { name: "uBlock filters – 2022", url: `${MIRROR}/ublock-origin/filters-2022.txt` },
   { name: "uBlock filters – 2023", url: `${MIRROR}/ublock-origin/filters-2023.txt` },
   { name: "uBlock filters – 2024", url: `${MIRROR}/ublock-origin/filters-2024.txt` },
+  { name: "uBlock filters – 2025", url: `${MIRROR}/ublock-origin/filters-2025.txt` },
+  { name: "uBlock filters – 2026", url: `${MIRROR}/ublock-origin/filters-2026.txt` },
   { name: "uBlock filters – Privacy", url: `${MIRROR}/ublock-origin/privacy.txt` },
   { name: "uBlock filters – Badware risks", url: `${MIRROR}/ublock-origin/badware.txt` },
   { name: "uBlock filters – Resource abuse", url: `${MIRROR}/ublock-origin/resource-abuse.txt` },
