@@ -33,6 +33,8 @@ export const SHIELD_SCHEME = "luma-shield";
 
 /** The cache's files; a new engine format gets new names. */
 const ENGINE_FILE = "shield.bin";
+/** The pop-up rules' engine (see popup-filters.ts). */
+const POPUP_FILE = "shield-popups.bin";
 const RESOURCES_FILE = "shield-resources.json";
 const META_FILE = "shield-meta.json";
 /** The lists as last downloaded, for when a download fails. */
@@ -50,6 +52,7 @@ export type BlockDecision = { cancel: true } | { redirectURL: string } | null;
 
 export class Adblocker {
   private engine: ShieldEngine | null = null;
+  private popupEngine: ShieldEngine | null = null;
   /** Per frame: the page's exceptions to generic hiding rules. */
   private frames = new Map<string, { url: string; exceptions: string[]; generichide: boolean }>();
   private updating: Promise<void> | null = null;
@@ -124,6 +127,16 @@ export class Adblocker {
         "cache-control": "no-store",
       },
     });
+  }
+
+  /**
+   * The pop-up rule that stops `url` from opening in a new tab or window
+   * from `openerUrl` (an ad page or pop-under), or null.
+   */
+  popupRule(url: string, openerUrl: string): string | null {
+    if (!this.popupEngine || !/^https?:/i.test(url)) return null;
+    const result = this.popupEngine.check(url, openerUrl, "mainFrame");
+    return result.block ? (result.rule ?? "$popup") : null;
   }
 
   /**
@@ -253,8 +266,11 @@ export class Adblocker {
       );
       if (resources) engine.useResources(resources);
       this.engine = engine;
+      // A cache from before the pop-up engine: rebuilt with the next update.
+      const popups = await readFile(profilePath("adblock", POPUP_FILE)).catch(() => null);
+      this.popupEngine = popups ? shieldNative().Engine.deserialize(popups) : null;
       this.updatedAt = typeof meta.updatedAt === "number" ? meta.updatedAt : 0;
-      this.lists = Array.isArray(meta.lists) ? meta.lists : [];
+      this.lists = Array.isArray(meta.lists) && this.popupEngine ? meta.lists : [];
     } catch (err) {
       // No cache yet, or one from another engine version: fetch fresh lists.
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
@@ -329,6 +345,7 @@ export class Adblocker {
         await rename(profilePath("adblock", `${name}.tmp`), profilePath("adblock", name));
       };
       await save(ENGINE_FILE, parsed.data);
+      await save(POPUP_FILE, parsed.popups);
       if (parsed.resources) await save(RESOURCES_FILE, parsed.resources);
       const meta: CacheMeta = {
         updatedAt: Date.now(),
@@ -336,6 +353,7 @@ export class Adblocker {
       };
       await save(META_FILE, JSON.stringify(meta));
       this.engine = engine;
+      this.popupEngine = shieldNative().Engine.deserialize(parsed.popups);
       this.frames.clear();
       this.updatedAt = meta.updatedAt;
       this.lists = meta.lists;
@@ -357,7 +375,7 @@ export function listFileName(url: string): string {
 function parseInWorker(
   lists: { text: string; trusted: boolean }[],
   resources: string | null,
-): Promise<{ data: Uint8Array; resources: string | null }> {
+): Promise<{ data: Uint8Array; popups: Uint8Array; resources: string | null }> {
   return new Promise((resolve, reject) => {
     const child = utilityProcess.fork(adblockWorker, [], {
       serviceName: "Luma filter lists",
@@ -366,11 +384,21 @@ function parseInWorker(
     let settled = false;
     child.once(
       "message",
-      (msg: { ok: boolean; data?: Uint8Array; resources?: string | null; error?: string }) => {
+      (msg: {
+        ok: boolean;
+        data?: Uint8Array;
+        popups?: Uint8Array;
+        resources?: string | null;
+        error?: string;
+      }) => {
         settled = true;
         child.kill();
-        if (msg.ok && msg.data) {
-          resolve({ data: new Uint8Array(msg.data), resources: msg.resources ?? null });
+        if (msg.ok && msg.data && msg.popups) {
+          resolve({
+            data: new Uint8Array(msg.data),
+            popups: new Uint8Array(msg.popups),
+            resources: msg.resources ?? null,
+          });
         } else {
           reject(new Error(msg.error ?? "filter lists could not be parsed"));
         }
