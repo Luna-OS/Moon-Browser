@@ -15,6 +15,8 @@ export interface SuggestResult {
 export interface MoonUiApi {
   command(cmd: UiCommand): Promise<void>;
   suggest(text: string): Promise<SuggestResult>;
+  /** Search suggestions from DuckDuckGo, when switched on in Settings (else none). */
+  suggestOnline(text: string): Promise<Suggestion[]>;
   /** A bookmark folder's contents, for its menu on the bookmarks bar. */
   bookmarkChildren(folder: string): Promise<Bookmark[]>;
   /** Every folder to choose from, the bookmarks bar first. */

@@ -23,6 +23,7 @@ export function defaultSettings(platform: string): Settings {
     searchEngine: "perplexity",
     customSearchUrl: "",
     bangs: true,
+    onlineSuggestions: false,
     // Tabs and tab groups come back after a restart, unless switched off.
     startup: "restore",
     homePage: "",
@@ -125,6 +126,7 @@ export function sanitizeSettings(input: unknown, platform: string): Settings {
     searchEngine,
     customSearchUrl,
     bangs: bool(raw.bangs, d.bangs),
+    onlineSuggestions: bool(raw.onlineSuggestions, d.onlineSuggestions),
     startup: oneOf(raw.startup, ["newtab", "restore"] as const, d.startup),
     homePage:
       typeof raw.homePage === "string" && isHttpUrl(raw.homePage) ? raw.homePage : d.homePage,

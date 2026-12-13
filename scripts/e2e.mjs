@@ -54,6 +54,13 @@ const PAGES = {
     <p id="story">The moon rises.</p>
     <script>fetch("/shield-ad.js").then((r) => r.text(), () => "blocked").then((t) => { document.body.dataset.ad = t; });</script></body>`,
   "/shield-ad.js": "window.adLoaded = true;",
+  // A $redirect rule swaps this ad SDK for a stand-in, which has to arrive
+  // and run, past the page's own script policy.
+  "/shield-redirect": `<!doctype html><title>Shield redirect page</title>
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'">
+    <body><script src="/shield-sdk.js"></script>
+    <script>document.body.dataset.sdk = window.lumaSdk || "missing";</script></body>`,
+  "/shield-sdk.js": "window.lumaSdk = 'real';",
   "/shield-danger": `<!doctype html><title>Dangerous page</title><body><h1>Should not load</h1></body>`,
   // A shop whose pay button sits in a payment provider's frame (another
   // site), which opens the payment window — as Apple Pay and Google Pay do
@@ -268,6 +275,7 @@ if (shotsDir) await mkdir(shotsDir, { recursive: true });
         "127.0.0.1##.luma-sponsored",
         "##.luma-ad-banner",
         "127.0.0.1##+js(set, lumaShieldTest, yes)",
+        "/shield-sdk.js$script,redirect=luma-sdk-stand-in.js",
       ].join("\n"),
       trusted: true,
     },
@@ -282,7 +290,14 @@ if (shotsDir) await mkdir(shotsDir, { recursive: true });
           dependencies: [],
         },
       ],
-      redirects: [],
+      redirects: [
+        {
+          name: "luma-sdk-stand-in.js",
+          aliases: [],
+          body: "window.lumaSdk = 'stand-in';",
+          contentType: "application/javascript",
+        },
+      ],
     }),
   );
   const dir = join(profile, "adblock");
@@ -1080,6 +1095,25 @@ try {
     if (result.ad !== "blocked") throw new Error(`the ad script loaded: ${result.ad}`);
     if (result.story === "none") throw new Error("Shield hid the page's own text");
     if (result.scriptlet !== "yes") throw new Error(`scriptlet: ${result.scriptlet}`);
+  });
+
+  await check("a Luma Shield $redirect rule's stand-in arrives and runs", async () => {
+    const box = ui.getByRole("combobox", { name: "Address and search bar" });
+    await box.click();
+    await box.fill(`${base}/shield-redirect`);
+    await box.press("Enter");
+    const sdk = await waitFor(
+      () =>
+        app.evaluate(({ webContents }) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getTitle() === "Shield redirect page")
+            ?.executeJavaScript("document.body.dataset.sdk"),
+        ),
+      "the redirect page",
+    );
+    // Before: Chromium refused the redirect to a data: URL ("missing").
+    if (sdk !== "stand-in") throw new Error(`the SDK script: ${sdk}`);
   });
 
   await check("Luma Shield stops a page on its lists before it loads", async () => {

@@ -31,6 +31,11 @@ export interface Settings {
   customSearchUrl: string;
   /** `!w moon` searches Wikipedia, `!gh` opens GitHub, … */
   bangs: boolean;
+  /**
+   * Search suggestions from DuckDuckGo while typing in the address bar. Off by
+   * default: what is typed then leaves the machine before it is sent.
+   */
+  onlineSuggestions: boolean;
   startup: StartupMode;
   /** Empty for the new tab page. */
   homePage: string;
@@ -273,7 +278,7 @@ export interface HistoryEntry {
 }
 
 export interface Suggestion {
-  kind: "go" | "search" | "history" | "bookmark" | "tab";
+  kind: "go" | "search" | "history" | "bookmark" | "tab" | "first-result" | "online";
   title: string;
   url: string;
   /** For "tab": the tab to switch to. */

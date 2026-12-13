@@ -11,6 +11,7 @@
 import { ipcMain, session, utilityProcess, type IpcMainInvokeEvent } from "electron";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { parseDataUrl } from "@shared/data-url";
 import { blocksWholePage } from "@shared/security";
 import type { AdblockStatus } from "@shared/types";
 import { isTrusted, listsFor, MOON_FIXES, MOON_FIXES_ID, RESOURCES_URL } from "./adblock-config";
@@ -19,6 +20,16 @@ import { shieldNative, type ShieldEngine } from "./shield-native";
 
 /** The IPC channel of the cosmetic-filter preload (src/preload/shield.ts). */
 export const COSMETICS_CHANNEL = "luma:shield-cosmetics";
+
+/**
+ * Where the stand-ins of $redirect rules are served from (uBlock Origin's
+ * "neutered" scripts, blank images, …). Chromium refuses to follow a
+ * redirect to a data: URL, so the stand-in never arrived: Dailymotion, for
+ * one, then found Google's ad SDK missing and said an ad blocker was on.
+ * Redirects to this scheme are followed; it bypasses the page's CSP and
+ * allows cross-origin use, as an extension's web-accessible resources do.
+ */
+export const SHIELD_SCHEME = "luma-shield";
 
 /** The cache's files; a new engine format gets new names. */
 const ENGINE_FILE = "shield.bin";
@@ -46,6 +57,8 @@ export class Adblocker {
   private lists: string[] = [];
   private error: string | null = null;
   private timer: NodeJS.Timeout | null = null;
+  /** The stand-ins handed out so far, by the address they are served at. */
+  private readonly standIns = new Map<string, string>();
 
   constructor(
     private readonly options: {
@@ -86,7 +99,31 @@ export class Adblocker {
     if (!this.engine) return null;
     const result = this.engine.check(url, contextUrl, type);
     if (!result.block) return null;
-    return result.redirect ? { redirectURL: result.redirect } : { cancel: true };
+    return result.redirect ? { redirectURL: this.standInUrl(result.redirect) } : { cancel: true };
+  }
+
+  /** luma-shield://redirect/<hash> for a stand-in the engine gave as a data: URL. */
+  private standInUrl(dataUrl: string): string {
+    const key = createHash("sha256").update(dataUrl).digest("hex").slice(0, 32);
+    // The resources are a fixed set, so the map stays small.
+    this.standIns.set(key, dataUrl);
+    return `${SHIELD_SCHEME}://redirect/${key}`;
+  }
+
+  /** Serves the stand-ins; registered in every web session. */
+  serveStandIn(url: string): Response {
+    const { hostname, pathname } = new URL(url);
+    const data = hostname === "redirect" ? this.standIns.get(pathname.slice(1)) : undefined;
+    const parsed = data ? parseDataUrl(data) : null;
+    if (!parsed) return new Response(null, { status: 404 });
+    return new Response(parsed.body, {
+      headers: {
+        "content-type": parsed.type,
+        "access-control-allow-origin": "*",
+        "cross-origin-resource-policy": "cross-origin",
+        "cache-control": "no-store",
+      },
+    });
   }
 
   /**

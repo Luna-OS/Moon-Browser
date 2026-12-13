@@ -13,6 +13,7 @@ import type { Suggestion, TabInfo, WindowState } from "@shared/types";
 import { Favicon } from "@theme/Favicon";
 import {
   BookmarksIcon,
+  ExternalIcon,
   GlobeIcon,
   InfoIcon,
   LockIcon,
@@ -124,6 +125,8 @@ export function AddressBar({
     const disposition = newTab ? "foreground" : "current";
     if (suggestion?.kind === "tab" && suggestion.tabId !== undefined) {
       void ui.command({ type: "activate", tabId: suggestion.tabId });
+    } else if (suggestion?.kind === "online") {
+      void ui.command({ type: "navigate", input: suggestion.title, disposition });
     } else if (suggestion && suggestion.kind !== "go" && suggestion.kind !== "search") {
       void ui.command({ type: "openUrl", url: suggestion.url, disposition });
     } else if (text.trim()) {
@@ -152,7 +155,10 @@ export function AddressBar({
         break;
       case "Enter": {
         event.preventDefault();
-        const pick = open && selected > 0 ? (result?.suggestions[selected] ?? null) : null;
+        let pick = open && selected > 0 ? (result?.suggestions[selected] ?? null) : null;
+        // Shift+Enter goes straight to the first search result.
+        if (!pick && event.shiftKey)
+          pick = result?.suggestions.find((s) => s.kind === "first-result") ?? null;
         // Alt+Enter opens a new tab, and Cmd+Enter does too on macOS.
         go(pick, event.altKey || event.metaKey);
         break;
@@ -173,6 +179,7 @@ export function AddressBar({
     }
   };
 
+  const onlineTimer = useRef<number | undefined>(undefined);
   const onChange = (value: string, inputType: string | undefined) => {
     typed.current = value;
     setDraft(value);
@@ -185,6 +192,17 @@ export function AddressBar({
     void ui.suggest(value).then((r) => {
       if (typed.current !== value) return;
       setResult(r);
+      // Suggestions from the web only when switched on in Settings (main
+      // answers with none otherwise), and only once typing pauses.
+      window.clearTimeout(onlineTimer.current);
+      onlineTimer.current = window.setTimeout(() => {
+        void ui.suggestOnline(value).then((online) => {
+          if (typed.current !== value || online.length === 0) return;
+          setResult((now) =>
+            now ? { ...now, suggestions: withOnline(now.suggestions, online) } : now,
+          );
+        });
+      }, 150);
       const el = input.current;
       const atEnd = el && el.selectionStart === value.length && el.selectionEnd === value.length;
       if (r.inline && inputType?.startsWith("insert") && atEnd) {
@@ -362,7 +380,7 @@ export function AddressBar({
             >
               <SuggestionIcon s={s} />
               <span className="min-w-0 flex-1 truncate">
-                {s.kind === "search" ? (
+                {s.kind === "search" || s.kind === "online" || s.kind === "first-result" ? (
                   s.title
                 ) : s.kind === "go" ? (
                   <span className="mb-suggestion-url">{displayUrl(s.url) || s.url}</span>
@@ -386,8 +404,27 @@ export function AddressBar({
   );
 }
 
+/**
+ * Web suggestions go after the typed row(s) and the best few local matches,
+ * never twice, and the list stays at eight.
+ */
+function withOnline(current: Suggestion[], online: Suggestion[]): Suggestion[] {
+  const head = current.filter(
+    (s) => s.kind === "go" || s.kind === "search" || s.kind === "first-result",
+  );
+  const rest = current.filter((s) => !head.includes(s) && s.kind !== "online");
+  const fresh = online.filter((o) => !current.some((s) => s.url === o.url));
+  return [...head, ...rest.slice(0, 3), ...fresh, ...rest.slice(3)].slice(0, 8);
+}
+
 function SuggestionIcon({ s }: { s: Suggestion }) {
-  if (s.kind === "search")
+  if (s.kind === "first-result")
+    return (
+      <span className="text-(--mb-accent)">
+        <ExternalIcon size={15} />
+      </span>
+    );
+  if (s.kind === "search" || s.kind === "online")
     return (
       <span className="text-(--mb-text-muted)">
         <SearchIcon size={15} />
