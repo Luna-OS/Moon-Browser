@@ -1116,6 +1116,43 @@ try {
     if (sdk !== "stand-in") throw new Error(`the SDK script: ${sdk}`);
   });
 
+  await check("Ctrl+O opens a PDF from the computer in the built-in viewer", async () => {
+    const pdf = join(root, "scripts", "fixtures", "moon.pdf");
+    await app.evaluate(({ dialog }, path) => {
+      globalThis.__openDialog = dialog.showOpenDialog;
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
+    }, pdf);
+    try {
+      await press("O", [MOD]);
+      await waitFor(
+        async () => (await tabs()).some((t) => t.url.endsWith("/moon.pdf")),
+        "a tab with the PDF",
+      );
+      // Chromium's PDF viewer runs as a frame of its own inside the tab.
+      await waitFor(
+        () =>
+          app.evaluate(({ webContents }) => {
+            const wc = webContents
+              .getAllWebContents()
+              .find((w) => w.getURL().endsWith("/moon.pdf"));
+            return wc?.mainFrame.framesInSubtree.some((f) =>
+              f.url.startsWith("chrome-extension://"),
+            );
+          }),
+        "the PDF viewer",
+      );
+    } finally {
+      await app.evaluate(({ dialog }) => {
+        dialog.showOpenDialog = globalThis.__openDialog;
+      });
+    }
+    await press("W", [MOD]);
+    await waitFor(
+      async () => !(await tabs()).some((t) => t.url.endsWith("/moon.pdf")),
+      "the PDF tab closed",
+    );
+  });
+
   await check("Luma Shield stops a page on its lists before it loads", async () => {
     const box = ui.getByRole("combobox", { name: "Address and search bar" });
     await box.click();

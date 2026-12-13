@@ -70,6 +70,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
   const [adblock, refreshAdblock] = useLive(api.adblock, ["adblock", "settings"]);
   const [permissions, refreshPermissions] = useLive(api.permissions, ["settings"]);
   const [isDefault, setIsDefault] = useState<boolean | null>(null);
+  const [isDefaultPdf, setIsDefaultPdf] = useState<boolean | null>(null);
   const [customUrl, setCustomUrl] = useState(s.customSearchUrl);
   const [homePage, setHomePage] = useState(s.homePage);
   const [showBangs, setShowBangs] = useState(false);
@@ -77,6 +78,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
 
   useEffect(() => {
     void api.isDefaultBrowser().then(setIsDefault);
+    void api.isDefaultPdf().then(setIsDefaultPdf);
   }, []);
 
   // Jump to a section when opened as moon://settings/#privacy.
@@ -542,6 +544,26 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
                 onClick={() => void api.makeDefaultBrowser().then(setIsDefault)}
               >
                 Make default
+              </button>
+            )}
+          </Row>
+          <Row
+            label="PDF files"
+            hint={
+              isDefaultPdf
+                ? "PDFs from your computer open in Luma."
+                : info.platform === "win32"
+                  ? "Open PDFs in Luma: Windows lets you choose it for .pdf in Settings → Apps → Default apps. Ctrl+O opens one any time."
+                  : `Open PDFs from your computer in Luma. ${info.platform === "darwin" ? "⌘O" : "Ctrl+O"} opens one any time.`
+            }
+          >
+            {isDefaultPdf === false && (
+              <button
+                type="button"
+                className="mb-btn"
+                onClick={() => void api.makeDefaultPdf().then(setIsDefaultPdf)}
+              >
+                Open PDFs with Luma
               </button>
             )}
           </Row>

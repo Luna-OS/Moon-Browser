@@ -40,6 +40,7 @@ import type { AboutInfo, ClearDataOptions, PermissionKind, Suggestion } from "@s
 import { SITE_KINDS } from "./permissions";
 import type { Browser } from "./browser";
 import { exportPasswordFile, importPasswordFile } from "./password-files";
+import { defaultPdfApp } from "./default-browser";
 import { engineSettingsChanged } from "./engine-settings";
 import type { Tab } from "./tab";
 import { isOpenableUrl, type MoonWindow } from "./window";
@@ -85,6 +86,7 @@ export function validateCommand(raw: unknown): UiCommand | null {
     case "zoomOut":
     case "zoomReset":
     case "print":
+    case "openFile":
     case "fullscreen":
     case "devtools":
     case "viewSource":
@@ -736,6 +738,8 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
     "update.install": () => browser.updater.install(),
     "defaultBrowser.get": () => browser.defaultBrowser.refresh(true),
     "defaultBrowser.set": () => browser.defaultBrowser.make(),
+    "defaultPdf.get": () => defaultPdfApp.get().catch(() => false),
+    "defaultPdf.set": () => defaultPdfApp.make().catch(() => false),
     "defaultBrowser.dismissHint": () => {
       profile.stats.get().defaultBrowserHintDismissed = true;
       profile.stats.changed();

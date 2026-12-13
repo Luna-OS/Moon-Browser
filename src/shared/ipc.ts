@@ -151,6 +151,8 @@ export type InternalMethod =
   | "defaultBrowser.get"
   | "defaultBrowser.set"
   | "defaultBrowser.dismissHint"
+  | "defaultPdf.get"
+  | "defaultPdf.set"
   | "downloads.chooseFolder"
   | "about.info"
   | "extensions.list"
@@ -213,6 +215,8 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "protection.remove",
     "defaultBrowser.get",
     "defaultBrowser.set",
+    "defaultPdf.get",
+    "defaultPdf.set",
     "downloads.chooseFolder",
     "about.info",
     "update.status",

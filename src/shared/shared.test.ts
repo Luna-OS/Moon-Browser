@@ -10,6 +10,7 @@ import { moonPhase } from "./moon";
 import { displayUrl, shortHost } from "./display";
 import { firstResultUrl, onlineSuggestUrl, parseOnlineSuggestions, resolveInput } from "./omnibox";
 import { defaultSettings, mergeSettings, normalizeSite, sanitizeSettings } from "./settings";
+import { isOpenableFile } from "./files";
 import { shortcutFor, shortcutHint, type KeyInput } from "./shortcuts";
 import {
   blocksWholePage,
@@ -764,5 +765,28 @@ describe("first result and online suggestions", () => {
     expect(defaultSettings("darwin").onlineSuggestions).toBe(false);
     expect(sanitizeSettings({ onlineSuggestions: true }, "darwin").onlineSuggestions).toBe(true);
     expect(sanitizeSettings({ onlineSuggestions: "yes" }, "darwin").onlineSuggestions).toBe(false);
+  });
+});
+
+describe("opening files", () => {
+  it("opens a file with Ctrl+O, Cmd+O on macOS", () => {
+    const key = (control: boolean, meta: boolean): KeyInput => ({
+      type: "keyDown",
+      key: "o",
+      control,
+      meta,
+      shift: false,
+      alt: false,
+    });
+    expect(shortcutFor(key(true, false), "win32")).toEqual({ type: "openFile" });
+    expect(shortcutFor(key(false, true), "darwin")).toEqual({ type: "openFile" });
+    expect(shortcutHint("openFile", "linux")).toBe("Ctrl+O");
+  });
+
+  it("knows the files it opens itself", () => {
+    expect(isOpenableFile("C:\\Docs\\Report.PDF")).toBe(true);
+    expect(isOpenableFile("/home/me/photo.webp")).toBe(true);
+    expect(isOpenableFile("/home/me/setup.exe")).toBe(false);
+    expect(isOpenableFile("/home/me/pdf")).toBe(false);
   });
 });

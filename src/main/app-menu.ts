@@ -70,6 +70,7 @@ export function installAppMenu(browser: Browser): void {
         item("New Window", "Cmd+N", { type: "newWindow" }),
         item("New Private Window", "Shift+Cmd+N", { type: "newPrivateWindow" }),
         item("Reopen Closed Tab", "Shift+Cmd+T", { type: "reopenClosedTab" }),
+        item("Open File…", "Cmd+O", { type: "openFile" }),
         item("Open Location…", "Cmd+L", { type: "focusAddressBar" }),
         sep,
         { role: "close", label: "Close Window", accelerator: "Shift+Cmd+W" },
