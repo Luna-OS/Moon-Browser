@@ -8,6 +8,7 @@ import { app, Menu, screen } from "electron";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isOpenableFile } from "@shared/files";
 import { LaunchQueue } from "@shared/launch";
 import { installAppMenu } from "./app-menu";
 import { Browser } from "./browser";
@@ -54,7 +55,7 @@ function urlsFromArgv(argv: string[]): string[] {
     if (!arg || arg.startsWith("-")) continue;
     if (/^https?:\/\//i.test(arg) || /^file:\/\//i.test(arg)) {
       urls.push(arg);
-    } else if (/\.(html?|xhtml|svg|pdf|txt|png|jpe?g|gif|webp)$/i.test(arg) && existsSync(arg)) {
+    } else if (isOpenableFile(arg) && existsSync(arg)) {
       urls.push(pathToFileURL(resolve(arg)).href);
     }
   }

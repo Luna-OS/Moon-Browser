@@ -335,6 +335,12 @@ export function MainMenu({ state, onClose }: { state: WindowState; onClose: () =
         onClick={act({ type: "find" })}
       />
       <Item
+        icon={<FileIcon />}
+        label="Open file…"
+        keys={keys("openFile")}
+        onClick={act({ type: "openFile" })}
+      />
+      <Item
         icon={<PrintIcon />}
         label="Print…"
         keys={keys("print")}

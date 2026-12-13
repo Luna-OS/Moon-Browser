@@ -101,6 +101,9 @@ linux:
   mimeTypes:
     - text/html
     - application/xhtml+xml
+    - application/pdf
+    - image/svg+xml
+    - image/webp
     - x-scheme-handler/http
     - x-scheme-handler/https
   desktop:
@@ -157,6 +160,15 @@ mac:
       - CFBundleTypeName: SVG image
         CFBundleTypeRole: Viewer
         LSItemContentTypes: [public.svg-image]
+      # In "Open With" for PDFs (Chromium's viewer), never the default by itself.
+      - CFBundleTypeName: PDF document
+        CFBundleTypeRole: Viewer
+        LSHandlerRank: Alternate
+        LSItemContentTypes: [com.adobe.pdf]
+      - CFBundleTypeName: WebP image
+        CFBundleTypeRole: Viewer
+        LSHandlerRank: Alternate
+        LSItemContentTypes: [org.webmproject.webp]
   # One download per architecture, each with its own update zip; the zip is
   # what installed copies update from (latest-mac.yml names both).
   target:

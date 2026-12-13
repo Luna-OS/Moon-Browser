@@ -7,6 +7,7 @@ import {
   app,
   BrowserWindow,
   clipboard,
+  dialog,
   Menu,
   type MenuItemConstructorOptions,
   type Result,
@@ -60,6 +61,8 @@ import { descendantsOf, folderChoices } from "@shared/bookmarks";
 import { type DialogAnswer, DialogQueue, type DialogSpec } from "@shared/dialogs";
 import { resolveInput } from "@shared/omnibox";
 import { withTimeout } from "@shared/timeout";
+import { pathToFileURL } from "node:url";
+import { OPENABLE_FILES } from "@shared/files";
 import { TabGhost } from "./tab-ghost";
 import {
   cleanGroupTitle,
@@ -1549,6 +1552,25 @@ export class MoonWindow {
 
   // ---- Commands from the UI and from shortcuts ----
 
+  /** Ctrl+O: files from the computer, each in a new tab (PDFs in the built-in viewer). */
+  private async openFiles(): Promise<void> {
+    const result = await dialog.showOpenDialog(this.win, {
+      title: "Open file",
+      properties: ["openFile", "multiSelections"],
+      filters: [
+        {
+          name: "PDFs, pages and images",
+          extensions: OPENABLE_FILES,
+        },
+        { name: "All files", extensions: ["*"] },
+      ],
+    });
+    if (result.canceled || this.win.isDestroyed()) return;
+    for (const path of result.filePaths.slice(0, 20)) {
+      this.openUrl(pathToFileURL(path).href, "foreground");
+    }
+  }
+
   openUrl(
     url: string,
     disposition: Disposition = "current",
@@ -2034,6 +2056,9 @@ export class MoonWindow {
         break;
       case "print":
         tab?.wc?.print();
+        break;
+      case "openFile":
+        void this.openFiles();
         break;
       case "fullscreen":
         this.setFullScreen(!this.win.isFullScreen());

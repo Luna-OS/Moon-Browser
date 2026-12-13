@@ -400,7 +400,7 @@ FunctionEnd
 ; ---- Registration as a web browser ----
 ;
 ; Luma shows up in Windows' Settings → Apps → Default apps and can
-; open http(s) links and .html files. The command lines end with -- "%1":
+; open http(s) links, .html files and PDFs (also in "Open with"). The command lines end with -- "%1":
 ; everything after "--" is treated as an address, never as a command-line
 ; switch (no switch injection from links).
 
@@ -422,6 +422,9 @@ FunctionEnd
   WriteRegStr SHCTX "${MOON_CLIENT}\Capabilities\FileAssociations" ".htm" "MoonBrowserHTML"
   WriteRegStr SHCTX "${MOON_CLIENT}\Capabilities\FileAssociations" ".html" "MoonBrowserHTML"
   WriteRegStr SHCTX "${MOON_CLIENT}\Capabilities\FileAssociations" ".xhtml" "MoonBrowserHTML"
+  WriteRegStr SHCTX "${MOON_CLIENT}\Capabilities\FileAssociations" ".pdf" "MoonBrowserPDF"
+  WriteRegStr SHCTX "${MOON_CLIENT}\Capabilities\FileAssociations" ".svg" "MoonBrowserHTML"
+  WriteRegStr SHCTX "${MOON_CLIENT}\Capabilities\FileAssociations" ".webp" "MoonBrowserHTML"
 
   WriteRegStr SHCTX "Software\Classes\MoonBrowserURL" "" "Luma URL"
   WriteRegStr SHCTX "Software\Classes\MoonBrowserURL" "URL Protocol" ""
@@ -431,6 +434,17 @@ FunctionEnd
   WriteRegStr SHCTX "Software\Classes\MoonBrowserHTML" "" "Luma HTML Document"
   WriteRegStr SHCTX "Software\Classes\MoonBrowserHTML\DefaultIcon" "" "${MOON_EXE},0"
   WriteRegStr SHCTX "Software\Classes\MoonBrowserHTML\shell\open\command" "" '"${MOON_EXE}" -- "%1"'
+
+  WriteRegStr SHCTX "Software\Classes\MoonBrowserPDF" "" "Luma PDF Document"
+  WriteRegStr SHCTX "Software\Classes\MoonBrowserPDF\DefaultIcon" "" "${MOON_EXE},0"
+  WriteRegStr SHCTX "Software\Classes\MoonBrowserPDF\shell\open\command" "" '"${MOON_EXE}" -- "%1"'
+
+  ; Luma in each type's "Open with" list, without taking over the default.
+  WriteRegStr SHCTX "Software\Classes\.pdf\OpenWithProgids" "MoonBrowserPDF" ""
+  WriteRegStr SHCTX "Software\Classes\.htm\OpenWithProgids" "MoonBrowserHTML" ""
+  WriteRegStr SHCTX "Software\Classes\.html\OpenWithProgids" "MoonBrowserHTML" ""
+  WriteRegStr SHCTX "Software\Classes\.svg\OpenWithProgids" "MoonBrowserHTML" ""
+  WriteRegStr SHCTX "Software\Classes\.webp\OpenWithProgids" "MoonBrowserHTML" ""
 
   ; Tell Explorer that file associations changed. Not on an update: they
   ; are the same as before, and the notice holds up the start of the new
@@ -447,6 +461,12 @@ FunctionEnd
     DeleteRegKey SHCTX "${MOON_CLIENT}"
     DeleteRegKey SHCTX "Software\Classes\MoonBrowserURL"
     DeleteRegKey SHCTX "Software\Classes\MoonBrowserHTML"
+    DeleteRegKey SHCTX "Software\Classes\MoonBrowserPDF"
+    DeleteRegValue SHCTX "Software\Classes\.pdf\OpenWithProgids" "MoonBrowserPDF"
+    DeleteRegValue SHCTX "Software\Classes\.htm\OpenWithProgids" "MoonBrowserHTML"
+    DeleteRegValue SHCTX "Software\Classes\.html\OpenWithProgids" "MoonBrowserHTML"
+    DeleteRegValue SHCTX "Software\Classes\.svg\OpenWithProgids" "MoonBrowserHTML"
+    DeleteRegValue SHCTX "Software\Classes\.webp\OpenWithProgids" "MoonBrowserHTML"
     System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   ${endIf}
 !macroend

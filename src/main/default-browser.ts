@@ -88,3 +88,49 @@ export class DefaultBrowser {
     return this.refresh(true);
   }
 }
+
+/** macOS: Luma's bundle id (electron-builder.yml) and the PDF content type. */
+const BUNDLE_ID = "io.lunaos.moonbrowser";
+const jxa = (script: string) => execText("osascript", ["-l", "JavaScript", "-e", script]);
+
+/**
+ * Luma as the app that opens PDFs. Windows has the user pick it in
+ * Settings (Luma registers itself for .pdf in the installer); Linux sets
+ * it with xdg-mime; macOS through Launch Services.
+ */
+export const defaultPdfApp = {
+  async get(): Promise<boolean> {
+    if (process.platform === "win32") {
+      const out = await execText("reg", [
+        "query",
+        "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\.pdf\\UserChoice",
+        "/v",
+        "ProgId",
+      ]);
+      return /MoonBrowserPDF/.test(out);
+    }
+    if (process.platform === "linux") {
+      const out = await execText("xdg-mime", ["query", "default", "application/pdf"]);
+      return out.trim() === linuxDesktopFile();
+    }
+    const out = await jxa(
+      "ObjC.import('CoreServices'); ObjC.unwrap($.LSCopyDefaultRoleHandlerForContentType($('com.adobe.pdf'), 0xFFFFFFFF))",
+    );
+    return out.trim().toLowerCase() === BUNDLE_ID;
+  },
+
+  async make(): Promise<boolean> {
+    if (process.platform === "win32") {
+      await shell.openExternal("ms-settings:defaultapps?registeredAppUser=Moon%20Browser");
+      return this.get();
+    }
+    if (process.platform === "linux") {
+      await execText("xdg-mime", ["default", linuxDesktopFile(), "application/pdf"]);
+    } else {
+      await jxa(
+        `ObjC.import('CoreServices'); $.LSSetDefaultRoleHandlerForContentType($('com.adobe.pdf'), 0xFFFFFFFF, $('${BUNDLE_ID}'))`,
+      );
+    }
+    return this.get();
+  },
+};

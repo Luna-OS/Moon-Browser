@@ -30,6 +30,8 @@ export type ShortcutCommand =
   | { type: "zoomOut" }
   | { type: "zoomReset" }
   | { type: "print" }
+  /** Opens a file from the computer (a PDF, an image, a page) in a new tab. */
+  | { type: "openFile" }
   | { type: "fullscreen" }
   | { type: "devtools" }
   | { type: "viewSource" }
@@ -112,6 +114,8 @@ export function shortcutFor(input: KeyInput, platform: string): ShortcutCommand 
           return { type: "zoomReset" };
         case "p":
           return { type: "print" };
+        case "o":
+          return { type: "openFile" };
         case "u":
           return { type: "viewSource" };
         case "9":
@@ -259,6 +263,7 @@ export type ShortcutHint =
   | "zoomReset"
   | "find"
   | "print"
+  | "openFile"
   | "fullscreen"
   | "devtools"
   | "settings"
@@ -284,6 +289,7 @@ const HINTS: Record<ShortcutHint, [string, string]> = {
   zoomReset: ["Ctrl+0", "⌘0"],
   find: ["Ctrl+F", "⌘F"],
   print: ["Ctrl+P", "⌘P"],
+  openFile: ["Ctrl+O", "⌘O"],
   fullscreen: ["F11", "⌃⌘F"],
   devtools: ["F12", "⌥⌘I"],
   settings: ["Ctrl+,", "⌘,"],
