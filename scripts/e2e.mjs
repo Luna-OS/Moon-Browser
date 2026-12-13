@@ -61,6 +61,13 @@ const PAGES = {
     <body><script src="/shield-sdk.js"></script>
     <script>document.body.dataset.sdk = window.lumaSdk || "missing";</script></body>`,
   "/shield-sdk.js": "window.lumaSdk = 'real';",
+  // Pop-ups: an ad ($popup rule), one that gets there through a redirect,
+  // and an ordinary one.
+  "/shield-popups": `<!doctype html><title>Shield popup page</title><body>
+    <button id="ad" onclick="window.open('/shield-popad')">Ad</button>
+    <button id="hop" onclick="window.open('/shield-hop')">Hop</button>
+    <button id="fine" onclick="window.open('/second')">Fine</button></body>`,
+  "/shield-popad": `<!doctype html><title>Ad pop-up</title><body>Ad</body>`,
   "/shield-danger": `<!doctype html><title>Dangerous page</title><body><h1>Should not load</h1></body>`,
   // A shop whose pay button sits in a payment provider's frame (another
   // site), which opens the payment window — as Apple Pay and Google Pay do
@@ -231,6 +238,11 @@ const server = createServer((req, res) => {
     res.end(dnr);
     return;
   }
+  if (req.url === "/shield-hop") {
+    res.writeHead(302, { location: "/shield-popad?via=hop" });
+    res.end();
+    return;
+  }
   if (req.url === "/tool.exe") {
     res.writeHead(200, {
       "content-type": "application/octet-stream",
@@ -304,6 +316,9 @@ if (shotsDir) await mkdir(shotsDir, { recursive: true });
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, "shield.bin"), engine.serialize());
   await writeFile(join(dir, "shield-resources.json"), resources);
+  // The pop-up rules' engine ($popup rules as $document ones; popup-filters.ts).
+  const popups = shield.exports.Engine.parse([{ text: "/shield-popad$document", trusted: true }]);
+  await writeFile(join(dir, "shield-popups.bin"), popups.serialize());
   await writeFile(join(dir, "shield-meta.json"), JSON.stringify({ updatedAt: Date.now(), lists }));
 }
 
@@ -1150,6 +1165,44 @@ try {
     await waitFor(
       async () => !(await tabs()).some((t) => t.url.endsWith("/moon.pdf")),
       "the PDF tab closed",
+    );
+  });
+
+  await check("Luma Shield stops ad pop-ups, also through a redirect", async () => {
+    const box = ui.getByRole("combobox", { name: "Address and search bar" });
+    await box.click();
+    await box.fill(`${base}/shield-popups`);
+    await box.press("Enter");
+    const click = (id) =>
+      app.evaluate(
+        ({ webContents }, id) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getTitle() === "Shield popup page")
+            ?.executeJavaScript(`document.getElementById("${id}").click()`, true),
+        id,
+      );
+    await waitFor(
+      async () => (await tabs()).some((t) => t.title === "Shield popup page"),
+      "the pop-up page",
+    );
+    await click("ad");
+    await click("hop");
+    await click("fine");
+    // The ordinary pop-up opens; by then the others had their chance.
+    await waitFor(
+      async () => (await tabs()).some((t) => t.title === "Second page"),
+      "the ordinary pop-up",
+    );
+    await new Promise((r) => setTimeout(r, 1500));
+    const open = await tabs();
+    if (open.some((t) => t.url.includes("/shield-popad") || t.url.includes("/shield-hop")))
+      throw new Error(`an ad pop-up stayed: ${JSON.stringify(open.map((t) => t.url))}`);
+    // Back to one tab on the pop-up page.
+    await press("W", [MOD]);
+    await waitFor(
+      async () => !(await tabs()).some((t) => t.title === "Second page"),
+      "the pop-up closed",
     );
   });
 

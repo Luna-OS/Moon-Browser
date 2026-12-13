@@ -109,6 +109,11 @@ export class Tab {
   blocked = 0;
   lastActive = Date.now();
   openerId: number | null;
+  /**
+   * The page that opened this tab as a pop-up, until the tab shows a page
+   * of its own: its redirects are checked against Shield's pop-up rules.
+   */
+  popupOpener: string | null = null;
   /** Its tab group, if any (see MoonWindow's groups). */
   groupId: number | null;
   private lastGesture = 0;
@@ -380,6 +385,14 @@ export class Tab {
     if (Math.abs(wc.getZoomFactor() - factor) > 0.001) wc.setZoomFactor(factor);
   }
 
+  /** Whether Shield's pop-up rules stop `url` from opening from the page `opener`. */
+  shieldBlocksPopup(url: string, opener: string): boolean {
+    const browser = this.browser;
+    if (!browser.settings.adblock || !browser.siteProtected(opener)) return false;
+    if (browser.shieldExceptions.has(hostOf(opener))) return false;
+    return browser.adblock.popupRule(url, opener) !== null;
+  }
+
   countBlocked(): void {
     this.blocked++;
     if (!this.window.isPrivate) this.browser.profile.addBlocked(1);
@@ -513,6 +526,7 @@ export class Tab {
     });
     wc.on("did-navigate", (_event, url) => {
       if (this.error && url === this.error.url) return;
+      if (/^https?:/i.test(url)) this.popupOpener = null;
       this.url = url;
       this.blocked = 0;
       browser.permissions.cancelTab(this.id);
@@ -697,6 +711,12 @@ export class Tab {
     wc.setWindowOpenHandler((details) => {
       const { url, disposition } = details;
       if (!isOpenable(url, this.url)) return { action: "deny" };
+      // Ad pop-ups and pop-unders, by the lists' $popup rules — also when
+      // the click that opened them was a real one (a video's play button).
+      if (this.shieldBlocksPopup(url, this.url)) {
+        this.countBlocked();
+        return { action: "deny" };
+      }
       if (disposition === "background-tab") {
         this.window.openTab({
           url,
@@ -722,6 +742,7 @@ export class Tab {
           const tab = child
             ? this.window.adoptTab(child, { openerId: this.id, url })
             : this.window.openTab({ url, openerId: this.id });
+          tab.popupOpener = this.url;
           return tab.wc!;
         },
       };

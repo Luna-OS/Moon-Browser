@@ -128,6 +128,15 @@ export function configureBrowsingSession(browser: Browser, ses: Session, isPriva
         }
       }
 
+      // A pop-up on its way (through redirects) to an ad: it goes away.
+      if (tab.popupOpener && tab.shieldBlocksPopup(url, tab.popupOpener)) {
+        const opener = tab.openerId !== null ? tab.window.tab(tab.openerId) : undefined;
+        opener?.countBlocked();
+        callback({ cancel: true });
+        setImmediate(() => tab.close());
+        return;
+      }
+
       if (browser.siteProtected(url)) {
         // 2. Click IDs and campaign tags go before the page sees them.
         if (settings.stripTrackingParams) url = stripTrackingParams(url) ?? url;
