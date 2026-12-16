@@ -17,3 +17,6 @@ android/signing/
 
 # Luma Shield engine build output (Rust)
 native/shield/target
+
+# Luma Setup build output (Rust)
+installer/target

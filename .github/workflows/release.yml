@@ -67,9 +67,14 @@ jobs:
       # Luma Shield's engine (native/shield) is Rust, built by npm run build.
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: native/shield
+          workspaces: |
+            native/shield
+            installer
       - run: npm ci
       - run: npm run build
+      # Luma Setup (installer/): the moon window that installs Luma and
+      # shows its updates. Built first: the package carries it.
+      - run: cargo build --release --manifest-path installer/Cargo.toml
 
       # Netflix and other streaming services only accept Widevine in a
       # browser signed for Verified Media Path: build/vmp-sign.cjs signs it
@@ -89,6 +94,14 @@ jobs:
           if [ -z "$EVS_ACCOUNT_NAME" ]; then
             echo "::warning::Not signed for Verified Media Path (no EVS secrets): Netflix won't play on Windows."
           fi
+
+      # The download for new installations: Luma Setup with the installer
+      # inside (updates keep using the installer itself, via latest.yml).
+      - name: Luma Setup
+        shell: bash
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          node scripts/pack-setup.mjs installer/target/release/luma-setup.exe "release/luma-$v-win-x64.exe" release/win-unpacked "release/luma-$v-setup-x64.exe"
 
       - name: Checksums
         shell: bash

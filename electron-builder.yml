@@ -61,6 +61,10 @@ win:
   extraResources:
     - from: node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node
       to: koffi/win32_x64/koffi.node
+    # Luma Setup's window (installer/, built with cargo before packaging):
+    # "Restart to update" shows the update in it (src/main/updater.ts).
+    - from: installer/target/release/luma-setup.exe
+      to: luma-setup.exe
   # x64; Windows on ARM runs it through its x64 emulation. One installer per
   # architecture keeps a single update feed (latest.yml) correct.
   target:
@@ -68,7 +72,9 @@ win:
       arch: [x64]
 
 # The installer: assisted (welcome, folder, progress, finish) in MoonTask's
-# night-sky theme (build/installer/installer.nsh), English and German.
+# night-sky theme (build/installer/installer.nsh), English and German. It is
+# what updates install, and what Luma Setup (installer/, the download for
+# new installations) runs silently behind its moon.
 nsis:
   oneClick: false
   perMachine: false

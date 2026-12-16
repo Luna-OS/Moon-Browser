@@ -278,6 +278,8 @@ interface Stats {
   restoreByDefault: boolean;
   /** The cookie store was started without encryption (src/main/cookie-store.ts). */
   unencryptedCookies: boolean;
+  /** The version that last ran with this profile (for "What's new" after an update). */
+  lastVersion: string;
 }
 
 export class Profile {
@@ -339,6 +341,7 @@ export class Profile {
       restoreAfterUpdate: isObj(raw) && raw.restoreAfterUpdate === true,
       restoreByDefault: isObj(raw) && raw.restoreByDefault === true,
       unencryptedCookies: isObj(raw) && raw.unencryptedCookies === true,
+      lastVersion: isObj(raw) && typeof raw.lastVersion === "string" ? raw.lastVersion : "",
     }));
   }
 

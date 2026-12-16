@@ -56,6 +56,7 @@ export type UiCommand =
   | { type: "focusPage" }
   /** Restart Luma and install the downloaded update. */
   | { type: "installUpdate" }
+  | { type: "whatsNew" }
   | { type: "makeDefaultBrowser" }
   /** Show or hide an extension's button in the toolbar. */
   | { type: "extensionPin"; extensionId: string; pinned: boolean }

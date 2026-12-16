@@ -303,6 +303,25 @@ function Browser({ state }: { state: WindowState }) {
           <DownloadIcon />
         </button>
       )}
+      {state.updateDownload !== null && !state.updateReady && (
+        <span
+          className="mb-update-pill mb-update-pill-quiet"
+          role="status"
+          title={`Downloading the new version of Luma… ${state.updateDownload}%`}
+        >
+          <MoonPhase phase={state.updateDownload / 100} /> {state.updateDownload}%
+        </span>
+      )}
+      {state.updatedTo && !state.updateReady && state.updateDownload === null && (
+        <button
+          type="button"
+          className="mb-update-pill mb-update-pill-quiet"
+          title={`Luma was updated to ${state.updatedTo}. See what's new.`}
+          onClick={() => void ui.command({ type: "whatsNew" })}
+        >
+          <MoonPhase phase={1} /> What's new
+        </button>
+      )}
       {state.updateReady && (
         <button
           type="button"
@@ -545,5 +564,21 @@ function Browser({ state }: { state: WindowState }) {
         )}
       {state.dialog && <MoonDialog key={state.dialog.id} dialog={state.dialog} />}
     </div>
+  );
+}
+
+/**
+ * The moon at a phase from 0 (new) to 1 (full), lit from the right: an
+ * update's download fills it.
+ */
+function MoonPhase({ phase }: { phase: number }) {
+  const p = Math.min(1, Math.max(0, phase));
+  const k = Math.cos(Math.PI * p);
+  const lit = `M8 1.5 A6.5 6.5 0 0 1 8 14.5 A${Math.abs(k * 6.5).toFixed(2)} 6.5 0 0 ${k > 0 ? 0 : 1} 8 1.5 Z`;
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="mb-moon-phase">
+      <circle cx="8" cy="8" r="6.5" fill="currentColor" opacity="0.22" />
+      {p > 0.01 && <path d={lit} fill="currentColor" />}
+    </svg>
   );
 }

@@ -336,6 +336,10 @@ export interface WindowState {
   updateReady: string | null;
   /** The update is downloaded by hand (see UpdateStatus.manual). */
   updateManual: boolean;
+  /** An update downloading in the background: how far, 0 … 100. */
+  updateDownload: number | null;
+  /** Luma was updated to this version since it last ran, until "What's new" is opened. */
+  updatedTo: string | null;
   /** False when another browser opens links (true while unknown). */
   isDefaultBrowser: boolean;
   /**
