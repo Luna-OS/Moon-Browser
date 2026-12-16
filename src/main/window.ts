@@ -1413,6 +1413,8 @@ export class MoonWindow {
       trafficLights: MAC && !this.win.isFullScreen(),
       updateReady: this.browser.updater.readyVersion(),
       updateManual: this.browser.updater.status().manual,
+      updateDownload: this.browser.updater.downloadPercent(),
+      updatedTo: this.isPrivate ? null : this.browser.updatedTo,
       isDefaultBrowser: this.isPrivate || this.browser.defaultBrowser.isDefault,
       extensionTab:
         !this.isPrivate && this.browser.extensions.count() > 0 ? (active?.wc?.id ?? null) : null,
@@ -2081,6 +2083,9 @@ export class MoonWindow {
         break;
       case "installUpdate":
         this.browser.updater.install();
+        break;
+      case "whatsNew":
+        this.browser.showWhatsNew();
         break;
       case "makeDefaultBrowser":
         void this.browser.defaultBrowser.make();

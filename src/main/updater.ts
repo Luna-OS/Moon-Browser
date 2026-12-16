@@ -5,7 +5,10 @@
  * it restarts. The profile (bookmarks, history, settings, extensions) lives
  * in the user folder and is never touched.
  *
- *  - Windows: the new installer runs silently over the installed version.
+ *  - Windows: the new installer runs over the installed version. "Restart
+ *    to update" shows it as Luma Setup's moon (installer/), which waxes
+ *    while the files are replaced and opens Luma again when it is full;
+ *    on quit it runs silently.
  *  - Linux AppImage: the AppImage file is replaced.
  *  - Linux .deb / .rpm: the package is installed with dpkg or rpm, which asks
  *    for the administrator password — so only when the user clicks
@@ -17,6 +20,9 @@
  *    it doesn't own — "Update" opens the release's download page instead.
  */
 import { app } from "electron";
+import { spawn } from "node:child_process";
+import { copyFileSync } from "node:fs";
+import { dirname } from "node:path";
 import {
   AppImageUpdater,
   DebUpdater,
@@ -95,9 +101,14 @@ function shortError(err: unknown): string {
   return line.length > 200 ? `${line.slice(0, 199)}…` : line;
 }
 
+/** Luma Setup's update window (installer/), shipped next to app.asar on Windows. */
+const SETUP_HELPER = "luma-setup.exe";
+
 export class Updater {
   private readonly impl = createUpdater();
   private current: UpdateStatus;
+  /** The downloaded installer (Windows). */
+  private installerFile: string | null = null;
 
   constructor(private readonly hooks: Hooks) {
     this.current = {
@@ -138,9 +149,10 @@ export class Updater {
     u.on("download-progress", (p) =>
       this.set({ state: "downloading", percent: Math.floor(p.percent) }),
     );
-    u.on("update-downloaded", (info) =>
-      this.set({ state: "ready", version: info.version, percent: 100 }),
-    );
+    u.on("update-downloaded", (info) => {
+      this.installerFile = info.downloadedFile || null;
+      this.set({ state: "ready", version: info.version, percent: 100 });
+    });
     u.on("error", (err) => {
       if (this.current.state !== "ready")
         this.set({ state: "error", error: shortError(err), checkedAt: Date.now() });
@@ -149,6 +161,11 @@ export class Updater {
 
   status(): UpdateStatus {
     return this.current;
+  }
+
+  /** How far a download is (0 … 100), or null when nothing downloads. */
+  downloadPercent(): number | null {
+    return this.current.state === "downloading" ? this.current.percent : null;
   }
 
   /** The version waiting for a restart. */
@@ -191,8 +208,47 @@ export class Updater {
       return;
     }
     this.hooks.beforeInstall();
+    if (this.installWithMoon()) {
+      // The update window runs the installer; quitting must not run it too.
+      u.autoInstallOnAppQuit = false;
+      app.quit();
+      return;
+    }
     // Silent: no installer pages on Windows; relaunch afterwards.
     u.quitAndInstall(true, true);
+  }
+
+  /**
+   * Windows: hands the downloaded installer to Luma Setup's update window,
+   * which shows the moon filling while it installs and opens Luma again.
+   * It runs from the temporary folder, as the installer replaces Luma's
+   * own. False when it can't (then the installer runs silently, as before).
+   */
+  private installWithMoon(): boolean {
+    if (process.platform !== "win32" || !this.installerFile) return false;
+    const helper = join(process.resourcesPath, SETUP_HELPER);
+    if (!existsSync(helper) || !existsSync(this.installerFile)) return false;
+    try {
+      const copy = join(app.getPath("temp"), `luma-update-${process.pid}.exe`);
+      copyFileSync(helper, copy);
+      const lang = app.getLocale().slice(0, 2);
+      const args = [
+        "--update",
+        this.installerFile,
+        "--dir",
+        dirname(process.execPath),
+        "--from",
+        app.getVersion(),
+        "--to",
+        this.current.version ?? "",
+      ];
+      if (["de", "en", "es", "fr"].includes(lang)) args.push("--lang", lang);
+      spawn(copy, args, { detached: true, stdio: "ignore" }).unref();
+      return true;
+    } catch (err) {
+      console.warn("[moon] update window:", err);
+      return false;
+    }
   }
 
   private set(patch: Partial<UpdateStatus>): void {

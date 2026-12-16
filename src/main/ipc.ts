@@ -98,6 +98,7 @@ export function validateCommand(raw: unknown): UiCommand | null {
     case "unsplit":
     case "focusPage":
     case "installUpdate":
+    case "whatsNew":
     case "makeDefaultBrowser":
     case "toggleAi":
     case "aiSendPage":

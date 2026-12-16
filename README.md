@@ -212,10 +212,15 @@ published on the [Releases](https://github.com/Luna-OS/Moon-Browser/releases) pa
 default browser; see [android/README.md](android/README.md). An iPhone and iPad version is in
 [ios/](ios/README.md).
 
-- **Windows:** run the installer — it installs for your user account, needs no administrator
-  rights and lets you choose the folder. Luma registers itself as a web browser; *Make
-  default* (new tab page, menu or settings) opens Windows' *Default apps* with Luma
-  preselected.
+- **Windows:** run **Luma Setup** (`luma-<version>-setup-x64.exe`) — a round night sky in
+  which the moon waxes from new to full while Luma installs, in German, English, Spanish or
+  French. It installs for your user account, needs no administrator rights, lets you choose
+  the folder, a desktop shortcut and whether Luma should become your default browser, and
+  updates an installed Luma in place. Underneath it runs the classic installer
+  (`luma-<version>-win-x64.exe`, also on the Releases page), so the browser registration, the
+  uninstaller (*Settings → Apps*) and updates are the same either way. Luma registers itself
+  as a web browser; *Make default* (new tab page, menu or settings) opens Windows' *Default
+  apps* with Luma preselected.
 - **macOS** (13 Ventura or newer): open the `.dmg` for your Mac — `arm64` for Apple Silicon
   (M1 and later), `x64` for Intel — and drag Luma into *Applications*. *Make default*
   asks macOS, which then asks you to confirm.
@@ -237,13 +242,19 @@ may ask once more whether Luma may use it (*Always Allow*).
 
 ### Updates
 
-Luma looks for a new release every few hours and downloads it in the background. When
-it is ready, an **Update** button appears next to the menu: click it and Luma restarts
+Luma looks for a new release every few hours and downloads it in the background — a small
+moon next to the menu fills up as it does, with the percentage. When it is ready, an
+**Update** button appears in its place: click it and Luma restarts
 into the new version with your tabs. Nothing has to be uninstalled, and your profile —
 bookmarks, history, settings, extensions — stays where it is. *Settings → Updates* shows the
 state and has a *Check now* button.
 
-- **Windows:** the new installer runs silently over the installed version (also when you quit).
+- **Windows:** clicking *Update* opens Luma Setup's moon, which waxes while the new version is
+  installed and opens Luma again when it is full. When you simply quit, the update installs
+  silently instead.
+
+After an update, a **What's new** button next to the menu opens the notes of the new version
+once.
 - **AppImage:** the AppImage file is replaced.
 - **.deb / .rpm:** the package is installed with your system's package tool, which asks for your
   password — so only when you click *Update*.
@@ -345,6 +356,7 @@ src/
   shared/     pure logic, unit-tested: address bar input, bangs, search engines,
               settings, suggestions, sites, HTTPS rules, security helpers, import,
               extension manifests, the AI assistants and their tools' rules
+installer/    Luma Setup for Windows (Rust, egui): the moon window for installing and updating
 build/        icons, the Windows installer (theme, artwork, browser registration), the Mac
               entitlements and the packaging hooks (fuses, VMP signing)
 native/shield Luma Shield's engine: Brave's adblock-rust as a Node-API module (Rust)

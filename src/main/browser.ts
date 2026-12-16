@@ -15,6 +15,7 @@ import {
   type Session,
 } from "electron";
 import { messageBoxOptions, type DialogSpec } from "@shared/dialogs";
+import { compareVersions } from "@shared/extensions";
 import { chosenCustomDns, hostResolverConfig } from "@shared/dns";
 import { resolveEngine, type SearchEngine } from "@shared/engines";
 import { isInternalUrl } from "@shared/internal";
@@ -58,6 +59,8 @@ export class Browser {
   readonly downloads: Downloads;
   readonly importer: Importer;
   readonly updater: Updater;
+  /** Updated to this version since the last run, until "What's new" is opened. */
+  updatedTo: string | null = null;
   readonly extensions: Extensions;
   readonly defaultBrowser = new DefaultBrowser(() => {
     this.updateAllWindows();
@@ -109,14 +112,29 @@ export class Browser {
       totalBlocked: () => this.profile.stats.get().totalBlocked,
       onChange: () => this.notifyInternal("adblock"),
     });
-    let readyVersion: string | null = null;
+    // "What's new" once Luma runs a newer version than last time.
+    const stats = this.profile.stats.get();
+    const current = app.getVersion();
+    if (stats.lastVersion !== current) {
+      if (stats.lastVersion && compareVersions(current, stats.lastVersion) > 0)
+        this.updatedTo = current;
+      stats.lastVersion = current;
+      this.profile.stats.changed();
+    }
+    // The toolbar shows a download as it goes, and the update once it is ready.
+    let shown = "";
     this.updater = new Updater({
       autoCheck: () => this.settings.autoUpdate,
       onChange: (status) => {
         this.notifyInternal("update");
-        const ready = status.state === "ready" ? status.version : null;
-        if (ready !== readyVersion) {
-          readyVersion = ready;
+        const now =
+          status.state === "ready"
+            ? `ready ${status.version}`
+            : status.state === "downloading"
+              ? `down ${status.percent}`
+              : "";
+        if (now !== shown) {
+          shown = now;
           this.updateAllWindows();
         }
       },
@@ -647,6 +665,14 @@ export class Browser {
     urls.forEach((url, i) => win.openTab({ url, background: i > 0 }));
     if (win.win.isMinimized()) win.win.restore();
     win.win.focus();
+  }
+
+  /** Opens the notes of the version Luma was updated to, and hides the hint. */
+  showWhatsNew(): void {
+    const version = this.updatedTo ?? app.getVersion();
+    this.updatedTo = null;
+    this.openExternalUrls([`https://github.com/Luna-OS/Moon-Browser/releases/tag/v${version}`]);
+    this.updateAllWindows();
   }
 
   /** Starts Luma again with the same tabs (after changing a setting that needs it). */
