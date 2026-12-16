@@ -156,34 +156,6 @@ jobs:
           }
           Stop-Process -Id $app.Id -Force
 
-      # Luma Setup installs the package for real, then installs it once more
-      # the way Luma hands it an update (here without its window).
-      - name: Install with Luma Setup (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          MSYS_NO_PATHCONV: "1"
-        run: |
-          v="$(node -p "require('./package.json').version")"
-          setup="release/luma-$v-setup-x64.exe"
-          node scripts/pack-setup.mjs installer/target/release/luma-setup.exe "release/luma-$v-win-x64.exe" release/win-unpacked "$setup"
-          test -f release/win-unpacked/resources/luma-setup.exe
-          "$setup" --silent --no-desktop
-          dir="$(cygpath -u "$LOCALAPPDATA")/Programs/Luma"
-          test -f "$dir/moon-browser.exe"
-          reg query "HKCU\\Software\\6c53b5a8-bf4f-5297-972f-b6660a7c9d9a" /v InstallLocation
-          cp "$dir/resources/luma-setup.exe" "$RUNNER_TEMP/luma-update.exe"
-          "$RUNNER_TEMP/luma-update.exe" --update "$(cygpath -w "release/luma-$v-win-x64.exe")" --dir "$(cygpath -w "$dir")" --from 0.0.1 --to "$v" --silent
-          test -f "$dir/moon-browser.exe"
-          test -f "$dir/resources/luma-setup.exe"
-          sleep 5
-          taskkill /F /IM moon-browser.exe || true
-
-      # Both apps: a valid signature (Apple Silicon runs nothing else), the
-      # right architecture, the reasons macOS needs before a site may use the
-      # camera or microphone, links from other apps, and both updates named
-      # in latest-mac.yml. Then the Apple Silicon app must start and keep
-      # running.
       - name: Check and start the Mac apps
         if: runner.os == 'macOS'
         run: |
@@ -242,7 +214,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $setup = (Get-ChildItem release\*.exe | Select-Object -First 1).FullName
+          # The classic installer (what updates run), not Luma Setup next to it.
+          $setup = (Get-ChildItem release\*-win-x64.exe | Select-Object -First 1).FullName
           $dir = "$env:LOCALAPPDATA\Programs\moon-browser"
           $reg = "HKCU:\Software\RegisteredApplications"
           function Registered { (Get-ItemProperty $reg -ErrorAction SilentlyContinue)."Moon Browser" }
@@ -269,6 +242,34 @@ jobs:
           if (Registered) { throw "still registered after uninstalling" }
           Write-Host "Installed, updated and uninstalled cleanly."
 
+      # Luma Setup installs the package for real, then installs it once more
+      # the way Luma hands it an update (here without its window).
+      - name: Install with Luma Setup (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          MSYS_NO_PATHCONV: "1"
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          setup="release/luma-$v-setup-x64.exe"
+          node scripts/pack-setup.mjs installer/target/release/luma-setup.exe "release/luma-$v-win-x64.exe" release/win-unpacked "$setup"
+          test -f release/win-unpacked/resources/luma-setup.exe
+          "$setup" --silent --no-desktop
+          dir="$(cygpath -u "$LOCALAPPDATA")/Programs/Luma"
+          test -f "$dir/moon-browser.exe"
+          reg query "HKCU\\Software\\6c53b5a8-bf4f-5297-972f-b6660a7c9d9a" /v InstallLocation
+          cp "$dir/resources/luma-setup.exe" "$RUNNER_TEMP/luma-update.exe"
+          "$RUNNER_TEMP/luma-update.exe" --update "$(cygpath -w "release/luma-$v-win-x64.exe")" --dir "$(cygpath -w "$dir")" --from 0.0.1 --to "$v" --silent
+          test -f "$dir/moon-browser.exe"
+          test -f "$dir/resources/luma-setup.exe"
+          sleep 5
+          taskkill /F /IM moon-browser.exe || true
+
+      # Both apps: a valid signature (Apple Silicon runs nothing else), the
+      # right architecture, the reasons macOS needs before a site may use the
+      # camera or microphone, links from other apps, and both updates named
+      # in latest-mac.yml. Then the Apple Silicon app must start and keep
+      # running.
       - uses: actions/upload-artifact@v7
         with:
           name: luma-${{ runner.os }}
