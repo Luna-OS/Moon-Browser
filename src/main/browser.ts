@@ -116,8 +116,12 @@ export class Browser {
     const stats = this.profile.stats.get();
     const current = app.getVersion();
     if (stats.lastVersion !== current) {
-      if (stats.lastVersion && compareVersions(current, stats.lastVersion) > 0)
-        this.updatedTo = current;
+      // Versions before 0.1.69 kept no version, but they marked the restart
+      // into an update (restoreAfterUpdate): that counts as one too.
+      const updated = stats.lastVersion
+        ? compareVersions(current, stats.lastVersion) > 0
+        : stats.restoreAfterUpdate;
+      if (updated) this.updatedTo = current;
       stats.lastVersion = current;
       this.profile.stats.changed();
     }
