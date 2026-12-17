@@ -216,7 +216,9 @@ export class Browser {
 
     installPageDialogs(this);
     this.passwords.listen();
-    ipcMain.on(PAGE_GESTURE_CHANNEL, (event) => this.tabFor(event.sender.id)?.markGesture());
+    ipcMain.on(PAGE_GESTURE_CHANNEL, (event) =>
+      this.tabFor(event.sender.id)?.markGesture(event.senderFrame?.origin ?? null),
+    );
     this.permissions.listen();
     this.adblock.registerCosmeticHandlers((event, url) => {
       const tab = this.tabFor(event.sender.id);

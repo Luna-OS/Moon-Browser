@@ -8,7 +8,7 @@ import { shouldFallBackToHttp } from "@shared/https";
 import { isInternalUrl, isNewTabUrl, NEWTAB_URL } from "@shared/internal";
 import { displayUrl } from "@shared/display";
 import { shortcutFor } from "@shared/shortcuts";
-import { originOf } from "@shared/sites";
+import { isEmbedAdPopup, originOf } from "@shared/sites";
 import type { SecurityState, TabError, TabInfo } from "@shared/types";
 import { showPageMenu } from "./context-menu";
 import { axoScript } from "./perplexity/axo";
@@ -117,6 +117,9 @@ export class Tab {
   /** Its tab group, if any (see MoonWindow's groups). */
   groupId: number | null;
   private lastGesture = 0;
+  private gestureFrame: string | null = null;
+  /** For a pop-up: the embedded frame of its opener the click was in. */
+  popupFrame: string | null = null;
   private typed = false;
   private closing = false;
   private dialogOpen = false;
@@ -386,11 +389,20 @@ export class Tab {
   }
 
   /** Whether Shield's pop-up rules stop `url` from opening from the page `opener`. */
-  shieldBlocksPopup(url: string, opener: string): boolean {
+  /**
+   * An ad pop-up: by the lists' $popup rules, or one that an embedded
+   * player opens to a third site (isEmbedAdPopup) — unless the user lets
+   * the page open pop-ups.
+   */
+  shieldBlocksPopup(url: string, opener: string, frame: string | null = null): boolean {
     const browser = this.browser;
     if (!browser.settings.adblock || !browser.siteProtected(opener)) return false;
     if (browser.shieldExceptions.has(hostOf(opener))) return false;
-    return browser.adblock.popupRule(url, opener) !== null;
+    if (browser.adblock.popupRule(url, opener) !== null) return true;
+    return (
+      isEmbedAdPopup(url, opener, frame) &&
+      !browser.permissions.popupsAllowed(this, originOf(opener))
+    );
   }
 
   countBlocked(): void {
@@ -400,8 +412,18 @@ export class Tab {
   }
 
   /** Something the person asked for is about to happen in the page (the assistant's click). */
-  markGesture(): void {
+  /**
+   * `frame`: the origin of the embedded frame the input was in (null for
+   * the page itself), for telling a player's ad pop-ups apart.
+   */
+  markGesture(frame: string | null = null): void {
     this.lastGesture = Date.now();
+    this.gestureFrame = frame;
+  }
+
+  /** The embedded frame the last input was in, while it is recent. */
+  private recentGestureFrame(): string | null {
+    return this.hadRecentGesture() ? this.gestureFrame : null;
   }
 
   hadRecentGesture(): boolean {
@@ -526,7 +548,7 @@ export class Tab {
     });
     wc.on("did-navigate", (_event, url) => {
       if (this.error && url === this.error.url) return;
-      if (/^https?:/i.test(url)) this.popupOpener = null;
+      if (/^https?:/i.test(url)) this.popupOpener = this.popupFrame = null;
       this.url = url;
       this.blocked = 0;
       browser.permissions.cancelTab(this.id);
@@ -625,7 +647,7 @@ export class Tab {
     wc.on("found-in-page", (_event, result) => this.window.onFound(this, result));
     wc.on("context-menu", (_event, params) => showPageMenu(this, params));
     wc.on("before-input-event", (event, input) => {
-      if (input.type === "keyDown" || input.type === "rawKeyDown") this.lastGesture = Date.now();
+      if (input.type === "keyDown" || input.type === "rawKeyDown") this.markGesture();
       const command = shortcutFor(input, process.platform);
       if (command) {
         event.preventDefault();
@@ -638,7 +660,9 @@ export class Tab {
         input.type === "touchStart" ||
         input.type === "gestureTap"
       ) {
-        this.lastGesture = Date.now();
+        // in the page itself; a frame's own report (markGesture with its
+        // origin) arrives after this
+        this.markGesture();
       }
     });
     wc.on("focus", () => this.window.onTabFocused(this));
@@ -713,7 +737,8 @@ export class Tab {
       if (!isOpenable(url, this.url)) return { action: "deny" };
       // Ad pop-ups and pop-unders, by the lists' $popup rules — also when
       // the click that opened them was a real one (a video's play button).
-      if (this.shieldBlocksPopup(url, this.url)) {
+      const frame = this.recentGestureFrame();
+      if (this.shieldBlocksPopup(url, this.url, frame)) {
         this.countBlocked();
         return { action: "deny" };
       }
@@ -743,6 +768,7 @@ export class Tab {
             ? this.window.adoptTab(child, { openerId: this.id, url })
             : this.window.openTab({ url, openerId: this.id });
           tab.popupOpener = this.url;
+          tab.popupFrame = frame;
           return tab.wc!;
         },
       };
