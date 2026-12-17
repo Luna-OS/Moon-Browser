@@ -1,9 +1,11 @@
 #![windows_subsystem = "windows"]
 // egui 0.37 deprecates Id::new for widget ids; these are fixed and unique.
 #![allow(deprecated)]
-//! Luma Setup – a round, borderless installer drawn as the night sky.
-//! While Luma installs, the moon waxes from a new moon to a full moon; when
-//! it is full, a shooting star crosses the sky.
+//! Luma Setup – an installer in Luma's own look: the night sky of its new
+//! tab page, its logo, glass cards and switches as in its settings. While Luma
+//! installs, the moon waxes from a new moon to a full moon and Luma's mint
+//! satellite travels once around its orbit; when the moon is full, a shooting
+//! star crosses the sky.
 //!
 //! Luma itself starts it for its updates on Windows, so an update shows the
 //! same moon instead of nothing: `--update <installer.exe> --dir <Luma's
@@ -186,6 +188,7 @@ fn main() -> eframe::Result<()> {
             v.panel_fill = Color32::TRANSPARENT;
             v.window_fill = Color32::TRANSPARENT;
             cc.egui_ctx.set_visuals(v);
+            load_fonts(&cc.egui_ctx);
             Ok(Box::new(Setup {
                 stage,
                 lang,
@@ -316,6 +319,37 @@ impl Setup {
     }
 }
 
+/// Luma's own font where the system has it (Segoe UI on Windows, as in the
+/// browser), egui's font otherwise; "semi" is its semibold cut.
+fn load_fonts(ctx: &egui::Context) {
+    let win = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+    let regular = [format!(r"{win}\Fonts\segoeui.ttf"), "/usr/share/fonts/opentype/inter/Inter-Regular.otf".into()];
+    let semi = [format!(r"{win}\Fonts\seguisb.ttf"), "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf".into()];
+    let read = |paths: &[String]| paths.iter().find_map(|p| std::fs::read(p).ok());
+    let mut fonts = egui::FontDefinitions::default();
+    let defaults = fonts.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
+    let mut semi_family = defaults.clone();
+    if let Some(bytes) = read(&regular) {
+        fonts.font_data.insert("luma".into(), Arc::new(egui::FontData::from_owned(bytes)));
+        fonts.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "luma".into());
+        semi_family.insert(0, "luma".into());
+    }
+    if let Some(bytes) = read(&semi) {
+        fonts.font_data.insert("luma-semi".into(), Arc::new(egui::FontData::from_owned(bytes)));
+        semi_family.insert(0, "luma-semi".into());
+    }
+    fonts.families.insert(egui::FontFamily::Name("semi".into()), semi_family);
+    ctx.set_fonts(fonts);
+}
+
+fn semi(size: f32) -> FontId {
+    FontId::new(size, egui::FontFamily::Name("semi".into()))
+}
+
+const MOON_C: Pos2 = Pos2::new(CX, 150.0);
+const MOON_R: f32 = 44.0;
+const BUTTON_Y: f32 = 552.0;
+
 impl eframe::App for Setup {
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
         [0.0; 4]
@@ -353,31 +387,23 @@ impl eframe::App for Setup {
         }
 
         let painter = ui.painter().clone();
-        let full = Rect::from_min_size(Pos2::ZERO, Vec2::new(W, H));
-        let bg = ui.interact(full, egui::Id::new("drag"), Sense::click_and_drag());
+        let bg = ui.interact(PAGE, egui::Id::new("drag"), Sense::click_and_drag());
         if bg.drag_started() {
             ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
         }
 
-        // ---- the sky ----
+        // ---- the page and its sky ----
         let pointer = ctx.input(|i| i.pointer.hover_pos());
         let parallax = pointer
-            .map(|p| ((p - CENTER) * 0.025).clamp(Vec2::splat(-5.0), Vec2::splat(5.0)))
+            .map(|p| ((p - PAGE.center()) * 0.02).clamp(Vec2::splat(-5.0), Vec2::splat(5.0)))
             .unwrap_or(Vec2::ZERO);
         let phase = match self.stage {
-            Stage::Welcome => 0.16 + 0.025 * (t * 0.9).sin(),
+            Stage::Welcome => 0.5 + 0.02 * (t * 0.9).sin(),
             _ => self.shown,
         };
         let failed = matches!(self.stage, Stage::Failed(_));
-        draw_sky(&painter, t, phase, parallax, failed);
-
-        let moon_c = CENTER + parallax * -0.6;
-        draw_moon(&painter, moon_c, MOON_R, phase);
-        if self.stage == Stage::Working {
-            draw_orbit(&painter, moon_c, self.shown, t);
-        }
+        draw_page(&painter, t, phase, parallax, failed);
         if let Some(f) = self.finished_at {
-            draw_full_moon_glow(&painter, moon_c, (now - f) as f32);
             draw_shooting_star(&painter, (now - f) as f32, 0);
         } else if self.stage == Stage::Welcome {
             // now and then a shooting star on the welcome screen, too
@@ -385,162 +411,214 @@ impl eframe::App for Setup {
             draw_shooting_star(&painter, t - cycle as f32 * 7.0 - 2.5, cycle + 1);
         }
 
-        // ---- top: languages + close ----
-        let mut lx = CENTER.x - 58.0;
+        // ---- the moon in Luma's orbit ----
+        let moon_c = MOON_C + parallax * -0.5;
+        let orbit = match self.stage {
+            Stage::Welcome => None,
+            Stage::Done => Some(1.0),
+            _ => Some(self.shown),
+        };
+        if let Some(o) = orbit {
+            draw_moon_orbit(&painter, moon_c, MOON_R, o, t, false);
+        }
+        draw_moon(&painter, moon_c, MOON_R, phase);
+        if let Some(o) = orbit {
+            draw_moon_orbit(&painter, moon_c, MOON_R, o, t, true);
+        }
+        if let Some(f) = self.finished_at {
+            draw_full_moon_glow(&painter, moon_c, MOON_R, (now - f) as f32);
+        }
+
+        // ---- header: logo, name, languages, close ----
+        let head_y = PAGE.min.y + 34.0;
+        draw_logo(&painter, Rect::from_center_size(Pos2::new(PAGE.min.x + 36.0, head_y), Vec2::splat(30.0)));
+        let name = if self.upd.is_some() { "Luma Update" } else { "Luma Setup" };
+        painter.text(Pos2::new(PAGE.min.x + 60.0, head_y), Align2::LEFT_CENTER, name, semi(15.0), alpha(INK, 0.9));
+        let close_c = Pos2::new(PAGE.max.x - 32.0, head_y);
+        let seg = Rect::from_min_max(
+            Pos2::new(close_c.x - 24.0 - 4.0 * 34.0 - 8.0, head_y - 15.0),
+            Pos2::new(close_c.x - 24.0, head_y + 15.0),
+        );
+        painter.rect_filled(seg, CornerRadius::same(10), alpha(NIGHT_950, 0.5));
+        painter.rect_stroke(seg, CornerRadius::same(10), Stroke::new(1.0, alpha(LAV_400, 0.18)), egui::StrokeKind::Inside);
         for (i, code) in text::LANGS.iter().enumerate() {
-            let r = Rect::from_center_size(Pos2::new(lx, 38.0), Vec2::new(28.0, 18.0));
+            let r = Rect::from_min_size(Pos2::new(seg.min.x + 4.0 + i as f32 * 34.0, seg.min.y + 3.0), Vec2::new(34.0, 24.0));
             let resp = ui
                 .interact(r, egui::Id::new(("lang", i)), Sense::click())
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
-            let col = if i == self.lang {
-                LAV_300
+            let selected = i == self.lang;
+            if selected {
+                painter.rect_filled(r, CornerRadius::same(7), alpha(LAV_400, 0.16));
+                painter.rect_stroke(r, CornerRadius::same(7), Stroke::new(1.0, alpha(LAV_400, 0.3)), egui::StrokeKind::Inside);
             } else if resp.hovered() {
-                INK
-            } else {
-                MUTED
-            };
-            painter.text(r.center(), Align2::CENTER_CENTER, *code, FontId::monospace(11.0), col);
-            if i == self.lang {
-                painter.line_segment(
-                    [r.center_bottom() + Vec2::new(-6.0, 1.0), r.center_bottom() + Vec2::new(6.0, 1.0)],
-                    Stroke::new(1.5, LAV_300),
-                );
+                painter.rect_filled(r, CornerRadius::same(7), alpha(LAV_400, 0.07));
             }
+            let col = if selected { INK } else { MUTED };
+            painter.text(r.center(), Align2::CENTER_CENTER, code.to_uppercase(), semi(11.5), col);
             if resp.clicked() && self.stage != Stage::Working {
                 self.lang = i;
             }
-            lx += 39.0;
         }
-        let close_c = Pos2::new(344.0, 58.0);
         let close = ui
             .interact(Rect::from_center_size(close_c, Vec2::splat(30.0)), egui::Id::new("close"), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
-        painter.circle_filled(close_c, 14.0, if close.hovered() { LINE } else { NIGHT_900 });
-        painter.circle_stroke(close_c, 14.0, Stroke::new(1.0, LINE));
+        let working = self.stage == Stage::Working;
+        if close.hovered() && !working {
+            painter.circle_filled(close_c, 15.0, alpha(LAV_400, 0.12));
+        }
         let x = 4.5;
-        let xc = if close.hovered() { INK } else { MUTED };
-        painter.line_segment([close_c + Vec2::new(-x, -x), close_c + Vec2::new(x, x)], Stroke::new(1.6, xc));
-        painter.line_segment([close_c + Vec2::new(-x, x), close_c + Vec2::new(x, -x)], Stroke::new(1.6, xc));
+        let xc = if working {
+            alpha(FAINT, 0.4)
+        } else if close.hovered() {
+            INK
+        } else {
+            MUTED
+        };
+        painter.line_segment([close_c + Vec2::new(-x, -x), close_c + Vec2::new(x, x)], Stroke::new(1.5, xc));
+        painter.line_segment([close_c + Vec2::new(-x, x), close_c + Vec2::new(x, -x)], Stroke::new(1.5, xc));
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
-        if (close.clicked() || escape) && self.stage != Stage::Working {
+        if (close.clicked() || escape) && !working {
             self.quit(&ctx);
         }
         let enter = ctx.input(|i| i.key_pressed(egui::Key::Enter));
 
-        // ---- panel ----
+        // ---- title and content ----
         let tx = self.t();
-        let cx = CENTER.x;
-        let mut y = 402.0;
+        let title_y = 244.0;
+        let sub_y = 284.0;
         match self.stage.clone() {
             Stage::Welcome => {
-                title_text(&painter, cx, y, "Luma", 38.0);
-                y += 34.0;
-                painter.text(Pos2::new(cx, y), Align2::CENTER_CENTER, self.version_line(), FontId::proportional(13.0), MUTED);
-                y += 40.0;
-                toggle(ui, &painter, y, tx.desktop, &mut self.desktop, "desktop");
-                y += 34.0;
+                gradient_title(&painter, Pos2::new(CX, title_y), "Luma", 50.0);
+                painter.text(
+                    Pos2::new(CX, sub_y),
+                    Align2::CENTER_CENTER,
+                    self.version_line(),
+                    FontId::proportional(14.0),
+                    MUTED,
+                );
+                let left = PAGE.min.x + 44.0;
+                let right = PAGE.max.x - 44.0;
+                let mut rows: Vec<Row> = vec![Row::Toggle(tx.desktop, "desktop")];
                 if self.existing.is_none() {
-                    toggle(ui, &painter, y, tx.default_browser, &mut self.default_browser, "default");
-                    y += 34.0;
-                    let folder = shorten(&self.dir.display().to_string(), 30);
-                    let g = painter.layout_no_wrap(format!("{}  {}", tx.folder, folder), FontId::proportional(11.5), MUTED);
-                    let lg = painter.layout_no_wrap(tx.change.to_string(), FontId::proportional(11.5), LAV_300);
-                    let total_w = g.size().x + 10.0 + lg.size().x;
-                    let x0 = cx - total_w / 2.0;
-                    painter.galley(Pos2::new(x0, y - g.size().y / 2.0), g.clone(), MUTED);
-                    let lr = Rect::from_min_size(Pos2::new(x0 + g.size().x + 10.0, y - lg.size().y / 2.0), lg.size());
-                    let lresp = ui
-                        .interact(lr.expand(4.0), egui::Id::new("change"), Sense::click())
-                        .on_hover_cursor(egui::CursorIcon::PointingHand);
-                    painter.galley(lr.min, lg, LAV_300);
-                    if lresp.hovered() {
-                        painter.line_segment([lr.left_bottom(), lr.right_bottom()], Stroke::new(1.0, LAV_300));
+                    rows.push(Row::Toggle(tx.default_browser, "default"));
+                    rows.push(Row::Folder);
+                } else if self.running {
+                    rows.push(Row::Note(tx.running));
+                }
+                let row_h = 54.0;
+                let card = Rect::from_min_size(Pos2::new(left, 318.0), Vec2::new(right - left, row_h * rows.len() as f32));
+                draw_card(&painter, card);
+                for (i, row) in rows.iter().enumerate() {
+                    let r = Rect::from_min_size(card.min + Vec2::new(0.0, row_h * i as f32), Vec2::new(card.width(), row_h));
+                    if i > 0 {
+                        painter.line_segment([r.left_top(), r.right_top()], Stroke::new(1.0, alpha(LAV_400, 0.12)));
                     }
-                    if lresp.clicked() {
-                        let start = self.dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.dir.clone());
-                        if let Some(p) = rfd::FileDialog::new().set_directory(start).pick_folder() {
-                            self.dir = install::own_folder(p);
+                    match row {
+                        Row::Toggle(label, "desktop") => toggle_row(ui, &painter, r, label, &mut self.desktop, "desktop"),
+                        Row::Toggle(label, id) => toggle_row(ui, &painter, r, label, &mut self.default_browser, id),
+                        Row::Note(s) => {
+                            let g = painter.layout(s.to_string(), FontId::proportional(13.0), MUTED, r.width() - 40.0);
+                            painter.galley(Pos2::new(r.min.x + 20.0, r.center().y - g.size().y / 2.0), g, MUTED);
+                        }
+                        Row::Folder => {
+                            painter.text(
+                                r.left_center() + Vec2::new(20.0, -9.0),
+                                Align2::LEFT_CENTER,
+                                tx.folder,
+                                FontId::proportional(14.5),
+                                INK,
+                            );
+                            let folder = shorten(&self.dir.display().to_string(), 44);
+                            painter.text(
+                                r.left_center() + Vec2::new(20.0, 10.0),
+                                Align2::LEFT_CENTER,
+                                folder,
+                                FontId::proportional(12.0),
+                                FAINT,
+                            );
+                            if chip(ui, &painter, Pos2::new(r.max.x - 20.0, r.center().y), tx.change, "change") {
+                                let start = self.dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.dir.clone());
+                                if let Some(p) = rfd::FileDialog::new().set_directory(start).pick_folder() {
+                                    self.dir = install::own_folder(p);
+                                }
+                            }
                         }
                     }
-                } else if self.running {
-                    let g = centered(&painter, tx.running, 11.5, MUTED, 280.0);
-                    painter.galley(Pos2::new(cx, y - 8.0), g, MUTED);
                 }
-                if big_button(ui, &painter, Pos2::new(cx, 588.0), self.button_label(), t, "go") || enter {
+                if big_button(ui, &painter, Pos2::new(CX, BUTTON_Y), self.button_label(), t, "go") || enter {
                     self.start(now);
                 }
             }
             Stage::Working => {
-                title_text(&painter, cx, y, "Luma", 38.0);
-                y += 34.0;
+                gradient_title(&painter, Pos2::new(CX, title_y), "Luma", 50.0);
+                let idx = ((self.shown * 5.0) as usize).min(4);
+                let pct = format!("{} %", (self.shown * 100.0).round() as i32);
+                let a = painter.layout_no_wrap(tx.phases[idx].to_string(), FontId::proportional(14.0), LAV_300);
+                let b = painter.layout_no_wrap(format!("  ·  {pct}"), FontId::proportional(14.0), MUTED);
+                let x0 = CX - (a.size().x + b.size().x) / 2.0;
+                let top = sub_y - a.size().y / 2.0;
+                let aw = a.size().x;
+                painter.galley(Pos2::new(x0, top), a, LAV_300);
+                painter.galley(Pos2::new(x0 + aw, top), b, MUTED);
                 if self.upd.is_some() {
                     painter.text(
-                        Pos2::new(cx, y - 64.0),
+                        Pos2::new(CX, sub_y + 24.0),
                         Align2::CENTER_CENTER,
                         self.version_line(),
-                        FontId::proportional(11.5),
-                        MUTED,
+                        FontId::proportional(12.5),
+                        FAINT,
                     );
                 }
-                let idx = ((self.shown * 5.0) as usize).min(4);
-                painter.text(Pos2::new(cx, y), Align2::CENTER_CENTER, tx.phases[idx], FontId::proportional(13.5), LAV_300);
-                y += 30.0;
-                painter.text(
-                    Pos2::new(cx, y),
-                    Align2::CENTER_CENTER,
-                    format!("{:>3} %", (self.shown * 100.0).round() as i32),
-                    FontId::monospace(12.0),
-                    MUTED,
-                );
+                progress_bar(&painter, Rect::from_center_size(Pos2::new(CX, 352.0), Vec2::new(300.0, 6.0)), self.shown, t);
                 // a tip every few seconds, fading in and out
                 let since = (now - self.work_started) as f32;
                 let slot = (since / 4.5) as usize;
                 let k = since / 4.5 - slot as f32;
                 let fade = (k * 5.0).min((1.0 - k) * 5.0).clamp(0.0, 1.0);
                 let tip = tx.tips[(slot + self.lang) % tx.tips.len()];
-                let g = centered(&painter, tip, 13.0, alpha(INK, fade * 0.85), 270.0);
-                let top = 540.0 - g.size().y / 2.0;
-                painter.galley(Pos2::new(cx, top), g, INK);
-                sparkle(&painter, Pos2::new(cx, top - 16.0), 5.0, alpha(LAV_400, fade));
+                note_card(&painter, Pos2::new(CX, 440.0), tip, fade);
             }
             Stage::Done if self.upd.is_some() => {
-                title_text(&painter, cx, y, tx.done, 36.0);
-                y += 34.0;
-                painter.text(Pos2::new(cx, y), Align2::CENTER_CENTER, tx.restarting, FontId::proportional(13.0), MUTED);
-                y += 26.0;
-                painter.text(Pos2::new(cx, y), Align2::CENTER_CENTER, self.version_line(), FontId::proportional(11.5), FAINT);
+                gradient_title(&painter, Pos2::new(CX, title_y), tx.done, 46.0);
+                painter.text(Pos2::new(CX, sub_y), Align2::CENTER_CENTER, tx.restarting, FontId::proportional(14.0), MUTED);
+                painter.text(
+                    Pos2::new(CX, sub_y + 24.0),
+                    Align2::CENTER_CENTER,
+                    self.version_line(),
+                    FontId::proportional(12.5),
+                    FAINT,
+                );
+                progress_bar(&painter, Rect::from_center_size(Pos2::new(CX, 352.0), Vec2::new(300.0, 6.0)), 1.0, t);
                 // Luma opens a moment after the moon is full
                 if self.finished_at.is_some_and(|f| now - f > 1.9) && self.shot.is_none() {
                     self.quit(&ctx);
                 }
             }
             Stage::Done => {
-                title_text(&painter, cx, y, tx.done, 36.0);
-                y += 34.0;
+                gradient_title(&painter, Pos2::new(CX, title_y), tx.done, 46.0);
                 let sub = if self.existing.is_some() { tx.updated_sub } else { tx.done_sub };
-                painter.text(Pos2::new(cx, y), Align2::CENTER_CENTER, sub, FontId::proportional(13.0), MUTED);
-                y += 26.0;
+                painter.text(Pos2::new(CX, sub_y), Align2::CENTER_CENTER, sub, FontId::proportional(14.0), MUTED);
                 if self.default_browser && self.existing.is_none() {
-                    painter.text(Pos2::new(cx, y), Align2::CENTER_CENTER, tx.default_hint, FontId::proportional(11.5), FAINT);
+                    note_card(&painter, Pos2::new(CX, 370.0), tx.default_hint, 1.0);
                 }
-                if big_button(ui, &painter, Pos2::new(cx, 556.0), tx.open, t, "open") || enter {
+                if big_button(ui, &painter, Pos2::new(CX, BUTTON_Y - 30.0), tx.open, t, "open") || enter {
                     if self.shot.is_none() {
                         install::launch(&self.dir);
                     }
                     self.quit(&ctx);
                 }
-                if text_link(ui, &painter, Pos2::new(cx, 604.0), tx.close, "close2") {
+                if text_link(ui, &painter, Pos2::new(CX, BUTTON_Y + 26.0), tx.close, "close2") {
                     self.quit(&ctx);
                 }
             }
             Stage::Failed(msg) => {
-                title_text(&painter, cx, y, "Hm.", 36.0);
-                y += 30.0;
-                let g = centered(&painter, &msg, 13.0, DANGER, 280.0);
+                gradient_title(&painter, Pos2::new(CX, title_y), "Hm.", 46.0);
+                let g = centered(&painter, &msg, 13.5, DANGER, 380.0);
                 let h = g.size().y;
-                painter.galley(Pos2::new(cx, y), g, DANGER);
-                y += h + 50.0;
-                if big_button(ui, &painter, Pos2::new(cx, y.max(570.0)), tx.retry, t, "retry") || enter {
+                let card = Rect::from_center_size(Pos2::new(CX, 300.0 + h / 2.0 + 14.0), Vec2::new(420.0, h + 28.0));
+                draw_card(&painter, card);
+                painter.galley(Pos2::new(CX, card.min.y + 14.0), g, DANGER);
+                if big_button(ui, &painter, Pos2::new(CX, BUTTON_Y), tx.retry, t, "retry") || enter {
                     self.start(now);
                 }
             }
@@ -548,6 +626,12 @@ impl eframe::App for Setup {
 
         self.screenshot(&ctx);
     }
+}
+
+enum Row {
+    Toggle(&'static str, &'static str),
+    Folder,
+    Note(&'static str),
 }
 
 impl Setup {
@@ -573,16 +657,32 @@ impl Setup {
     }
 }
 
-fn title_text(painter: &egui::Painter, cx: f32, y: f32, s: &str, size: f32) {
-    // a faint violet glow under the title
-    painter.text(
-        Pos2::new(cx, y + 2.0),
-        Align2::CENTER_CENTER,
-        s,
-        FontId::proportional(size),
-        alpha(VIOLET, 0.45),
-    );
-    painter.text(Pos2::new(cx, y), Align2::CENTER_CENTER, s, FontId::proportional(size), INK);
+/// A title in moonlight, white fading into lavender – like the clock on
+/// Luma's new tab page.
+fn gradient_title(painter: &egui::Painter, c: Pos2, s: &str, size: f32) {
+    let galley = painter.layout_no_wrap(s.to_string(), semi(size), Color32::WHITE);
+    let pos = c - galley.size() / 2.0;
+    let tex = painter.ctx().fonts(|f| f.font_image_size());
+    let uv = Vec2::new(1.0 / tex[0] as f32, 1.0 / tex[1] as f32);
+    let (x0, w) = (pos.x, galley.size().x.max(1.0));
+    let mut mesh = egui::epaint::Mesh::with_texture(egui::TextureId::default());
+    for row in &galley.rows {
+        let base = mesh.vertices.len() as u32;
+        let off = pos.to_vec2() + row.pos.to_vec2();
+        for v in &row.visuals.mesh.vertices {
+            let p = v.pos + off;
+            let k = ((p.x - x0) / w).clamp(0.0, 1.0);
+            let col = lerp_color(MOON_100, LAV_400, k * k * 0.9 + k * 0.1);
+            let a = v.color.a() as f32 / 255.0;
+            mesh.vertices.push(egui::epaint::Vertex {
+                pos: p,
+                uv: Pos2::new(v.uv.x * uv.x, v.uv.y * uv.y),
+                color: alpha(col, a),
+            });
+        }
+        mesh.indices.extend(row.visuals.mesh.indices.iter().map(|i| i + base));
+    }
+    painter.add(egui::Shape::mesh(mesh));
 }
 
 /// Wrapped text whose lines are centred on the position it is drawn at.
@@ -592,16 +692,55 @@ fn centered(painter: &egui::Painter, s: &str, size: f32, color: Color32, width: 
     painter.layout_job(job)
 }
 
-/// A four-pointed star.
-fn sparkle(painter: &egui::Painter, c: Pos2, r: f32, color: Color32) {
-    let pts: Vec<Pos2> = (0..8)
-        .map(|i| {
-            let a = i as f32 * std::f32::consts::FRAC_PI_4 - std::f32::consts::FRAC_PI_2;
-            c + Vec2::angled(a) * if i % 2 == 0 { r } else { r * 0.28 }
-        })
-        .collect();
-    for i in (0..8).step_by(2) {
-        painter.add(egui::Shape::convex_polygon(vec![c, pts[(i + 7) % 8], pts[i], pts[i + 1]], color, Stroke::NONE));
+/// A small crescent, like Luma's moon icon.
+fn crescent(painter: &egui::Painter, c: Pos2, r: f32, color: Color32, bg: Color32) {
+    painter.circle_filled(c, r, color);
+    painter.circle_filled(c + Vec2::new(r * 0.5, -r * 0.4), r * 0.85, bg);
+}
+
+/// A rounded note with the moon icon, like the "Make default" card on the new tab page.
+fn note_card(painter: &egui::Painter, c: Pos2, s: &str, fade: f32) {
+    let g = painter.layout(s.to_string(), FontId::proportional(13.5), alpha(INK, 0.92 * fade), 360.0);
+    let size = Vec2::new(g.size().x + 64.0, g.size().y.max(18.0) + 26.0);
+    let r = Rect::from_center_size(c, size);
+    painter.rect_filled(r, CornerRadius::same(14), alpha(Color32::from_rgb(30, 24, 70), 0.62 * fade.max(0.3)));
+    painter.rect_stroke(r, CornerRadius::same(14), Stroke::new(1.0, alpha(LAV_400, 0.18)), egui::StrokeKind::Inside);
+    crescent(
+        painter,
+        Pos2::new(r.min.x + 24.0, c.y),
+        7.0,
+        alpha(LAV_300, fade),
+        Color32::from_rgb(25, 20, 56),
+    );
+    painter.galley(Pos2::new(r.min.x + 44.0, c.y - g.size().y / 2.0), g, INK);
+}
+
+/// A thin bar in Luma's orbit colours with the mint satellite at its head.
+fn progress_bar(painter: &egui::Painter, r: Rect, k: f32, t: f32) {
+    let k = k.clamp(0.0, 1.0);
+    painter.rect_filled(r, CornerRadius::same(3), alpha(LAV_400, 0.12));
+    let fill = Rect::from_min_size(r.min, Vec2::new(r.width() * k, r.height()));
+    if fill.width() > 0.5 {
+        let n = 48;
+        for i in 0..n {
+            let (a, b) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+            if a > k {
+                break;
+            }
+            let seg = Rect::from_min_max(Pos2::new(r.min.x + r.width() * a, r.min.y), Pos2::new(r.min.x + r.width() * b.min(k), r.max.y));
+            let cr = if i == 0 {
+                CornerRadius { nw: 3, sw: 3, ne: 0, se: 0 }
+            } else {
+                CornerRadius::ZERO
+            };
+            painter.rect_filled(seg, cr, orbit_color(a));
+        }
+        let head = Pos2::new(fill.max.x, r.center().y);
+        let pulse = 0.7 + 0.3 * (t * 4.0).sin();
+        for i in 0..6 {
+            painter.circle_filled(head, 3.0 + i as f32 * 2.0, alpha(MINT_400, 0.06 * pulse));
+        }
+        painter.circle_filled(head, 4.5, MINT_400);
     }
 }
 
@@ -614,35 +753,57 @@ fn shorten(s: &str, max: usize) -> String {
     }
 }
 
-/// A switch with its label, centred as one row. Its knob is a little moon:
-/// new when off, full when on.
-fn toggle(ui: &mut egui::Ui, painter: &egui::Painter, y: f32, label: &str, on: &mut bool, id: &str) {
-    let font = FontId::proportional(13.5);
-    let g = painter.layout_no_wrap(label.to_string(), font, INK);
-    let sw = Vec2::new(40.0, 22.0);
-    let total = sw.x + 12.0 + g.size().x;
-    let x0 = CENTER.x - total / 2.0;
-    let sr = Rect::from_min_size(Pos2::new(x0, y - sw.y / 2.0), sw);
-    let row = Rect::from_min_max(sr.min, Pos2::new(x0 + total, sr.max.y)).expand(4.0);
+/// A settings row: the label on the left, Luma's switch on the right.
+fn toggle_row(ui: &mut egui::Ui, painter: &egui::Painter, r: Rect, label: &str, on: &mut bool, id: &str) {
     let resp = ui
-        .interact(row, egui::Id::new(id), Sense::click())
+        .interact(r, egui::Id::new(id), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     if resp.clicked() {
         *on = !*on;
     }
-    let k = ui.ctx().animate_bool_with_time(egui::Id::new((id, "anim")), *on, 0.35);
-    painter.rect_filled(sr, CornerRadius::same(11), lerp_color(LINE, VIOLET, k));
-    let knob = Pos2::new(sr.min.x + 11.0 + (sw.x - 22.0) * k, sr.center().y);
     if resp.hovered() {
-        painter.circle_filled(knob, 10.5, alpha(LAV_300, 0.18));
+        painter.rect_filled(r.shrink(3.0), CornerRadius::same(12), alpha(LAV_400, 0.05));
     }
-    draw_moon(painter, knob, 8.0, k);
-    painter.galley(Pos2::new(sr.max.x + 12.0, y - g.size().y / 2.0), g, INK);
+    painter.text(
+        r.left_center() + Vec2::new(20.0, 0.0),
+        Align2::LEFT_CENTER,
+        label,
+        FontId::proportional(14.5),
+        INK,
+    );
+    let k = ui.ctx().animate_bool_with_time(egui::Id::new((id, "anim")), *on, 0.2);
+    let sw = Rect::from_center_size(Pos2::new(r.max.x - 20.0 - 18.0, r.center().y), Vec2::new(36.0, 20.0));
+    painter.rect_filled(sw, CornerRadius::same(10), lerp_color(alpha(LAV_400, 0.14), LAV_300, k));
+    painter.rect_stroke(
+        sw,
+        CornerRadius::same(10),
+        Stroke::new(1.0, alpha(LAV_400, 0.3 * (1.0 - k))),
+        egui::StrokeKind::Inside,
+    );
+    let knob = Pos2::new(sw.min.x + 10.0 + 16.0 * k, sw.center().y);
+    painter.circle_filled(knob, 7.0, lerp_color(Color32::from_rgb(170, 164, 190), NIGHT_900, k));
 }
 
-/// The main pill button: moonlight with a breathing glow.
+/// A small secondary button, like the segments in Luma's settings.
+fn chip(ui: &mut egui::Ui, painter: &egui::Painter, right_center: Pos2, label: &str, id: &str) -> bool {
+    let g = painter.layout_no_wrap(label.to_string(), FontId::proportional(13.0), INK);
+    let r = Rect::from_min_max(
+        Pos2::new(right_center.x - g.size().x - 28.0, right_center.y - 15.0),
+        Pos2::new(right_center.x, right_center.y + 15.0),
+    );
+    let resp = ui
+        .interact(r, egui::Id::new(id), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    painter.rect_filled(r, CornerRadius::same(9), alpha(LAV_400, if resp.hovered() { 0.2 } else { 0.1 }));
+    painter.rect_stroke(r, CornerRadius::same(9), Stroke::new(1.0, alpha(LAV_400, 0.25)), egui::StrokeKind::Inside);
+    painter.galley(r.center() - g.size() / 2.0, g, INK);
+    resp.clicked()
+}
+
+/// The main button: Luma's lavender pill with a soft glow beneath it.
 fn big_button(ui: &mut egui::Ui, painter: &egui::Painter, c: Pos2, label: &str, t: f32, id: &str) -> bool {
-    let size = Vec2::new(232.0, 48.0);
+    let g = painter.layout_no_wrap(label.to_string(), semi(15.5), BUTTON_TEXT);
+    let size = Vec2::new((g.size().x + 64.0).max(200.0), 46.0);
     let r = Rect::from_center_size(c, size);
     let resp = ui
         .interact(r, egui::Id::new(id), Sense::click())
@@ -650,24 +811,23 @@ fn big_button(ui: &mut egui::Ui, painter: &egui::Painter, c: Pos2, label: &str, 
     let hov = ui.ctx().animate_bool(egui::Id::new((id, "hover")), resp.hovered());
     let breathe = 0.5 + 0.5 * (t * 2.0).sin();
     for i in 0..10 {
-        let g = 2.0 + i as f32 * 2.2;
+        let e = 2.0 + i as f32 * 2.0;
         painter.rect_filled(
-            r.expand(g),
-            CornerRadius::same((24.0 + g) as u8),
-            alpha(LAV_400, (0.02 + 0.014 * breathe + 0.03 * hov) * (1.0 - i as f32 / 10.0)),
+            r.expand(e).translate(Vec2::new(0.0, 6.0)),
+            CornerRadius::same((23.0 + e) as u8),
+            alpha(LAV_400, (0.015 + 0.012 * breathe + 0.025 * hov) * (1.0 - i as f32 / 10.0)),
         );
     }
-    let r = r.expand(hov * 2.0);
-    painter.rect_filled(r, CornerRadius::same(26), lerp_color(LAV_400, LAV_300, hov));
-    // light on the upper half
-    let top = Rect::from_min_max(r.min + Vec2::new(10.0, 3.0), Pos2::new(r.max.x - 10.0, r.center().y));
-    painter.rect_filled(top, CornerRadius::same(18), alpha(Color32::WHITE, 0.18 + 0.08 * hov));
-    painter.text(r.center(), Align2::CENTER_CENTER, label, FontId::proportional(17.0), BUTTON_TEXT);
+    let r = r.expand(hov * 1.5);
+    painter.rect_filled(r, CornerRadius::same(23), lerp_color(LAV_400, LAV_300, 0.35 + 0.65 * hov));
+    let top = Rect::from_min_max(r.min + Vec2::new(14.0, 2.0), Pos2::new(r.max.x - 14.0, r.center().y));
+    painter.rect_filled(top, CornerRadius::same(16), alpha(Color32::WHITE, 0.07 + 0.05 * hov));
+    painter.galley(r.center() - g.size() / 2.0, g, BUTTON_TEXT);
     resp.clicked()
 }
 
 fn text_link(ui: &mut egui::Ui, painter: &egui::Painter, c: Pos2, label: &str, id: &str) -> bool {
-    let g = painter.layout_no_wrap(label.to_string(), FontId::proportional(13.0), MUTED);
+    let g = painter.layout_no_wrap(label.to_string(), FontId::proportional(13.5), MUTED);
     let r = Rect::from_center_size(c, g.size());
     let resp = ui
         .interact(r.expand(6.0), egui::Id::new(id), Sense::click())

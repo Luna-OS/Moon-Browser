@@ -19,11 +19,17 @@ import { compareVersions } from "@shared/extensions";
 import { chosenCustomDns, hostResolverConfig } from "@shared/dns";
 import { resolveEngine, type SearchEngine } from "@shared/engines";
 import { isInternalUrl } from "@shared/internal";
-import { INTERNAL_EVENT_CHANNEL, PAGE_GESTURE_CHANNEL, type InternalEvent } from "@shared/ipc";
+import {
+  INTERNAL_EVENT_CHANNEL,
+  PAGE_GESTURE_CHANNEL,
+  TIKTOK_THEME_CHANNEL,
+  type InternalEvent,
+} from "@shared/ipc";
 import { memoryBudgetKB, tabsToSleepForMemory } from "@shared/memory-saver";
 import { mergeSettings } from "@shared/settings";
 import { shortcutFor, type ShortcutCommand } from "@shared/shortcuts";
 import { protectionSiteOf } from "@shared/sites";
+import { isTikTok, isTikTokTheme, tiktokPrefs } from "@shared/tiktok";
 import type { ClearDataOptions, ResolvedTheme, Settings } from "@shared/types";
 import { acceptLanguages, cleanUserAgent } from "@shared/useragent";
 import { Adblocker } from "./adblock";
@@ -219,6 +225,13 @@ export class Browser {
     ipcMain.on(PAGE_GESTURE_CHANNEL, (event) =>
       this.tabFor(event.sender.id)?.markGesture(event.senderFrame?.origin ?? null),
     );
+    // MoonTok's switcher on a TikTok page: the theme for all of TikTok.
+    ipcMain.on(TIKTOK_THEME_CHANNEL, (event, theme: unknown) => {
+      const tab = this.tabFor(event.sender.id);
+      if (!tab || !isTikTok(event.sender.getURL()) || !isTikTokTheme(theme)) return;
+      if (this.settings.tiktokMod && this.settings.tiktokTheme !== theme)
+        this.updateSettings({ tiktokTheme: theme });
+    });
     this.permissions.listen();
     this.adblock.registerCosmeticHandlers((event, url) => {
       const tab = this.tabFor(event.sender.id);
@@ -552,6 +565,13 @@ export class Browser {
     }
     if (before.adblockAnnoyances !== after.adblockAnnoyances) this.adblock.listsChanged();
     if (before.aiMcpServer !== after.aiMcpServer) void this.mcp.apply();
+    // MoonTok: every TikTok tab takes the change at once, without a reload.
+    if (
+      before.tiktokMod !== after.tiktokMod ||
+      JSON.stringify(tiktokPrefs(before)) !== JSON.stringify(tiktokPrefs(after))
+    ) {
+      for (const tab of this.allTabs()) tab.applyTikTok();
+    }
     if (
       before.secureDns !== after.secureDns ||
       JSON.stringify(before.customDns) !== JSON.stringify(after.customDns)

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { formatNumber, timeAgo } from "@shared/format";
 import { SLEEP_CHOICES } from "@shared/settings";
 import { shortcutHint } from "@shared/shortcuts";
+import { TIKTOK_THEME_LABELS, TIKTOK_THEMES } from "@shared/tiktok";
 import type {
   AdblockStatus,
   ImportableProfile,
@@ -18,6 +19,7 @@ import {
   InfoIcon,
   KeyIcon,
   MoonIcon,
+  PlayIcon,
   SearchIcon,
   ShieldIcon,
   SparkleIcon,
@@ -33,6 +35,7 @@ import { UpdateRow } from "./UpdateRow";
 
 const SECTIONS: { id: string; label: string; icon: ReactNode }[] = [
   { id: "appearance", label: "Appearance", icon: <MoonIcon /> },
+  { id: "tiktok", label: "TikTok", icon: <PlayIcon size={15} /> },
   { id: "search", label: "Search", icon: <SearchIcon size={16} /> },
   { id: "ai", label: "Luma AI", icon: <SparkleIcon /> },
   { id: "passwords", label: "Passwords", icon: <KeyIcon /> },
@@ -224,6 +227,88 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
             checked={s.perplexityLook}
             onChange={(v) => set({ perplexityLook: v })}
           />
+        </Card>
+
+        <Card
+          id="tiktok"
+          title="TikTok"
+          description="MoonTok changes only how TikTok looks and how light it runs: sign-in, For You, Following, search, likes, comments, sharing, messages, profiles, upload and Live all work as before."
+        >
+          <Toggle
+            label="MoonTok"
+            hint="Luma's mod for tiktok.com. Changes apply at once, also to open TikTok tabs."
+            checked={s.tiktokMod}
+            onChange={(v) => set({ tiktokMod: v })}
+          />
+          {s.tiktokMod && (
+            <>
+              <Row
+                label="Theme"
+                hint="Moon is MoonTube's night; Original keeps TikTok's look with the performance fixes. The moon at the bottom left of TikTok switches it too."
+              >
+                <Segmented
+                  label="TikTok theme"
+                  value={s.tiktokTheme}
+                  onChange={(theme) => set({ tiktokTheme: theme })}
+                  options={TIKTOK_THEMES.map((id) => ({
+                    value: id,
+                    label: TIKTOK_THEME_LABELS[id],
+                  }))}
+                />
+              </Row>
+              <Toggle
+                label="Calm motion"
+                hint="No transitions, animations or blur — less work for the graphics card."
+                checked={s.tiktokCalm}
+                onChange={(v) => set({ tiktokCalm: v })}
+              />
+              <Toggle
+                label="Hide “Get the app”"
+                hint="Its buttons and pop-ups."
+                checked={s.tiktokHideApp}
+                onChange={(v) => set({ tiktokHideApp: v })}
+              />
+              <Toggle
+                label="Hide banners"
+                checked={s.tiktokHideBanners}
+                onChange={(v) => set({ tiktokHideBanners: v })}
+              />
+              <Toggle
+                label="Hide coin promotions"
+                hint="“Get coins” in the sidebar and top bar. Live's gifts stay."
+                checked={s.tiktokHideCoins}
+                onChange={(v) => set({ tiktokHideCoins: v })}
+              />
+              <Toggle
+                label="Hide sidebar suggestions"
+                hint="Suggested accounts and the footer of links."
+                checked={s.tiktokHideSuggestions}
+                onChange={(v) => set({ tiktokHideSuggestions: v })}
+              />
+              <Toggle
+                label="Desktop layout"
+                hint="The video larger and in the middle, the comments beside it."
+                checked={s.tiktokWide}
+                onChange={(v) => set({ tiktokWide: v })}
+              />
+              <Toggle
+                label="Keyboard shortcuts"
+                hint="↑ ↓ previous and next video, L like, M mute, C comments."
+                checked={s.tiktokShortcuts}
+                onChange={(v) => set({ tiktokShortcuts: v })}
+              />
+              <Row
+                label="Video on the graphics card"
+                hint={
+                  !s.hardwareAcceleration
+                    ? "Off: hardware acceleration is switched off (System)."
+                    : info.videoDecode.startsWith("enabled")
+                      ? "On: videos are decoded by the graphics card. Videos far out of view are paused and let go of their memory."
+                      : `Not available here now (${info.videoDecode || "unknown"}): videos are decoded by the processor.`
+                }
+              />
+            </>
+          )}
         </Card>
 
         <Card

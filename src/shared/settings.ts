@@ -13,6 +13,7 @@ import {
 } from "./ai";
 import { sanitizeCustomDns, sanitizeDnsSetting } from "./dns";
 import { isValidCustomSearchUrl, SEARCH_ENGINES } from "./engines";
+import { TIKTOK_THEMES } from "./tiktok";
 import type { SearchEngineId, Settings } from "./types";
 
 export const SLEEP_CHOICES = [5, 10, 15, 30, 60, 120, 240] as const;
@@ -59,6 +60,15 @@ export function defaultSettings(platform: string): Settings {
     webgpuEverywhere: false,
     perplexityLook: true,
     youtubeLook: false,
+    tiktokMod: true,
+    tiktokTheme: "moon",
+    tiktokCalm: true,
+    tiktokHideApp: true,
+    tiktokHideBanners: true,
+    tiktokHideCoins: true,
+    tiktokHideSuggestions: true,
+    tiktokWide: true,
+    tiktokShortcuts: true,
     showAiButton: true,
     aiAssistant: DEFAULT_ASSISTANT_ID,
     aiAssistants: [],
@@ -162,6 +172,15 @@ export function sanitizeSettings(input: unknown, platform: string): Settings {
     webgpuEverywhere: bool(raw.webgpuEverywhere, d.webgpuEverywhere),
     perplexityLook: bool(raw.perplexityLook, d.perplexityLook),
     youtubeLook: bool(raw.youtubeLook, d.youtubeLook),
+    tiktokMod: bool(raw.tiktokMod, d.tiktokMod),
+    tiktokTheme: oneOf(raw.tiktokTheme, TIKTOK_THEMES, d.tiktokTheme),
+    tiktokCalm: bool(raw.tiktokCalm, d.tiktokCalm),
+    tiktokHideApp: bool(raw.tiktokHideApp, d.tiktokHideApp),
+    tiktokHideBanners: bool(raw.tiktokHideBanners, d.tiktokHideBanners),
+    tiktokHideCoins: bool(raw.tiktokHideCoins, d.tiktokHideCoins),
+    tiktokHideSuggestions: bool(raw.tiktokHideSuggestions, d.tiktokHideSuggestions),
+    tiktokWide: bool(raw.tiktokWide, d.tiktokWide),
+    tiktokShortcuts: bool(raw.tiktokShortcuts, d.tiktokShortcuts),
     showAiButton: bool(raw.showAiButton, d.showAiButton),
     // An assistant that was removed (or never existed) gives way to Claude.
     aiAssistant: defaultAssistant(

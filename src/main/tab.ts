@@ -9,11 +9,14 @@ import { isInternalUrl, isNewTabUrl, NEWTAB_URL } from "@shared/internal";
 import { displayUrl } from "@shared/display";
 import { shortcutFor } from "@shared/shortcuts";
 import { isEmbedAdPopup, originOf } from "@shared/sites";
+import { isTikTok, tiktokPrefs } from "@shared/tiktok";
 import type { SecurityState, TabError, TabInfo } from "@shared/types";
 import { showPageMenu } from "./context-menu";
 import { axoScript } from "./perplexity/axo";
 import { isPerplexity, PERPLEXITY_CSS } from "./perplexity/theme";
 import { MAX_FAVICON_LENGTH, type SavedTab } from "./profile";
+import { tiktokScript } from "./tiktok/page";
+import { TIKTOK_CSS } from "./tiktok/theme";
 import type { MoonWindow } from "./window";
 import { youtubeLook } from "./youtube/theme";
 
@@ -89,6 +92,8 @@ function isOpenable(url: string, from: string): boolean {
 
 /** The isolated world Axo runs in, apart from the page's own scripts. */
 const AXO_WORLD = 1077;
+/** The isolated world MoonTok's page script runs in (src/main/tiktok/page.ts). */
+const TIKTOK_WORLD = 1078;
 
 export class Tab {
   private static nextId = 1;
@@ -182,6 +187,28 @@ export class Tab {
       this.browser.settings.webrtcProtection ? "default_public_interface_only" : "default",
     );
     this.wire(wc);
+  }
+
+  /** MoonTok's CSS is in this tab's page (it is, once per document). */
+  private tiktokCss = false;
+
+  /**
+   * MoonTok on a TikTok page: its CSS once, and the page script with the
+   * settings now — or, with MoonTok off, the script told to step back.
+   */
+  applyTikTok(): void {
+    const wc = this.contents;
+    if (!wc || wc.isDestroyed() || !isTikTok(wc.getURL())) return;
+    const s = this.browser.settings;
+    if (!s.tiktokMod && !this.tiktokCss) return;
+    if (s.tiktokMod && !this.tiktokCss) {
+      this.tiktokCss = true;
+      void wc.insertCSS(TIKTOK_CSS, { cssOrigin: "author" }).catch(() => undefined);
+    }
+    const prefs = s.tiktokMod ? tiktokPrefs(s) : null;
+    void wc
+      .executeJavaScriptInIsolatedWorld(TIKTOK_WORLD, [{ code: tiktokScript(prefs) }])
+      .catch(() => undefined);
   }
 
   /**
@@ -573,6 +600,13 @@ export class Tab {
       const css = youtubeLook(wc.getURL());
       if (!css) return;
       void wc.insertCSS(css, { cssOrigin: "author" }).catch(() => undefined);
+    });
+    // MoonTok: TikTok with Luma's themes, lighter videos and shortcuts
+    // (Settings → TikTok). The page script switches the CSS by attributes,
+    // so a change of the settings applies at once (applyTikTok).
+    wc.on("dom-ready", () => {
+      this.tiktokCss = false;
+      this.applyTikTok();
     });
     wc.on("did-navigate-in-page", (_event, url, isMainFrame) => {
       if (!isMainFrame) return;
