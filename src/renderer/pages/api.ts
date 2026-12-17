@@ -42,6 +42,8 @@ export interface SettingsInfo {
   restartNeeded: boolean;
   /** Chromium's WebGPU status now ("enabled", "unavailable_software", …). */
   webgpu: string;
+  /** Chromium's status of video decoding on the graphics card ("enabled", …). */
+  videoDecode: string;
 }
 
 export interface NewTabInfo {

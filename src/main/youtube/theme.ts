@@ -55,19 +55,19 @@ const PREMIUM_SPARKLE = svg(
 );
 
 /** The lavender of the played part, darkest where it starts. */
-const TRAIL = "linear-gradient(90deg, #7f6fe0 0%, #9d8ff5 45%, #b9aefb 80%, #d6cffd 100%)";
+export const TRAIL = "linear-gradient(90deg, #7f6fe0 0%, #9d8ff5 45%, #b9aefb 80%, #d6cffd 100%)";
 
 /**
  * The moon: a grey-silver disc lit from the upper left, with a few faint
  * craters, inside a white halo that fades into lavender.
  */
-const MOON_FACE = `
+export const MOON_FACE = `
   radial-gradient(circle at 63% 36%, rgb(122 118 146 / 0.55) 0 10%, transparent 15%),
   radial-gradient(circle at 38% 64%, rgb(122 118 146 / 0.45) 0 12%, transparent 17%),
   radial-gradient(circle at 70% 70%, rgb(122 118 146 / 0.35) 0 7%, transparent 11%),
   radial-gradient(circle at 34% 30%, #f7f6fb 0%, #dcdae6 38%, #b4b1c4 78%, #9895ab 100%)
 `;
-const MOON_GLOW = `
+export const MOON_GLOW = `
   0 0 0 1px rgb(255 255 255 / 0.9),
   0 0 4px 1px rgb(255 255 255 / 0.75),
   0 0 10px 3px rgb(214 207 253 / 0.5)
@@ -216,7 +216,7 @@ html:root[dark] ytd-topbar-logo-renderer > #country-code {
 `;
 
 /** A few stars, for a top bar. */
-const STARS = `
+export const STARS = `
   radial-gradient(1.5px 1.5px at 8% 30%, rgb(255 255 255 / 0.7), transparent),
   radial-gradient(1px 1px at 19% 72%, rgb(214 207 253 / 0.8), transparent),
   radial-gradient(1.5px 1.5px at 34% 22%, rgb(255 255 255 / 0.5), transparent),
@@ -228,7 +228,7 @@ const STARS = `
 /** The night behind a top bar, a shade lighter at the top. */
 const TOP_BAR_NIGHT = "linear-gradient(180deg, #141030, #0d0a23)";
 /** The stars in the top bar, over the night. */
-const TOP_BAR_STARS = `${STARS}, ${TOP_BAR_NIGHT}`;
+export const TOP_BAR_STARS = `${STARS}, ${TOP_BAR_NIGHT}`;
 
 /** Moon's night palette in place of YouTube's dark greys and blue. */
 const DARK = `

@@ -324,6 +324,9 @@ export const PASSWORD_FILL_CHANNEL = "moon:passwords-fill";
  */
 export const PAGE_GESTURE_CHANNEL = "moon:page-gesture";
 
+/** MoonTok's switcher on a TikTok page picked a theme (the web preload sends it). */
+export const TIKTOK_THEME_CHANNEL = "moon:tiktok-theme";
+
 /** The web preload tells of a sign-in: { username, password } (password "" for a name-only step). */
 export const PASSWORD_SUBMIT_CHANNEL = "moon:passwords-submit";
 

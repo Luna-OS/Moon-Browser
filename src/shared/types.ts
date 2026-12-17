@@ -8,6 +8,7 @@ import type { CustomDnsServer, DnsSetting } from "./dns";
 import type { SiteAccessEntry } from "./extensions";
 import type { PasswordPrompt } from "./passwords";
 import type { TabGroupInfo } from "./tab-groups";
+import type { TikTokTheme } from "./tiktok";
 
 export type ThemeChoice = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
@@ -96,6 +97,20 @@ export interface Settings {
   perplexityLook: boolean;
   /** YouTube and YouTube Music in Moon's night-sky look, with a moon on the progress bar. */
   youtubeLook: boolean;
+  /** MoonTok: TikTok with Luma's mod (the theme and the choices below). */
+  tiktokMod: boolean;
+  /** MoonTok's theme; "original" keeps TikTok's own, with the performance fixes. */
+  tiktokTheme: TikTokTheme;
+  /** MoonTok: no transitions, animations or blur. */
+  tiktokCalm: boolean;
+  tiktokHideApp: boolean;
+  tiktokHideBanners: boolean;
+  tiktokHideCoins: boolean;
+  tiktokHideSuggestions: boolean;
+  /** MoonTok: a larger video in the middle, comments beside it. */
+  tiktokWide: boolean;
+  /** MoonTok: ↑/↓, L, M and C on TikTok. */
+  tiktokShortcuts: boolean;
   /** The Luma AI button in the toolbar. */
   showAiButton: boolean;
   /** The assistant the button opens: a built-in one's ID or one of `aiAssistants`. */

@@ -15,14 +15,18 @@
  *   navigator.permissions "prompt", where Electron says "denied".
  * - Saved passwords are filled into sign-in forms, and new ones offered
  *   for saving (passwords.ts).
+ * - On TikTok, the theme picked in MoonTok's switcher goes to Luma's
+ *   settings (src/main/tiktok/page.ts).
  */
 import { contextBridge, ipcRenderer } from "electron";
 import { completeChromeObject } from "@shared/chrome-object";
+import { PICK_ATTRIBUTE, PICK_EVENT } from "@shared/tiktok";
 import { installPasswords } from "./passwords";
 import {
   PAGE_DIALOG_CHANNEL,
   PAGE_GESTURE_CHANNEL,
   PERMISSION_STATE_CHANNEL,
+  TIKTOK_THEME_CHANNEL,
   type PageDialogKind,
   type PageDialogReply,
   type PermissionState,
@@ -169,4 +173,22 @@ if (isolated && typeof window !== "undefined" && window !== window.top) {
   };
   for (const type of ["pointerdown", "keydown", "touchstart"])
     window.addEventListener(type, report, { capture: true, passive: true });
+}
+
+/**
+ * MoonTok's switcher runs in an isolated world of its own, without Luma's
+ * IPC: it puts the theme on <html> and fires an event, and this hands it on.
+ * Main checks that the tab is on TikTok and that the theme is one of
+ * MoonTok's — a page that fired it itself could only pick a theme.
+ */
+if (
+  isolated &&
+  typeof window !== "undefined" &&
+  window === window.top &&
+  /(^|\.)tiktok\.com$/i.test(location.hostname)
+) {
+  document.addEventListener(PICK_EVENT, () => {
+    const theme = document.documentElement.getAttribute(PICK_ATTRIBUTE);
+    if (theme) ipcRenderer.send(TIKTOK_THEME_CHANNEL, theme);
+  });
 }

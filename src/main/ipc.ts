@@ -470,6 +470,7 @@ function internalWindowMethods(browser: Browser): Record<WindowMethod, WindowHan
       // Not in Electron's type of it, but there.
       webgpu:
         (app.getGPUFeatureStatus() as unknown as Record<string, string | undefined>).webgpu ?? "",
+      videoDecode: app.getGPUFeatureStatus().video_decode ?? "",
     }),
     "ai.keyStatus": () => browser.aiKey.status(),
     "ai.setKey": (_win, key) => {

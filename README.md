@@ -91,6 +91,25 @@ and their place as the default browser.
   and says it — the answer becomes its speech bubble — and follows you through the conversation
 - **YouTube in Luma's look** (optional, *Settings → Appearance*) — the night sky on YouTube and YouTube Music, a
   glowing moon on the progress bar and a sparkle on the volume slider
+- **MoonTok, Luma's TikTok mod** (*Settings → TikTok*). It changes only how tiktok.com looks
+  and how light it runs. Sign-in, For You, Following, search, likes, comments, sharing,
+  messages, profiles, upload and Live all work as before.
+  - Four themes on CSS variables:
+    - *Moon*: MoonTube's night and lavender.
+    - *AMOLED*: pure black.
+    - *Clean Light*.
+    - *Original*: TikTok's own look, with the fixes still on.
+  - You pick the theme in the settings or with the moon at the bottom left of TikTok. It
+    applies at once, without a reload.
+  - Videos far out of view are paused.
+  - Optional fixes, each on its own switch:
+    - no animations or blur
+    - hide "Get the app" and its pop-ups
+    - hide banners
+    - hide coin promotions
+    - hide sidebar suggestions
+    - a desktop layout with the comments beside the video
+  - Shortcuts: ↑/↓ next or previous video, L like, M mute, C comments.
 - **Netflix, Disney+, Prime Video and Spotify** play: protected (DRM) content works with
   Google's Widevine module, through castLabs' Electron for Content Security. *Settings → System*
   switches it off, as well as hardware acceleration
