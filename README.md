@@ -212,8 +212,9 @@ published on the [Releases](https://github.com/Luna-OS/Moon-Browser/releases) pa
 default browser; see [android/README.md](android/README.md). An iPhone and iPad version is in
 [ios/](ios/README.md).
 
-- **Windows:** run **Luma Setup** (`luma-<version>-setup-x64.exe`) — a round night sky in
-  which the moon waxes from new to full while Luma installs, in German, English, Spanish or
+- **Windows:** run **Luma Setup** (`luma-<version>-setup-x64.exe`) — in Luma's own look
+  (the night sky of the new tab page, cards and switches as in its settings), the moon waxes
+  from new to full and Luma's satellite travels once around its orbit while Luma installs, in German, English, Spanish or
   French. It installs for your user account, needs no administrator rights, lets you choose
   the folder, a desktop shortcut and whether Luma should become your default browser, and
   updates an installed Luma in place. Underneath it runs the classic installer
