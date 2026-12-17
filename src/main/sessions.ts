@@ -129,7 +129,7 @@ export function configureBrowsingSession(browser: Browser, ses: Session, isPriva
       }
 
       // A pop-up on its way (through redirects) to an ad: it goes away.
-      if (tab.popupOpener && tab.shieldBlocksPopup(url, tab.popupOpener)) {
+      if (tab.popupOpener && tab.shieldBlocksPopup(url, tab.popupOpener, tab.popupFrame)) {
         const opener = tab.openerId !== null ? tab.window.tab(tab.openerId) : undefined;
         opener?.countBlocked();
         callback({ cancel: true });

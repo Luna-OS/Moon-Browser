@@ -70,7 +70,7 @@ export const FILTER_LISTS: readonly FilterList[] = [
  * Luma's own fixes, after the lists. Bump the version when they
  * change: cached engines without them are then rebuilt at once.
  */
-export const MOON_FIXES_ID = "moon-fixes:4";
+export const MOON_FIXES_ID = "moon-fixes:5";
 export const MOON_FIXES = [
   // Netflix's player stops with error NSES-UHX when its own logging requests
   // fail. uBlock Origin blocks them but fakes their success with a scriptlet
@@ -80,6 +80,10 @@ export const MOON_FIXES = [
   "@@||netflix.com/ichnaea/log$xhr,ping,other",
   "@@||ichnaea.netflix.com^$xhr,ping,other",
   "@@||netflix.com/msl/playapi/cadmium/logblob/$xhr,ping,other",
+  // DDoS-Guard's browser check (in front of video hosts such as VOE, which
+  // AniWorld and others embed) never finishes when EasyPrivacy blocks its
+  // requests: "Checking your browser …" forever.
+  "@@||check.ddos-guard.net^$third-party",
 ].join("\n");
 
 /** Redirect resources and scriptlets (uBlock Origin's resources). */

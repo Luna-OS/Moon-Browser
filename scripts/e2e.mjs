@@ -79,6 +79,14 @@ const PAGES = {
     onclick="setTimeout(() => window.open('/pay-window', 'pay', 'width=500,height=500'), 300)">Pay</button></body>`,
   "/pay-window": `<!doctype html><title>Payment window</title><body><h1>Paying…</h1>
     <script>setTimeout(() => window.opener?.parent.postMessage("paid", "*"), 300);</script></body>`,
+  // A video page with a player from another site, whose play button opens an
+  // ad on a third site (as video hosts embedded on streaming sites do), and
+  // whose own link opens the player's site.
+  "/watch": `<!doctype html><title>Watch page</title><body style="margin:0">
+    <iframe id="player" src="PROVIDER/player" width="600" height="300" style="border:0"></iframe></body>`,
+  "/player": `<!doctype html><body style="margin:0">
+    <button id="play" style="width:600px;height:150px" onclick="window.open('http://win-big.example/')">Play</button>
+    <button id="own" style="width:600px;height:150px" onclick="window.open('/second')">Own</button></body>`,
   // A sign-in form: sending it goes on to the next page, as sign-ins do.
   "/login": `<!doctype html><title>Login page</title><body style="font:16px sans-serif;padding:2rem">
     <form id="form" onsubmit="location.href='/second';return false">
@@ -2222,6 +2230,42 @@ try {
           );
     },
   );
+
+  await check("Luma Shield stops an embedded player's ad pop-up, not its own link", async () => {
+    await goTo(`${base}/watch`);
+    const page = await waitFor(
+      () => app.windows().find((p) => p.url() === `${base}/watch`),
+      "the watch page",
+    );
+    const frame = await waitFor(
+      () => page.frames().find((f) => f.url().endsWith("/player")),
+      "the player's frame",
+    );
+    await frame.waitForSelector("#own");
+    const box = await page.locator("#player").boundingBox();
+    // Real clicks in the player: "Play" opens the ad, "Own" its own page.
+    await page.mouse.click(box.x + 300, box.y + 75);
+    await new Promise((r) => setTimeout(r, 800));
+    await page.mouse.click(box.x + 300, box.y + 225);
+    await waitFor(
+      async () => (await tabs()).some((t) => t.title === "Second page"),
+      "the player's own pop-up",
+    );
+    await new Promise((r) => setTimeout(r, 1000));
+    const open = await tabs();
+    if (open.some((t) => t.url.includes("win-big.example")))
+      throw new Error(`the ad pop-up opened: ${JSON.stringify(open.map((t) => t.url))}`);
+    for (const t of open)
+      if (t.title === "Second page")
+        await app.evaluate(
+          ({ webContents }, url) =>
+            webContents
+              .getAllWebContents()
+              .find((w) => w.getURL() === url)
+              ?.close(),
+          t.url,
+        );
+  });
 
   await check("a sign-in's password is offered for saving, then filled in", async () => {
     const inLogin = (code) =>
