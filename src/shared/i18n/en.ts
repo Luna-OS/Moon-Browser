@@ -700,4 +700,8 @@ export const EN: readonly string[] = [
   "Video calls keep working; only your address inside your network stays private.",
   "Clean Light",
   "Original",
+  "Support Luma",
+  "Luma is free, without ads or accounts. If you like it, you can buy Luna a coffee.",
+  "Support on Ko-fi",
+  "or on Linux",
 ];

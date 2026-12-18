@@ -305,6 +305,12 @@ export const ExternalIcon = ({ size = 14 }: P) => (
   </Svg>
 );
 
+export const CoffeeIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9zM16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 2v3M12 2v3" />
+  </Svg>
+);
+
 export const CameraIcon = ({ size = 15 }: P) => (
   <Svg size={size}>
     <rect x="3" y="6" width="13" height="12" rx="2" />

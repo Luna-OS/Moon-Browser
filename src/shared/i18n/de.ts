@@ -696,4 +696,8 @@ export default `
 693|Videoanrufe funktionieren weiter; nur deine Adresse in deinem Netzwerk bleibt privat.
 694|Clean Light
 695|Original
+696|Luma unterstützen
+697|Luma ist kostenlos, ohne Werbung und ohne Konto. Wenn es dir gefällt, kannst du Luna einen Kaffee spendieren.
+698|Auf Ko-fi unterstützen
+699|oder unter Linux
 `;

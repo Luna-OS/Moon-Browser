@@ -14,6 +14,7 @@ import type {
 } from "@shared/types";
 import {
   BoltIcon,
+  CoffeeIcon,
   DownloadIcon,
   FolderIcon,
   GlobeIcon,
@@ -742,6 +743,23 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
             checked={s.autoUpdate}
             onChange={(v) => set({ autoUpdate: v })}
           />
+        </Card>
+
+        <Card
+          id="support"
+          title="Support Luma"
+          description="Luma is free, without ads or accounts. If you like it, you can buy Luna a coffee."
+        >
+          <Row label="Ko-fi" hint={<span translate="no">ko-fi.com/devluna</span>}>
+            <a
+              href="https://ko-fi.com/devluna"
+              target="_blank"
+              rel="noreferrer"
+              className="mb-btn mb-btn-primary inline-flex items-center gap-2 no-underline"
+            >
+              <CoffeeIcon /> Support on Ko-fi
+            </a>
+          </Row>
         </Card>
       </div>
     </div>
