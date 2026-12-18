@@ -14,6 +14,7 @@ import {
   SplitIcon,
   UpdateIcon,
 } from "@theme/icons";
+import { translatePage } from "@theme/translate";
 import { useDocumentTheme } from "@theme/useTheme";
 import { AddressBar } from "./AddressBar";
 import { FindBar, PasswordBar, PromptBar } from "./Bars";
@@ -40,6 +41,10 @@ import { TabStrip } from "./TabStrip";
 export function App() {
   const state = useWindowState();
   useDocumentTheme(state?.theme, state?.private);
+  const language = state?.language;
+  useEffect(() => {
+    if (language) translatePage(language);
+  }, [language]);
   if (!state) return <div className="h-full bg-(--mb-frame)" />;
   return <Browser state={state} />;
 }

@@ -653,7 +653,9 @@ export function DownloadsPanel({ state, onClose }: { state: WindowState; onClose
             onClick={() => run({ type: "download", id: d.id, action: "open" })}
             title={d.state === "completed" ? "Open" : d.filename}
           >
-            <div className="truncate text-[0.8125rem]">{d.filename}</div>
+            <div className="truncate text-[0.8125rem]" translate="no">
+              {d.filename}
+            </div>
             {d.state === "progressing" && d.total > 0 && (
               <div className="mb-meter my-1">
                 <span style={{ width: `${Math.min(100, (d.received / d.total) * 100)}%` }} />

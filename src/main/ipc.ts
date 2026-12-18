@@ -465,6 +465,7 @@ function internalWindowMethods(browser: Browser): Record<WindowMethod, WindowHan
     "settings.get": () => ({
       settings: browser.settings,
       theme: browser.resolvedTheme(),
+      language: browser.language(),
       platform: process.platform,
       restartNeeded: engineSettingsChanged(browser.startedWith, browser.settings),
       // Not in Electron's type of it, but there.

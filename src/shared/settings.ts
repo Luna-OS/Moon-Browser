@@ -13,6 +13,7 @@ import {
 } from "./ai";
 import { sanitizeCustomDns, sanitizeDnsSetting } from "./dns";
 import { isValidCustomSearchUrl, SEARCH_ENGINES } from "./engines";
+import { isLanguageSetting } from "./i18n";
 import { TIKTOK_THEMES } from "./tiktok";
 import type { SearchEngineId, Settings } from "./types";
 
@@ -21,6 +22,7 @@ export const SLEEP_CHOICES = [5, 10, 15, 30, 60, 120, 240] as const;
 export function defaultSettings(platform: string): Settings {
   return {
     theme: "dark",
+    language: "auto",
     searchEngine: "perplexity",
     customSearchUrl: "",
     bangs: true,
@@ -133,6 +135,7 @@ export function sanitizeSettings(input: unknown, platform: string): Settings {
 
   return {
     theme: oneOf(raw.theme, ["dark", "light", "system"] as const, d.theme),
+    language: isLanguageSetting(raw.language) ? raw.language : d.language,
     searchEngine,
     customSearchUrl,
     bangs: bool(raw.bangs, d.bangs),

@@ -125,7 +125,7 @@ export function BookmarksPage() {
                 aria-current={f.id === here ? "page" : undefined}
                 onClick={() => setFolder(f.id)}
               >
-                {f.title}
+                <span translate="no">{f.title}</span>
               </button>
             </span>
           ))}
@@ -162,7 +162,9 @@ export function BookmarksPage() {
                       <span className="text-(--mb-accent)">
                         <FolderIcon size={16} />
                       </span>
-                      <span className="truncate font-medium">{b.title}</span>
+                      <span className="truncate font-medium" translate="no">
+                        {b.title}
+                      </span>
                       <span className="text-xs text-(--mb-text-faint)">
                         {childrenOf(all, b.id).length}
                       </span>

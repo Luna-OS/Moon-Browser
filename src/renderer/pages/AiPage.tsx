@@ -327,10 +327,14 @@ function Chat({ state, onSetKey }: { state: AiChatState; onSetKey: () => void })
 function Item({ item, onSetKey }: { item: AiChatItem; onSetKey: () => void }) {
   switch (item.kind) {
     case "user":
-      return <div className="mb-ai-user">{item.text}</div>;
+      return (
+        <div className="mb-ai-user" translate="no">
+          {item.text}
+        </div>
+      );
     case "assistant":
       return (
-        <div className="mb-ai-text">
+        <div className="mb-ai-text" translate="no">
           <Markdown source={item.text} />
         </div>
       );

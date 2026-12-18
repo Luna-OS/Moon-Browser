@@ -226,7 +226,7 @@ function ExtensionCard({ ext, developer }: { ext: ExtensionInfo; developer: bool
                 className={`m-0 truncate text-[0.95rem] font-semibold ${ext.enabled ? "" : "text-(--mb-text-muted)"}`}
                 title={ext.name}
               >
-                {ext.name}
+                <span translate="no">{ext.name}</span>
               </h2>
               {ext.version && (
                 <span className="shrink-0 text-xs text-(--mb-text-faint)">{ext.version}</span>

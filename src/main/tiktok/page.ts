@@ -9,10 +9,8 @@
  *   `__moonTok.update(prefs)` (from Luma, when the settings change) applies
  *   them at once. For a dark or light theme it sets TikTok's own colour
  *   scheme attributes to match, which TikTok's fixed colours follow too.
- * - Performance: videos far out of view are paused; one out of view for a
- *   while gives up its decoder and buffer (a plain address only, never a
- *   stream a player feeds, so TikTok can always play it again) and gets it
- *   back before it comes into view.
+ * - Performance: videos far out of view are paused (never unloaded: TikTok's
+ *   player would show an error when one comes back).
  * - The DOM is watched by one MutationObserver whose callback only marks
  *   the page dirty; the work runs at most every 400 ms, and never in a loop
  *   of its own (its changes are made with the observer's records ignored).
@@ -109,57 +107,24 @@ function moonTokPage(
     renderSwitcher();
   };
 
-  // ---- videos out of view: paused, and after a while without a decoder ----
+  // ---- videos out of view: paused ----
+  // Only paused, never unloaded: TikTok's player owns the element, and a
+  // source taken away under it ends in "We're having trouble playing this
+  // video" when it comes back into view.
 
-  const FREE_AFTER = 20_000;
-  const outOfView = new Map<HTMLVideoElement, number>();
   const watched = new WeakSet<HTMLVideoElement>();
   const onLive = () => location.pathname.includes("/live");
   const views = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
+        if (e.isIntersecting) continue;
         const v = e.target as HTMLVideoElement;
-        if (e.isIntersecting) {
-          outOfView.delete(v);
-          restore(v);
-        } else {
-          outOfView.set(v, Date.now());
-          if (prefs && !v.paused && document.pictureInPictureElement !== v && !onLive()) v.pause();
-        }
+        if (prefs && !v.paused && document.pictureInPictureElement !== v && !onLive()) v.pause();
       }
     },
     // "Far" is more than a screen away: the next video is already near.
     { rootMargin: "100% 0px" },
   );
-  const restore = (v: HTMLVideoElement) => {
-    const src = v.dataset.moontokSrc;
-    if (!src) return;
-    delete v.dataset.moontokSrc;
-    if (v.getAttribute("src")) return; // TikTok gave it a new one
-    const at = Number(v.dataset.moontokTime || 0);
-    delete v.dataset.moontokTime;
-    v.setAttribute("src", src);
-    if (at > 0) v.addEventListener("loadedmetadata", () => (v.currentTime = at), { once: true });
-    v.load();
-  };
-  const freeIdle = () => {
-    const now = Date.now();
-    for (const [v, since] of outOfView) {
-      if (!v.isConnected) {
-        outOfView.delete(v);
-        continue;
-      }
-      const src = v.getAttribute("src") || "";
-      // Only a plain address: a stream fed by a player (blob:) can't be
-      // given back once released.
-      if (now - since < FREE_AFTER || !v.paused || !/^https:/i.test(src) || onLive()) continue;
-      v.dataset.moontokSrc = src;
-      v.dataset.moontokTime = String(v.currentTime || 0);
-      v.removeAttribute("src");
-      v.load(); // releases the decoder and the buffer
-      outOfView.delete(v);
-    }
-  };
   const videos = document.getElementsByTagName("video");
 
   // ---- "Get the app" pop-ups: hidden once found (CSS can't read text) ----
@@ -211,7 +176,6 @@ function moonTokPage(
       watched.add(v);
       views.observe(v);
     }
-    freeIdle();
     if (prefs.hideApp) sweepAppPrompts();
     if (prefs.wide) markComments();
     if (!host.isConnected) document.documentElement.append(host);
@@ -430,10 +394,6 @@ function moonTokPage(
     update(next) {
       prefs = next;
       apply();
-      if (!prefs) {
-        for (const v of Array.from(videos)) restore(v);
-        outOfView.clear();
-      }
       schedule();
     },
   };

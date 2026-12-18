@@ -14,6 +14,7 @@ import { installAppMenu } from "./app-menu";
 import { Browser } from "./browser";
 import { cookiesEncrypted, moveCookieStore } from "./cookie-store";
 import { applyEngineSettings, prepareProtectedContent } from "./engine-settings";
+import { localizeNativeUi } from "./i18n";
 import { registerIpc } from "./ipc";
 import { registerSchemes } from "./protocol";
 
@@ -25,6 +26,7 @@ if (process.env.MOON_BROWSER_PROFILE)
 if (process.platform === "win32") app.setAppUserModelId("io.lunaos.moonbrowser");
 
 registerSchemes();
+localizeNativeUi();
 // Every renderer — the UI, internal pages and web pages — runs sandboxed
 // (each also asks for it in its webPreferences). Only an explicit
 // --no-sandbox, as containers and CI machines running as root need it,
@@ -84,6 +86,8 @@ if (!app.requestSingleInstanceLock()) {
   // as events, not on the command line — the first ones before the browser
   // is ready, so they wait for it.
   const launched = new LaunchQueue();
+  /** The browser has opened its windows (restored or new). */
+  let started = false;
   app.on("open-url", (event, url) => {
     event.preventDefault();
     launched.add(url);
@@ -95,6 +99,13 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on("second-instance", (_event, argv) => {
     const urls = urlsFromArgv(argv);
+    // Started again while this one still starts up (Luma Setup opening it
+    // after an update, a double click): links wait for the restored tabs,
+    // and a plain start adds nothing — the restore opens the window.
+    if (!started) {
+      for (const url of urls) launched.add(url);
+      return;
+    }
     if (urls.length) browser.openExternalUrls(urls);
     else if (browser.windows.size === 0) browser.createWindow({});
     else {
@@ -123,7 +134,6 @@ if (!app.requestSingleInstanceLock()) {
 
   // macOS: a click on the Dock icon with every window closed opens a new
   // one — once the browser has started, which opens its own.
-  let started = false;
   app.on("activate", () => {
     if (started && browser.windows.size === 0) browser.createWindow({});
   });

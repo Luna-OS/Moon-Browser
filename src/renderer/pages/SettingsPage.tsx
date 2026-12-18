@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { formatNumber, timeAgo } from "@shared/format";
+import { isLanguageSetting, LANGUAGES } from "@shared/i18n";
 import { SLEEP_CHOICES } from "@shared/settings";
 import { shortcutHint } from "@shared/shortcuts";
 import { TIKTOK_THEME_LABELS, TIKTOK_THEMES } from "@shared/tiktok";
@@ -180,6 +181,23 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
               ]}
             />
           </Row>
+          <Row label="Language" hint="The language of menus, settings and Luma's own pages.">
+            <select
+              className="mb-input w-56"
+              aria-label="Language"
+              value={s.language}
+              onChange={(e) => {
+                if (isLanguageSetting(e.target.value)) set({ language: e.target.value });
+              }}
+            >
+              <option value="auto">System language</option>
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code} translate="no">
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </Row>
           <Toggle
             label="Show home button"
             checked={s.showHomeButton}
@@ -303,7 +321,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
                   !s.hardwareAcceleration
                     ? "Off: hardware acceleration is switched off (System)."
                     : info.videoDecode.startsWith("enabled")
-                      ? "On: videos are decoded by the graphics card. Videos far out of view are paused and let go of their memory."
+                      ? "On: videos are decoded by the graphics card. Videos far out of view are paused."
                       : `Not available here now (${info.videoDecode || "unknown"}): videos are decoded by the processor.`
                 }
               />

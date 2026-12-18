@@ -58,6 +58,9 @@ struct Setup {
     /// Installing an update Luma downloaded (it started this setup).
     upd: Option<Upd>,
     autostart: bool,
+    /// Set by the first `quit`: the window takes a few more frames to
+    /// close, and each must not open Luma again (a second window).
+    leaving: bool,
 }
 
 struct Upd {
@@ -204,6 +207,7 @@ fn main() -> eframe::Result<()> {
                 shot,
                 upd,
                 autostart,
+                leaving: false,
             }))
         }),
     );
@@ -285,7 +289,11 @@ impl Setup {
         }
     }
 
-    fn quit(&self, ctx: &egui::Context) {
+    fn quit(&mut self, ctx: &egui::Context) {
+        if self.leaving {
+            return;
+        }
+        self.leaving = true;
         // after an update, Luma always comes back (also when it failed: the
         // old version is still there, or the error is worth seeing in it)
         if self.upd.is_some() && self.shot.is_none() {
@@ -601,8 +609,10 @@ impl eframe::App for Setup {
                 if self.default_browser && self.existing.is_none() {
                     note_card(&painter, Pos2::new(CX, 370.0), tx.default_hint, 1.0);
                 }
-                if big_button(ui, &painter, Pos2::new(CX, BUTTON_Y - 30.0), tx.open, t, "open") || enter {
-                    if self.shot.is_none() {
+                if (big_button(ui, &painter, Pos2::new(CX, BUTTON_Y - 30.0), tx.open, t, "open") || enter)
+                    && !self.leaving
+                {
+                    if self.shot.is_none() && self.upd.is_none() {
                         install::launch(&self.dir);
                     }
                     self.quit(&ctx);

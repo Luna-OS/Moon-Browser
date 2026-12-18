@@ -130,7 +130,11 @@ function TabView({ tab, group, active, inSplit, look }: TabProps) {
           <Favicon url={tab.url} src={tab.favicon} />
         )}
       </span>
-      {!tab.pinned && <span className="mb-tab-title">{tab.title}</span>}
+      {!tab.pinned && (
+        <span className="mb-tab-title" translate="no">
+          {tab.title}
+        </span>
+      )}
       {!tab.pinned && tab.sleeping && (
         <span className="mb-tab-sleep text-(--mb-text-faint)" title="Asleep to save memory">
           <SleepIcon size={12} />

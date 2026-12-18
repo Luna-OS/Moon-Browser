@@ -2,6 +2,7 @@
  * Typed access to the internal page API (window.moon). The main process
  * decides per page which of these calls are allowed.
  */
+import type { Language } from "@shared/i18n";
 import type { SearchEntry } from "@shared/search-history";
 import { useEffect, useState } from "react";
 import type {
@@ -37,6 +38,8 @@ const m = () => window.moon;
 export interface SettingsInfo {
   settings: Settings;
   theme: ResolvedTheme;
+  /** The interface's language, resolved. */
+  language: Language;
   platform: string;
   /** A setting changed that takes effect after a restart. */
   restartNeeded: boolean;

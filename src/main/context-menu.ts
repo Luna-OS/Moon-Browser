@@ -11,6 +11,7 @@ import {
 } from "electron";
 import { searchUrl } from "@shared/engines";
 import { isInternalUrl } from "@shared/internal";
+import { asIs } from "./i18n";
 import type { Tab } from "./tab";
 
 const trimmed = (text: string, max = 32) => {
@@ -94,10 +95,9 @@ export function showPageMenu(tab: Tab, params: ContextMenuParams): void {
   if (params.isEditable) {
     const suggestions = params.dictionarySuggestions
       .slice(0, 4)
-      .map((word): MenuItemConstructorOptions => ({
-        label: word,
-        click: () => wc.replaceMisspelling(word),
-      }));
+      .map((word): MenuItemConstructorOptions =>
+        asIs({ label: word, click: () => wc.replaceMisspelling(word) }),
+      );
     if (params.misspelledWord) {
       section([
         ...(suggestions.length ? suggestions : [{ label: "No suggestions", enabled: false }]),
