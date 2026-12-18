@@ -667,7 +667,9 @@ export class Browser {
       this.profile.stats.changed();
       if (this.settings.startup !== "restore") this.updateSettings({ startup: "restore" });
     }
-    const afterUpdate = stats.restoreAfterUpdate;
+    // After an update the tabs always come back, also when the new version
+    // was started by hand or by Luma Setup instead of "Restart to update".
+    const afterUpdate = stats.restoreAfterUpdate || this.updatedTo !== null;
     if (afterUpdate) {
       stats.restoreAfterUpdate = false;
       this.profile.stats.changed();
