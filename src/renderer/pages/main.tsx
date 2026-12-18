@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "@theme/tokens.css";
 import { internalPageOf, type InternalPage } from "@shared/internal";
 import { Sky } from "@theme/Sky";
+import { translatePage } from "@theme/translate";
 import { useDocumentTheme } from "@theme/useTheme";
 import { api, useLive } from "./api";
 import { AboutPage } from "./AboutPage";
@@ -28,6 +29,10 @@ const TITLES: Record<InternalPage, string> = {
 function Root({ page }: { page: InternalPage }) {
   const [info] = useLive(api.settings, ["settings"]);
   useDocumentTheme(info?.theme);
+  const language = info?.language;
+  useEffect(() => {
+    if (language) translatePage(language);
+  }, [language]);
   useEffect(() => {
     document.title = TITLES[page];
   }, [page]);

@@ -56,7 +56,9 @@ export function GroupChip({
         <FolderIcon size={15} />
       </span>
       {group.title ? (
-        <span className="truncate">{group.title}</span>
+        <span className="truncate" translate="no">
+          {group.title}
+        </span>
       ) : (
         <span className="mb-group-unnamed truncate">{name}</span>
       )}

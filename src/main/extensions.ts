@@ -67,6 +67,7 @@ import type { TabGroupInfo } from "@shared/tab-groups";
 import type { ExtensionEntry, ExtensionError, ExtensionInfo } from "@shared/types";
 import type { Browser } from "./browser";
 import { Dnr } from "./dnr";
+import { asIs } from "./i18n";
 import { ExtensionProxy } from "./extension-proxy";
 import { ExtensionWebAuthn } from "./extension-webauthn";
 import { ExtensionApis, extensionIdOf, groupInfo } from "./extension-apis";
@@ -1201,7 +1202,7 @@ export class Extensions {
     const entry = this.entry(id);
     if (!entry) return;
     Menu.buildFromTemplate([
-      { label: entry.name, enabled: false },
+      asIs({ label: entry.name, enabled: false }),
       { type: "separator" },
       { label: "Options", enabled: entry.hasOptions, click: () => void this.openOptions(id) },
       {

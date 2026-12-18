@@ -118,7 +118,7 @@ export function BookmarksBar({
             onContextMenu={menu(b.id)}
           >
             <Favicon url={b.url} src={b.favicon} size={14} />
-            <span>{b.title || b.url}</span>
+            <span translate="no">{b.title || b.url}</span>
           </button>
         ),
       )}
@@ -180,7 +180,9 @@ export function BookmarkFolderMenu({
           onClick={() => setPath((p) => p.slice(0, -1))}
         >
           <BackIcon size={14} />
-          <span className="flex-1 truncate">{here.title}</span>
+          <span className="flex-1 truncate" translate="no">
+            {here.title}
+          </span>
         </button>
       )}
       {list?.length === 0 && <p className="mb-folder-empty">This folder is empty.</p>}
@@ -219,7 +221,9 @@ export function BookmarkFolderMenu({
             onContextMenu={menu(b.id)}
           >
             <Favicon url={b.url} src={b.favicon} size={15} />
-            <span className="flex-1 truncate">{b.title || b.url}</span>
+            <span className="flex-1 truncate" translate="no">
+              {b.title || b.url}
+            </span>
           </button>
         ),
       )}

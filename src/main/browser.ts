@@ -3,6 +3,7 @@
  * and the features that span them (settings, session restore, closed tabs,
  * tab sleeping).
  */
+import { resolveLanguage, setLanguage, type Language } from "@shared/i18n";
 import {
   app,
   BrowserWindow,
@@ -170,6 +171,11 @@ export class Browser {
     return app.getPreferredSystemLanguages();
   }
 
+  /** The interface's language: the chosen one, or the system's if Luma speaks it. */
+  language(): Language {
+    return resolveLanguage(this.settings.language, app.getPreferredSystemLanguages());
+  }
+
   resolvedTheme(): ResolvedTheme {
     return nativeTheme.shouldUseDarkColors ? "dark" : "light";
   }
@@ -181,6 +187,7 @@ export class Browser {
   /** Called once the app is ready. */
   async init(): Promise<void> {
     nativeTheme.themeSource = this.settings.theme;
+    setLanguage(this.language());
     nativeTheme.on("updated", () => {
       for (const w of this.windows) w.applyTheme();
       this.notifyInternal("settings");
@@ -552,6 +559,7 @@ export class Browser {
     const after = mergeSettings(before, patch, process.platform);
     this.profile.settings.set(after);
     if (before.theme !== after.theme) nativeTheme.themeSource = after.theme;
+    if (before.language !== after.language) setLanguage(this.language());
     if (before.spellcheck !== after.spellcheck) {
       for (const ses of [this.normalSession, this.privateSes])
         if (ses) applySpellcheck(ses, after.spellcheck);

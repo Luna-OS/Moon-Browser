@@ -153,7 +153,7 @@ function Searches() {
                   className="min-w-0 flex-1 truncate text-sm text-(--mb-text) no-underline hover:underline"
                   title={e.url}
                 >
-                  {e.query}
+                  <span translate="no">{e.query}</span>
                   <span className="ml-2 text-xs text-(--mb-text-faint)">{e.engine}</span>
                 </a>
                 <button
@@ -249,7 +249,7 @@ function VisitedPages() {
                   className="min-w-0 flex-1 truncate text-sm text-(--mb-text) no-underline hover:underline"
                   title={e.url}
                 >
-                  {e.title || e.url}
+                  <span translate="no">{e.title || e.url}</span>
                   <span className="ml-2 text-xs text-(--mb-text-faint)">{shortHost(e.url)}</span>
                 </a>
                 <button

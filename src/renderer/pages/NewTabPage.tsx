@@ -84,7 +84,10 @@ export function NewTabPage({ settings }: { settings: Settings | null }) {
                 >
                   <Favicon url={site.url} src={site.favicon} size={24} />
                 </span>
-                <span className="w-full truncate text-center text-xs text-(--mb-text-muted)">
+                <span
+                  className="w-full truncate text-center text-xs text-(--mb-text-muted)"
+                  translate="no"
+                >
                   {site.title || shortHost(site.url)}
                 </span>
               </a>

@@ -74,6 +74,7 @@ import {
   type TabGroupInfo,
 } from "@shared/tab-groups";
 import { originOf, protectionSiteOf } from "@shared/sites";
+import { asIs } from "./i18n";
 import { asksPermissions } from "./permissions";
 import type {
   BookmarkFolderChoice,
@@ -1401,6 +1402,7 @@ export class MoonWindow {
             }
           : null,
       theme: this.browser.resolvedTheme(),
+      language: this.browser.language(),
       showHomeButton: settings.showHomeButton,
       showBookmarksBar: settings.showBookmarksBar,
       verticalTabs: settings.verticalTabs,
@@ -2315,10 +2317,13 @@ export class MoonWindow {
           visible: this.groups.some((g) => g.id !== tab.groupId),
           submenu: this.groups
             .filter((g) => g.id !== tab.groupId)
-            .map((g) => ({
-              label: g.title || `Unnamed ${g.color} group`,
-              click: () => this.groupTabs([tab], g.id),
-            })),
+            .map((g) => {
+              const item = {
+                label: g.title || `Unnamed ${g.color} group`,
+                click: () => this.groupTabs([tab], g.id),
+              };
+              return g.title ? asIs(item) : item;
+            }),
         },
         { type: "separator" },
         { label: "Reload", click: () => tab.reload() },
@@ -2410,13 +2415,15 @@ export class MoonWindow {
     const inside = entry.isFolder ? descendantsOf(list, id) : new Set<string>();
     const moveTo: MenuItemConstructorOptions[] = folderChoices(list)
       .filter((f) => f.id !== entry.parent && f.id !== id && !(f.id && inside.has(f.id)))
-      .map((f) => ({
-        label: f.path,
-        click: () => {
-          profile.updateBookmark(id, { parent: f.id });
-          this.bookmarksChanged();
-        },
-      }));
+      .map((f) =>
+        asIs({
+          label: f.path,
+          click: () => {
+            profile.updateBookmark(id, { parent: f.id });
+            this.bookmarksChanged();
+          },
+        }),
+      );
     const common: MenuItemConstructorOptions[] = [
       { type: "separator" },
       { label: "Move to", enabled: moveTo.length > 0, submenu: moveTo },

@@ -386,7 +386,7 @@ export function AddressBar({
                   <span className="mb-suggestion-url">{displayUrl(s.url) || s.url}</span>
                 ) : (
                   <>
-                    {s.title}
+                    <span translate="no">{s.title}</span>
                     <span className="text-(--mb-text-faint)"> — </span>
                     <span className="mb-suggestion-url">{displayUrl(s.url)}</span>
                   </>

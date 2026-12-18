@@ -8,6 +8,7 @@ import type { CustomDnsServer, DnsSetting } from "./dns";
 import type { SiteAccessEntry } from "./extensions";
 import type { PasswordPrompt } from "./passwords";
 import type { TabGroupInfo } from "./tab-groups";
+import type { Language, LanguageSetting } from "./i18n";
 import type { TikTokTheme } from "./tiktok";
 
 export type ThemeChoice = "dark" | "light" | "system";
@@ -27,6 +28,8 @@ export type SearchEngineId =
 
 export interface Settings {
   theme: ThemeChoice;
+  /** The interface's language: one Luma speaks, or "auto" for the system's. */
+  language: LanguageSetting;
   searchEngine: SearchEngineId;
   /** Search URL with `%s` for the query, used when `searchEngine` is "custom". */
   customSearchUrl: string;
@@ -336,6 +339,8 @@ export interface WindowState {
    */
   site: { origin: string; permissions: SitePermission[]; blocked: PermissionKind[] } | null;
   theme: ResolvedTheme;
+  /** The interface's language, resolved. */
+  language: Language;
   showHomeButton: boolean;
   showBookmarksBar: boolean;
   /** The tabs are in a bar on the left (see Settings.verticalTabs). */

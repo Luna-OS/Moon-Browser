@@ -61,13 +61,13 @@ export function DownloadsPage() {
                       className="max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left text-sm text-(--mb-text) hover:underline"
                       onClick={() => void api.downloadAction(d.id, "open")}
                     >
-                      {d.filename}
+                      <span translate="no">{d.filename}</span>
                     </button>
                   ) : (
                     <div
                       className={`truncate text-sm ${d.state === "progressing" ? "" : "text-(--mb-text-muted) line-through"}`}
                     >
-                      {d.filename}
+                      <span translate="no">{d.filename}</span>
                     </div>
                   )}
                   {d.state === "progressing" && d.total > 0 && (
