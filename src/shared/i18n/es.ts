@@ -696,4 +696,8 @@ export default `
 693|Las videollamadas siguen funcionando; solo tu dirección dentro de tu red se mantiene privada.
 694|Clean Light
 695|Original
+696|Apoya a Luma
+697|Luma es gratis, sin anuncios ni cuentas. Si te gusta, puedes invitar a Luna a un café.
+698|Apoyar en Ko-fi
+699|o en Linux
 `;

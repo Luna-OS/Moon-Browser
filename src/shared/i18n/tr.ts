@@ -696,4 +696,8 @@ export default `
 693|Görüntülü aramalar çalışmaya devam eder; yalnızca ağınızdaki adresiniz gizli kalır.
 694|Clean Light
 695|Original
+696|Luma'yı destekle
+697|Luma ücretsizdir; reklam ve hesap yoktur. Beğendiysen Luna'ya bir kahve ısmarlayabilirsin.
+698|Ko-fi'de destekle
+699|ya da Linux'ta
 `;

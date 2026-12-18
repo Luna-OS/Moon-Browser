@@ -696,4 +696,8 @@ export default `
 693|视频通话照常工作；只有你在网络内的地址保持私密。
 694|Clean Light
 695|Original
+696|支持 Luma
+697|Luma 免费，没有广告，也无需账号。如果你喜欢它，可以请 Luna 喝杯咖啡。
+698|在 Ko-fi 上支持
+699|或在 Linux 上
 `;
