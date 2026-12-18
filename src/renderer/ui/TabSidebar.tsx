@@ -40,6 +40,7 @@ export function TabSidebar({
       data-collapsed={collapsed || undefined}
       data-right={state.sidebarRight || undefined}
       data-toolbar={toolbar ? "" : undefined}
+      data-window-buttons={windowButtons ?? undefined}
       aria-label="Tabs"
     >
       <div className="mb-sidebar-head" data-window-buttons={windowButtons ?? undefined}>
