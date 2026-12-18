@@ -54,6 +54,13 @@ describe("MoonTok", () => {
     expect(TIKTOK_CSS).not.toMatch(/\[[^\]]*gift/i);
   });
 
+  it("never hides a box that holds the post's video or picture", () => {
+    for (const rule of TIKTOK_CSS.split("}")) {
+      if (!rule.includes("display: none") || !/ambient|blur|banner/i.test(rule)) continue;
+      expect(rule).toContain(":not(:has(video, canvas");
+    }
+  });
+
   it("is on by default and keeps only themes it knows", () => {
     const d = defaultSettings("win32");
     expect(d.tiktokMod).toBe(true);
