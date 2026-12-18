@@ -442,6 +442,15 @@ body {
   width: 264px;
   padding-inline: 0.5rem;
 }
+/* The system's window buttons over the bar's top on the right (Windows,
+   Linux) take about 140px: the bar grows so that back, forward, reload, home
+   and the bar's own button still fit beside them. */
+.mb-sidebar[data-toolbar][data-window-buttons="right"] {
+  width: max(
+    264px,
+    calc(12rem + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))
+  );
+}
 .mb-sidebar[data-collapsed] {
   width: 52px;
 }

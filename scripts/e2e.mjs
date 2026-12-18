@@ -1461,7 +1461,12 @@ try {
     await shot("04-tabs-on-the-left");
     // On the right: the page moves over to the left.
     await ui.evaluate(() => window.moonUI.command({ type: "tabLayout", right: true }));
-    await waitFor(async () => (await page())?.right === width, `${width}px right of the page`);
+    // There the window buttons (Windows, Linux) sit over the bar's top: it
+    // grows by their room, so the page leaves as much as the bar now takes.
+    await waitFor(async () => {
+      const now = Math.round((await bar.boundingBox()).width);
+      return now >= width && (await page())?.right === now;
+    }, "the bar's width right of the page");
     await ui.evaluate(() => window.moonUI.command({ type: "tabLayout", right: false }));
     await waitFor(async () => (await page())?.left === width, "the bar back on the left");
     // Narrowed to its icons: the toolbar goes back to the top, the page grows.
