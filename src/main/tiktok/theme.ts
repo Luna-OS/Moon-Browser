@@ -198,6 +198,10 @@ const TOKENS = [
   ...Object.entries(TUX_TOKENS).map(([name, value]) => `--tux-${name}: ${value} !important;`),
 ].join("\n  ");
 
+/** A post's picture: what hiding clutter must never take along. */
+const MEDIA =
+  'video, canvas, [data-e2e="feed-video"], [class*="-DivVideoPlayerContainer"], [class*="-DivPhotoVideoContainer"]';
+
 /** <html> with a theme on (not "original"). */
 const THEMED = 'html[data-moontok]:not([data-moontok="original"])';
 /** The same, and TikTok's own nested scopes, which redefine its tokens. */
@@ -319,31 +323,21 @@ html[data-moontok-calm] *::after {
   scroll-behavior: auto !important;
   backdrop-filter: none !important;
 }
-/* The blurred glow of the video's colours around it. */
-html[data-moontok-calm] [data-e2e="anchoring-ambient"],
-html[data-moontok-calm] [class*="-DivAmbientLayer"],
-html[data-moontok-calm] [class*="-DivBlurBackground"] {
+/* The blurred glow of the video's colours around it. Never a box that holds
+   the video or picture itself: some layouts put the player in one, and the
+   post would show only its buttons. */
+html[data-moontok-calm] :is([data-e2e="anchoring-ambient"], [class*="-DivAmbientLayer"], [class*="-DivBlurBackground"]):not(:has(${MEDIA})) {
   display: none !important;
 }
 `;
 
 /** The clutter, each kind on its own switch. */
 const HIDE_CSS = `
-html[data-moontok-hide-app] [data-e2e="side-nav-utilities-get-app"],
-html[data-moontok-hide-app] [data-e2e*="get-app" i],
-html[data-moontok-hide-app] [data-e2e*="download-app" i],
-html[data-moontok-hide-app] [class*="-DivDownloadApp"],
-html[data-moontok-hide-app] [class*="-DivGetApp"],
-html[data-moontok-hide-app] [class*="-DivAppPrompt"],
-html[data-moontok-hide-app] [class*="-DivOpenAppBanner"],
-html[data-moontok-hide-app] [data-moontok-app-prompt] {
+html[data-moontok-hide-app] :is([data-e2e="side-nav-utilities-get-app"], [data-e2e*="get-app" i], [data-e2e*="download-app" i], [class*="-DivDownloadApp"], [class*="-DivGetApp"], [class*="-DivAppPrompt"], [class*="-DivOpenAppBanner"], [data-moontok-app-prompt]):not(:has(${MEDIA})) {
   display: none !important;
 }
 
-html[data-moontok-hide-banners] [data-e2e*="banner" i],
-html[data-moontok-hide-banners] [class*="-DivBannerContainer"],
-html[data-moontok-hide-banners] [class*="-DivPromotionBanner"],
-html[data-moontok-hide-banners] [class*="-DivTopBanner"] {
+html[data-moontok-hide-banners] :is([data-e2e*="banner" i], [class*="-DivBannerContainer"], [class*="-DivPromotionBanner"], [class*="-DivTopBanner"]):not(:has(${MEDIA})) {
   display: none !important;
 }
 
