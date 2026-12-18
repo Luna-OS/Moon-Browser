@@ -45,8 +45,7 @@ function localizeOptions(arg: unknown): unknown {
   if (!arg || typeof arg !== "object" || Object.getPrototypeOf(arg) !== Object.prototype)
     return arg;
   const out: Record<string, unknown> = { ...(arg as Record<string, unknown>) };
-  for (const key of TEXT_FIELDS)
-    if (typeof out[key] === "string") out[key] = tr(out[key] as string);
+  for (const key of TEXT_FIELDS) if (typeof out[key] === "string") out[key] = tr(out[key]);
   if (Array.isArray(out.buttons))
     out.buttons = (out.buttons as unknown[]).map((b) => (typeof b === "string" ? tr(b) : b));
   return out;
@@ -60,7 +59,11 @@ export function localizeNativeUi(): void {
   installed = true;
   const build = Menu.buildFromTemplate.bind(Menu);
   Menu.buildFromTemplate = (template) =>
-    build(template.map((item) => (item instanceof MenuItem ? item : localizeItem(item))));
+    build(
+      template.map((item) =>
+        item instanceof MenuItem ? item : localizeItem(item as MenuItemConstructorOptions),
+      ),
+    );
   for (const name of [
     "showOpenDialog",
     "showSaveDialog",

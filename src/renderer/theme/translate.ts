@@ -63,7 +63,8 @@ function attributes(el: Element): void {
     const english = known && known.shown === value ? known.english : value;
     if (skipped(el)) return;
     const shown = translateText(dict, english);
-    if (!sources) sourceAttr.set(el, (sources = new Map()));
+    if (!sources)
+      sourceAttr.set(el, (sources = new Map<string, { english: string; shown: string }>()));
     sources.set(name, { english, shown });
     if (shown !== value) el.setAttribute(name, shown);
   }
