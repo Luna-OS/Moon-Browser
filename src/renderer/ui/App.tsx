@@ -40,6 +40,7 @@ import { keys, onUiEvent, ui, useWindowState } from "./store";
 import { GroupEditor } from "./TabGroups";
 import { TabSidebar } from "./TabSidebar";
 import { TabStrip } from "./TabStrip";
+import { WorkspaceMenu } from "./Workspaces";
 
 export function App() {
   const state = useWindowState();
@@ -180,6 +181,8 @@ function Browser({ state }: { state: WindowState }) {
     state.protection.adblock && !state.protection.siteAllowed && !!state.protection.site;
   // Tabs on the side: the toolbar is the window's title bar.
   const vertical = state.verticalTabs;
+  const openWorkspaces = (anchor: DOMRect) =>
+    setPopover((p) => (p?.kind === "workspaces" ? null : { kind: "workspaces", anchor }));
   const editGroup = (groupId: number, anchor: DOMRect) =>
     setPopover({ kind: "group", anchor, groupId });
 
@@ -446,7 +449,9 @@ function Browser({ state }: { state: WindowState }) {
     >
       {!state.fullscreen && !inBar && (
         <header>
-          {!vertical && <TabStrip state={state} onEditGroup={editGroup} />}
+          {!vertical && (
+            <TabStrip state={state} onEditGroup={editGroup} onWorkspaces={openWorkspaces} />
+          )}
           <div
             className="mb-toolbar"
             data-titlebar={vertical || undefined}
@@ -466,6 +471,7 @@ function Browser({ state }: { state: WindowState }) {
           <TabSidebar
             state={state}
             onEditGroup={editGroup}
+            onWorkspaces={openWorkspaces}
             toolbar={inBar ? { nav, address, actions: buttons } : null}
             windowButtons={
               inBar && (mac ? !right && state.trafficLights : right)
@@ -561,7 +567,19 @@ function Browser({ state }: { state: WindowState }) {
           <AssistantMenu state={state} onClose={closePopover} />
         </Popover>
       )}
+      {popover && popover.kind === "workspaces" && (
+        <Popover
+          anchor={popover.anchor}
+          align="left"
+          width={270}
+          label="Workspaces"
+          onClose={closePopover}
+        >
+          <WorkspaceMenu state={state} onClose={closePopover} />
+        </Popover>
+      )}
       {popover &&
+        popover.kind !== "workspaces" &&
         popover.kind !== "group" &&
         popover.kind !== "bookmarkFolder" &&
         popover.kind !== "bookmark" &&

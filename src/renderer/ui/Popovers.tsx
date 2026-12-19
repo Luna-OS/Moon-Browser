@@ -58,7 +58,8 @@ export type PopoverKind =
   | "bookmarkFolder"
   | "bookmark"
   | "ai"
-  | "site";
+  | "site"
+  | "workspaces";
 
 const run = (cmd: UiCommand) => void ui.command(cmd);
 

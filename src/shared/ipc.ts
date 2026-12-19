@@ -36,6 +36,11 @@ export type UiCommand =
   /** Opens every bookmark directly in a folder. */
   | { type: "openBookmarkFolder"; id: string; disposition: "background" | "window" | "private" }
   | { type: "toggleMute"; tabId: number }
+  /** Workspaces: show one, make one, rename or delete one (see MoonWindow). */
+  | { type: "workspaceSwitch"; id: string }
+  | { type: "workspaceNew" }
+  | { type: "workspaceRename"; id: string }
+  | { type: "workspaceDelete"; id: string }
   /** Reopens one of WindowState.recentlyClosed. */
   | { type: "reopenClosed"; id: number }
   | { type: "respondPrompt"; id: number; allow: boolean; remember: boolean }

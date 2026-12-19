@@ -7,7 +7,7 @@ import type { AiModelId, CustomAssistant } from "./ai";
 import type { CustomDnsServer, DnsSetting } from "./dns";
 import type { SiteAccessEntry } from "./extensions";
 import type { PasswordPrompt } from "./passwords";
-import type { TabGroupInfo } from "./tab-groups";
+import type { GroupColor, TabGroupInfo } from "./tab-groups";
 import type { Language, LanguageSetting } from "./i18n";
 import type { TikTokTheme } from "./tiktok";
 
@@ -395,6 +395,9 @@ export interface WindowState {
   dialog: DialogInfo | null;
   /** Dark websites on (Settings → Appearance), and not off for the active page's site. */
   forceDark: { on: boolean; here: boolean };
+  /** The window's workspaces with how many tabs each has (empty: none made yet). */
+  workspaces: { id: string; name: string; color: GroupColor; tabs: number }[];
+  activeWorkspace: string;
   /** Tabs closed lately, newest first (none in private windows). */
   recentlyClosed: RecentlyClosed[];
 }

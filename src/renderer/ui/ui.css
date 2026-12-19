@@ -1717,3 +1717,56 @@ span.mb-update-pill-quiet .mb-moon-phase {
   animation: mb-dialog-fade 160ms ease-out;
   pointer-events: none;
 }
+
+/* ---- Workspaces (Workspaces.tsx) ---- */
+.mb-workspace-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: center;
+  max-width: 9rem;
+  height: 26px;
+  padding: 0 0.55rem;
+  margin-right: 0.3rem;
+  border: 1px solid var(--mb-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mb-text-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: default;
+  -webkit-app-region: no-drag;
+}
+.mb-workspace-chip:hover {
+  background: var(--mb-hover);
+  color: var(--mb-text);
+}
+.mb-workspace-chip[data-compact] {
+  width: 26px;
+  justify-content: center;
+  padding: 0;
+}
+.mb-workspace-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mb-workspace-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.mb-workspace-row [aria-checked="true"] {
+  background: var(--mb-selected);
+  color: var(--mb-accent);
+  font-weight: 600;
+}
+.mb-workspace-row {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding-right: 0.25rem;
+}

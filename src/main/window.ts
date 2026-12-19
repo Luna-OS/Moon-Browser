@@ -59,13 +59,16 @@ import {
 } from "@shared/ai";
 import { descendantsOf, folderChoices } from "@shared/bookmarks";
 import { type DialogAnswer, DialogQueue, type DialogSpec } from "@shared/dialogs";
+import { t } from "@shared/i18n";
 import { resolveInput } from "@shared/omnibox";
 import { withTimeout } from "@shared/timeout";
+import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { OPENABLE_FILES } from "@shared/files";
 import { TabGhost } from "./tab-ghost";
 import {
   cleanGroupTitle,
+  GROUP_COLORS,
   groupAfterMove,
   nextGroupColor,
   groupDropIndex,
@@ -88,7 +91,7 @@ import { AiChat } from "./ai/chat";
 import { askPage } from "./ai/page-tools";
 import type { Browser } from "./browser";
 import { internalPreload, uiPreload, windowIcon } from "./paths";
-import type { SavedWindow } from "./profile";
+import type { SavedTabs, SavedWindow } from "./profile";
 import { Tab, type TabInit } from "./tab";
 
 /** How long a new window waits for its first frame before it is shown anyway. */
@@ -201,6 +204,14 @@ export class MoonWindow {
   private htmlFullscreen: Tab | null = null;
   /** Tab groups; IDs are unique across windows (extensions see them). */
   groups: TabGroupInfo[] = [];
+  /**
+   * The window's workspaces (none until a second one is made). Only the
+   * active one has live tabs; the others are kept as saved tabs, asleep and
+   * costing no memory, until they are switched to.
+   */
+  workspaces: { id: string; name: string; color: GroupColor }[] = [];
+  activeWorkspace = "";
+  private readonly asideTabs = new Map<string, SavedTabs>();
   private static nextGroupId = 1;
   /** The side panel next to the tabs: an extension's page or an AI assistant. */
   private sidePanel: SidePanel | null = null;
@@ -408,25 +419,13 @@ export class MoonWindow {
 
     // Tabs: a saved window, some addresses, or one new tab.
     if (options.saved) {
-      const groupIds = (options.saved.groups ?? []).map((g) => {
-        const id = MoonWindow.nextGroupId++;
-        this.groups.push({ id, title: g.title, color: g.color, collapsed: g.collapsed });
-        return id;
-      });
-      for (const [i, saved] of options.saved.tabs.entries()) {
-        const tab = new Tab(this, {
-          groupId:
-            saved.group !== undefined && !saved.pinned ? (groupIds[saved.group] ?? null) : null,
-          url: saved.url,
-          title: saved.title,
-          pinned: saved.pinned,
-          sleeping: true,
-          history: saved.entries?.length
-            ? { entries: saved.entries, index: saved.index ?? saved.entries.length - 1 }
-            : null,
-        });
-        this.tabs.push(tab);
-        if (i === options.saved.active) this.activeId = tab.id;
+      this.loadTabs(options.saved);
+      if (!this.isPrivate && options.saved.workspaces?.length) {
+        for (const w of options.saved.workspaces) {
+          this.workspaces.push({ id: w.id, name: w.name, color: w.color });
+          if (w.id !== options.saved.activeWorkspace) this.asideTabs.set(w.id, w);
+        }
+        this.activeWorkspace = options.saved.activeWorkspace ?? this.workspaces[0].id;
       }
     } else if (options.adopt?.moveTo(this)) {
       this.tabs.push(options.adopt);
@@ -457,6 +456,184 @@ export class MoonWindow {
 
   get activeTab(): Tab | undefined {
     return this.tabs.find((t) => t.id === this.activeId);
+  }
+
+  /** Saved tabs and groups become the window's tabs, asleep (session, workspaces). */
+  private loadTabs(saved: SavedTabs): void {
+    const groupIds = (saved.groups ?? []).map((g) => {
+      const id = MoonWindow.nextGroupId++;
+      this.groups.push({ id, title: g.title, color: g.color, collapsed: g.collapsed });
+      return id;
+    });
+    for (const [i, entry] of saved.tabs.entries()) {
+      const tab = new Tab(this, {
+        groupId:
+          entry.group !== undefined && !entry.pinned ? (groupIds[entry.group] ?? null) : null,
+        url: entry.url,
+        title: entry.title,
+        pinned: entry.pinned,
+        sleeping: true,
+        history: entry.entries?.length
+          ? { entries: entry.entries, index: entry.index ?? entry.entries.length - 1 }
+          : null,
+      });
+      this.tabs.push(tab);
+      if (i === saved.active) this.activeId = tab.id;
+    }
+  }
+
+  /** The window's tabs and groups as they would be saved. */
+  private savedTabs(): SavedTabs {
+    const groups = this.groups.filter((g) => this.tabs.some((t) => t.groupId === g.id));
+    return {
+      tabs: this.tabs.map((t) => {
+        const saved = t.saved();
+        const group = groups.findIndex((g) => g.id === t.groupId);
+        return group >= 0 ? { ...saved, group } : saved;
+      }),
+      groups: groups.map((g) => ({ title: g.title, color: g.color, collapsed: g.collapsed })),
+      active: Math.max(
+        0,
+        this.tabs.findIndex((t) => t.id === this.activeId),
+      ),
+    };
+  }
+
+  // ---- Workspaces ----
+
+  /** Shows another workspace: this one's tabs are put aside (saved, asleep). */
+  switchWorkspace(id: string): void {
+    if (this.isPrivate || id === this.activeWorkspace) return;
+    if (!this.workspaces.some((w) => w.id === id)) return;
+    this.asideTabs.set(this.activeWorkspace, this.savedTabs());
+    this.putTabsAside();
+    this.activeWorkspace = id;
+    const next = this.asideTabs.get(id);
+    this.asideTabs.delete(id);
+    if (next?.tabs.length) this.loadTabs(next);
+    else this.tabs.push(new Tab(this, { url: NEWTAB_URL }));
+    if (!this.tab(this.activeId)) this.activeId = this.tabs[0].id;
+    this.dropEmptyGroups();
+    this.activate(this.activeId);
+    this.browser.saveSessionSoon();
+  }
+
+  /** Takes every live tab out of the window, without a trace (switchWorkspace). */
+  private putTabsAside(): void {
+    const old = this.tabs;
+    this.tabs = [];
+    this.groups = [];
+    this.split = null;
+    this.find = null;
+    if (this.htmlFullscreen) this.endHtmlFullscreen();
+    for (const tab of old) tab.discard();
+  }
+
+  /** A new workspace, shown at once; the first one also names the tabs there were. */
+  async newWorkspace(): Promise<void> {
+    if (this.isPrivate) return;
+    const answer = await this.askFull({
+      tone: "calm",
+      glyph: "folder",
+      title: "New workspace",
+      message:
+        "A set of tabs of its own: school, work, games. Switch between them at the top left.",
+      input: { value: "" },
+      buttons: [
+        { label: "Cancel", style: "secondary" },
+        { label: "Create", style: "primary" },
+      ],
+      defaultId: 1,
+      cancelId: 0,
+    });
+    if (answer.response !== 1) return;
+    if (!this.workspaces.length) {
+      this.workspaces.push({ id: randomUUID(), name: t("Main"), color: "blue" });
+      this.activeWorkspace = this.workspaces[0].id;
+    }
+    const used = new Set(this.workspaces.map((w) => w.color));
+    const color = GROUP_COLORS.find((c) => c !== "grey" && !used.has(c)) ?? "grey";
+    const workspace = {
+      id: randomUUID(),
+      name: cleanWorkspaceName(answer.text) || t("Workspace {0}", this.workspaces.length + 1),
+      color,
+    };
+    this.workspaces.push(workspace);
+    this.switchWorkspace(workspace.id);
+  }
+
+  async renameWorkspace(id: string): Promise<void> {
+    const workspace = this.workspaces.find((w) => w.id === id);
+    if (!workspace) return;
+    const answer = await this.askFull({
+      tone: "calm",
+      glyph: "folder",
+      title: "Rename workspace",
+      input: { value: workspace.name },
+      buttons: [
+        { label: "Cancel", style: "secondary" },
+        { label: "Rename", style: "primary" },
+      ],
+      defaultId: 1,
+      cancelId: 0,
+    });
+    const name = cleanWorkspaceName(answer.text);
+    if (answer.response !== 1 || !name) return;
+    workspace.name = name;
+    this.update();
+    this.browser.saveSessionSoon();
+  }
+
+  /** Removes a workspace and its tabs, after asking where there are tabs to lose. */
+  async deleteWorkspace(id: string): Promise<void> {
+    const workspace = this.workspaces.find((w) => w.id === id);
+    if (!workspace || this.workspaces.length < 2) return;
+    const count =
+      id === this.activeWorkspace ? this.tabs.length : (this.asideTabs.get(id)?.tabs.length ?? 0);
+    if (count > 0) {
+      const response = await this.ask({
+        tone: "warning",
+        glyph: "remove",
+        eyebrow: workspace.name,
+        title: "Delete this workspace?",
+        message: `Its ${count} tabs are closed.`,
+        buttons: [
+          { label: "Cancel", style: "secondary" },
+          { label: "Delete", style: "danger" },
+        ],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      if (response !== 1) return;
+    }
+    if (id === this.activeWorkspace) {
+      const other = this.workspaces.find((w) => w.id !== id);
+      if (other) this.switchWorkspace(other.id);
+    }
+    this.asideTabs.delete(id);
+    this.workspaces = this.workspaces.filter((w) => w.id !== id);
+    // One left: no workspaces to choose from any more.
+    if (this.workspaces.length === 1) {
+      this.workspaces = [];
+      this.activeWorkspace = "";
+    }
+    this.update();
+    this.browser.saveSessionSoon();
+  }
+
+  /** Moves a tab into another workspace (kept there asleep). */
+  moveTabToWorkspace(tabId: number, id: string): void {
+    const tab = this.tab(tabId);
+    if (!tab || id === this.activeWorkspace || !this.workspaces.some((w) => w.id === id)) return;
+    const aside = this.asideTabs.get(id) ?? { tabs: [], groups: [], active: 0 };
+    const { group: _group, ...saved } = tab.saved();
+    void _group;
+    aside.tabs.push({ ...saved, pinned: false });
+    this.asideTabs.set(id, aside);
+    if (this.tabs.length === 1) this.openTab();
+    this.removeTab(tab);
+    tab.discard();
+    this.browser.saveSessionSoon();
   }
 
   tab(id: number): Tab | undefined {
@@ -556,7 +733,10 @@ export class MoonWindow {
     // assistant) while a page is in full screen: that ends, or the page
     // would stay over everything, tabs and toolbar included.
     if (this.htmlFullscreen && this.htmlFullscreen !== tab) this.endHtmlFullscreen();
-    for (const t of this.visibleTabs()) t.wake();
+    for (const t of this.visibleTabs()) {
+      t.wake();
+      t.pageInfoForShowing();
+    }
     if (tab.wc) this.browser.extensions.selectTab(tab.wc);
     this.refreshSidePanel();
     if (this.find && this.find.tabId !== tab.id) this.stopFind();
@@ -1438,6 +1618,14 @@ export class MoonWindow {
       groups: this.groups,
       dialog: this.dialogs.current(),
       recentlyClosed: this.isPrivate ? [] : this.browser.recentlyClosed(),
+      workspaces: this.workspaces.map((w) => ({
+        ...w,
+        tabs:
+          w.id === this.activeWorkspace
+            ? this.tabs.length
+            : (this.asideTabs.get(w.id)?.tabs.length ?? 0),
+      })),
+      activeWorkspace: this.activeWorkspace,
       forceDark: {
         on: settings.forceDark,
         here: !!site && !settings.forceDarkExceptions.includes(site),
@@ -1491,20 +1679,22 @@ export class MoonWindow {
   }
 
   saved(): SavedWindow {
-    const groups = this.groups.filter((g) => this.tabs.some((t) => t.groupId === g.id));
+    const current = this.savedTabs();
     return {
-      tabs: this.tabs.map((t) => {
-        const saved = t.saved();
-        const group = groups.findIndex((g) => g.id === t.groupId);
-        return group >= 0 ? { ...saved, group } : saved;
-      }),
-      groups: groups.map((g) => ({ title: g.title, color: g.color, collapsed: g.collapsed })),
-      active: Math.max(
-        0,
-        this.tabs.findIndex((t) => t.id === this.activeId),
-      ),
+      ...current,
       bounds: this.win.getNormalBounds(),
       maximized: this.win.isMaximized(),
+      ...(this.workspaces.length
+        ? {
+            workspaces: this.workspaces.map((w) => ({
+              ...w,
+              ...(w.id === this.activeWorkspace
+                ? { tabs: [], groups: [], active: 0 }
+                : (this.asideTabs.get(w.id) ?? { tabs: [], groups: [], active: 0 })),
+            })),
+            activeWorkspace: this.activeWorkspace,
+          }
+        : {}),
     };
   }
 
@@ -2018,6 +2208,18 @@ export class MoonWindow {
       case "translate":
         if (tab) void this.browser.translate(tab);
         break;
+      case "workspaceSwitch":
+        this.switchWorkspace(cmd.id);
+        break;
+      case "workspaceNew":
+        void this.newWorkspace();
+        break;
+      case "workspaceRename":
+        void this.renameWorkspace(cmd.id);
+        break;
+      case "workspaceDelete":
+        void this.deleteWorkspace(cmd.id);
+        break;
       case "nextTab":
         this.cycle(1);
         break;
@@ -2363,6 +2565,15 @@ export class MoonWindow {
               return g.title ? asIs(item) : item;
             }),
         },
+        {
+          label: "Move to workspace",
+          visible: this.workspaces.length > 1,
+          submenu: this.workspaces
+            .filter((w) => w.id !== this.activeWorkspace)
+            .map((w) =>
+              asIs({ label: w.name, click: () => this.moveTabToWorkspace(tab.id, w.id) }),
+            ),
+        },
         { type: "separator" },
         { label: "Reload", click: () => tab.reload() },
         { label: "Duplicate", click: () => this.openTab({ url: tab.url, index: index + 1 }) },
@@ -2520,4 +2731,9 @@ export class MoonWindow {
       y,
     );
   }
+}
+
+/** A workspace's name as typed: one line, not too long. */
+function cleanWorkspaceName(text: string | null): string {
+  return (text ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
 }

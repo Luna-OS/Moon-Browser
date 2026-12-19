@@ -98,12 +98,26 @@ export interface SavedTab {
   group?: number;
 }
 
-export interface SavedWindow {
+/** Tabs and their groups: a window's, or a workspace's kept aside. */
+export interface SavedTabs {
   tabs: SavedTab[];
   active: number;
   groups?: { title: string; color: GroupColor; collapsed: boolean }[];
+}
+
+/** A workspace of a window: its name and colour, and its tabs while it isn't shown. */
+export interface SavedWorkspace extends SavedTabs {
+  id: string;
+  name: string;
+  color: GroupColor;
+}
+
+export interface SavedWindow extends SavedTabs {
   bounds?: { x: number; y: number; width: number; height: number };
   maximized?: boolean;
+  /** The window's workspaces (none: just its tabs); the active one's tabs are `tabs`. */
+  workspaces?: SavedWorkspace[];
+  activeWorkspace?: string;
 }
 
 export interface SavedSession {
@@ -212,56 +226,91 @@ function parseZoom(raw: unknown): Record<string, number> {
   return out;
 }
 
-function parseSession(raw: unknown): SavedSession {
-  if (!isObj(raw) || !Array.isArray(raw.windows)) return { windows: [] };
-  const windows = raw.windows.filter(isObj).flatMap((w): SavedWindow[] => {
-    if (!Array.isArray(w.tabs)) return [];
-    const tabs = w.tabs.filter(isObj).flatMap((t): SavedTab[] => {
-      const url = str(t.url);
-      if (!/^(https?|file|moon):/i.test(url)) return [];
-      const entries = Array.isArray(t.entries)
-        ? t.entries
-            .filter(isObj)
-            .map((e) => ({ url: str(e.url), title: str(e.title, 512) }))
-            .filter((e) => /^(https?|file|moon):/i.test(e.url))
-            .slice(-50)
-        : undefined;
+/** A window's tabs and groups, or those of one of its workspaces. */
+function parseTabsPart(w: Record<string, unknown>): SavedTabs | null {
+  if (!Array.isArray(w.tabs)) return null;
+  const tabs = w.tabs.filter(isObj).flatMap((t): SavedTab[] => {
+    const url = str(t.url);
+    if (!/^(https?|file|moon):/i.test(url)) return [];
+    const entries = Array.isArray(t.entries)
+      ? t.entries
+          .filter(isObj)
+          .map((e) => ({ url: str(e.url), title: str(e.title, 512) }))
+          .filter((e) => /^(https?|file|moon):/i.test(e.url))
+          .slice(-50)
+      : undefined;
+    return [
+      {
+        url,
+        title: str(t.title, 512),
+        pinned: t.pinned === true,
+        entries,
+        index: entries ? Math.min(entries.length - 1, Math.max(0, num(t.index))) : undefined,
+        group:
+          typeof t.group === "number" && Number.isInteger(t.group) && t.group >= 0
+            ? t.group
+            : undefined,
+      },
+    ];
+  });
+  const groups = Array.isArray(w.groups)
+    ? w.groups
+        .filter(isObj)
+        .slice(0, 100)
+        .map((g) => ({
+          title: cleanGroupTitle(g.title),
+          color: isGroupColor(g.color) ? g.color : ("grey" as const),
+          collapsed: g.collapsed === true,
+        }))
+    : [];
+  return {
+    tabs,
+    groups,
+    active: Math.min(Math.max(0, tabs.length - 1), Math.max(0, num(w.active))),
+  };
+}
+
+function parseWorkspaces(raw: unknown): SavedWorkspace[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  return raw
+    .filter(isObj)
+    .slice(0, 50)
+    .flatMap((w): SavedWorkspace[] => {
+      const id = str(w.id, 64);
+      if (!id || seen.has(id)) return [];
+      seen.add(id);
+      const part = parseTabsPart(w) ?? { tabs: [], groups: [], active: 0 };
       return [
         {
-          url,
-          title: str(t.title, 512),
-          pinned: t.pinned === true,
-          entries,
-          index: entries ? Math.min(entries.length - 1, Math.max(0, num(t.index))) : undefined,
-          group:
-            typeof t.group === "number" && Number.isInteger(t.group) && t.group >= 0
-              ? t.group
-              : undefined,
+          id,
+          name: str(w.name, 60) || "Workspace",
+          color: isGroupColor(w.color) ? w.color : "blue",
+          ...part,
         },
       ];
     });
-    const groups = Array.isArray(w.groups)
-      ? w.groups
-          .filter(isObj)
-          .slice(0, 100)
-          .map((g) => ({
-            title: cleanGroupTitle(g.title),
-            color: isGroupColor(g.color) ? g.color : "grey",
-            collapsed: g.collapsed === true,
-          }))
-      : [];
-    if (!tabs.length) return [];
+}
+
+function parseSession(raw: unknown): SavedSession {
+  if (!isObj(raw) || !Array.isArray(raw.windows)) return { windows: [] };
+  const windows = raw.windows.filter(isObj).flatMap((w): SavedWindow[] => {
+    const part = parseTabsPart(w);
+    if (!part || !part.tabs.length) return [];
+    const workspaces = parseWorkspaces(w.workspaces);
+    const activeWorkspace = str(w.activeWorkspace, 64);
     const b = isObj(w.bounds) ? w.bounds : null;
     return [
       {
-        tabs,
-        active: Math.min(tabs.length - 1, Math.max(0, num(w.active))),
+        ...part,
         bounds:
           b && num(b.width) >= 400 && num(b.height) >= 300
             ? { x: num(b.x), y: num(b.y), width: num(b.width), height: num(b.height) }
             : undefined,
         maximized: w.maximized === true,
-        groups,
+        ...(workspaces.some((x) => x.id === activeWorkspace)
+          ? { workspaces, activeWorkspace }
+          : {}),
       },
     ];
   });

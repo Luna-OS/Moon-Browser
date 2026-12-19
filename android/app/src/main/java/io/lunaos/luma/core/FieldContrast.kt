@@ -36,8 +36,12 @@ object FieldContrast {
   };
   const FIELD = 'input, textarea, [contenteditable=""], [contenteditable="true"]';
   const NOT_TEXT = /^(checkbox|radio|range|color|file|submit|button|image|reset|hidden)$/i;
+  // Checked on every focus (a page may change its look), but typing checks
+  // a field only once: for fields focused before this script was there.
+  const typed = new WeakSet();
   const fix = (el) => {
     if (!el || el.nodeType !== 1 || !el.matches(FIELD)) return;
+    typed.add(el);
     if (el.tagName === "INPUT" && NOT_TEXT.test(el.type || "")) return;
     const style = getComputedStyle(el);
     const fill = parse(style.webkitTextFillColor);
@@ -54,7 +58,7 @@ object FieldContrast {
     el.style.setProperty("caret-color", readable, "important");
   };
   document.addEventListener("focusin", (e) => fix(e.target), true);
-  document.addEventListener("input", (e) => fix(e.target), true);
+  document.addEventListener("input", (e) => typed.has(e.target) || fix(e.target), true);
   if (document.activeElement) fix(document.activeElement);
 })()"""
 }

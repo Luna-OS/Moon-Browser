@@ -764,4 +764,19 @@ export default `
 761|O Luma não tem tradutor próprio: a página abre através do Google Tradutor, por isso o Google vê o endereço e o conteúdo. Páginas que exigem início de sessão podem não ser traduzidas.
 762|Não perguntar de novo
 763|Traduzir
+764|Espaço: {0}
+765|Espaços
+766|Espaços: conjuntos de abas próprios
+767|Conjuntos de abas próprios nesta janela: escola, trabalho, jogos. Os outros dormem e não usam memória.
+768|Mudar o nome de {0}
+769|Eliminar {0}
+770|Eliminar
+771|Novo espaço
+772|Um conjunto de abas próprio: escola, trabalho, jogos. Alterne entre eles no canto superior esquerdo.
+773|Mudar o nome do espaço
+774|Eliminar este espaço?
+775|As suas {0} abas serão fechadas.
+776|Mover para o espaço
+777|Principal
+778|Espaço {0}
 `;

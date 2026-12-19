@@ -356,6 +356,12 @@ export const ContrastIcon = ({ size = 15 }: P) => (
   </Svg>
 );
 
+export const LayersIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 17.5l10 5 10-5" />
+  </Svg>
+);
+
 export const RestoreIcon = ({ size = 15 }: P) => (
   <Svg size={size}>
     <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />
