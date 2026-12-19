@@ -700,4 +700,16 @@ export default `
 697|Luma ücretsizdir; reklam ve hesap yoktur. Beğendiysen Luna'ya bir kahve ısmarlayabilirsin.
 698|Ko-fi'de destekle
 699|ya da Linux'ta
+700|Sekmelerde ara
+701|Komut paleti
+702|Son kapatılanlar
+703|Resim içinde resim
+704|Resim içinde resim: video kendi küçük penceresinde
+705|Açık sekmeler
+706|Geçerli sekme
+707|Komutlar
+708|Açık sekmelerde ara
+709|Sekmelerde, komutlarda, geçmişte ve yer imlerinde ara
+710|Sekmeyi kapat
+711|Sayfada bul
 `;

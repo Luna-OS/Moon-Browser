@@ -44,16 +44,24 @@ fun searchTokens(query: String): List<String> = foldText(query).split(Regex("\\s
  * changes are written shortly after, off the main thread. `file` null keeps
  * it in memory (tests).
  */
-open class JsonListStore<T>(private val file: File?, private val serializer: KSerializer<T>) {
+open class JsonListStore<T>(
+    private val file: File?,
+    private val serializer: KSerializer<T>,
+    /** Keeps the file encrypted (see Sealed.kt); null: plain, as in tests. */
+    private val cipher: StoreCipher? = null,
+) {
     val items: SnapshotStateList<T> = mutableStateListOf()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pending: Job? = null
 
     init {
         val f = file
-        if (f != null && f.exists()) {
-            runCatching { storeJson.decodeFromString(ListSerializer(serializer), f.readText()) }
+        val read = f?.let { SealedFile.read(it, cipher) }
+        if (read != null) {
+            runCatching { storeJson.decodeFromString(ListSerializer(serializer), read.first) }
                 .onSuccess { items.addAll(it) }
+            // Still the plain file of before: written encrypted now.
+            if (read.second) changed()
         }
     }
 
@@ -76,16 +84,11 @@ open class JsonListStore<T>(private val file: File?, private val serializer: KSe
     }
 
     private fun writeNow(f: File, snapshot: List<T>) {
-        runCatching {
-            f.parentFile?.mkdirs()
-            val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(storeJson.encodeToString(ListSerializer(serializer), snapshot))
-            tmp.renameTo(f)
-        }
+        runCatching { SealedFile.write(f, storeJson.encodeToString(ListSerializer(serializer), snapshot), cipher) }
     }
 }
 
-class BookmarkStore(file: File?) : JsonListStore<Bookmark>(file, Bookmark.serializer()) {
+class BookmarkStore(file: File?, cipher: StoreCipher? = null) : JsonListStore<Bookmark>(file, Bookmark.serializer(), cipher) {
     fun isBookmarked(url: String) = items.any { it.url == url }
 
     fun toggle(title: String, url: String, now: Long = System.currentTimeMillis()) {
@@ -107,7 +110,7 @@ class BookmarkStore(file: File?) : JsonListStore<Bookmark>(file, Bookmark.serial
     }
 }
 
-class HistoryStore(file: File?) : JsonListStore<HistoryEntry>(file, HistoryEntry.serializer()) {
+class HistoryStore(file: File?, cipher: StoreCipher? = null) : JsonListStore<HistoryEntry>(file, HistoryEntry.serializer(), cipher) {
     companion object { const val MAX_ENTRIES = 5000 }
 
     /** A visit: the page moves to the top and counts once more. */
@@ -157,7 +160,7 @@ class HistoryStore(file: File?) : JsonListStore<HistoryEntry>(file, HistoryEntry
     }
 }
 
-class SearchHistoryStore(file: File?) : JsonListStore<SearchEntry>(file, SearchEntry.serializer()) {
+class SearchHistoryStore(file: File?, cipher: StoreCipher? = null) : JsonListStore<SearchEntry>(file, SearchEntry.serializer(), cipher) {
     companion object { const val MAX_ENTRIES = 2000 }
 
     /** Records a search. The same query again within a minute only moves up. */

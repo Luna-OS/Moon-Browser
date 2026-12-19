@@ -700,4 +700,16 @@ export default `
 697|Luma jest darmowa, bez reklam i kont. Jeśli ci się podoba, możesz postawić Lunie kawę.
 698|Wesprzyj na Ko-fi
 699|lub w Linuksie
+700|Szukaj kart
+701|Paleta poleceń
+702|Ostatnio zamknięte
+703|Obraz w obrazie
+704|Obraz w obrazie: wideo w małym osobnym oknie
+705|Otwarte karty
+706|Bieżąca karta
+707|Polecenia
+708|Szukaj w otwartych kartach
+709|Szukaj kart, poleceń, historii i zakładek
+710|Zamknij kartę
+711|Znajdź na stronie
 `;

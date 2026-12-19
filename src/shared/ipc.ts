@@ -8,7 +8,7 @@
  *
  * The main process validates every message: who sent it, and what it says.
  */
-import type { ShortcutCommand } from "./shortcuts";
+import type { PaletteMode, ShortcutCommand } from "./shortcuts";
 import type { InternalPage } from "./internal";
 import type { GroupColor } from "./tab-groups";
 import type { PasswordPromptAnswer } from "./passwords";
@@ -36,6 +36,8 @@ export type UiCommand =
   /** Opens every bookmark directly in a folder. */
   | { type: "openBookmarkFolder"; id: string; disposition: "background" | "window" | "private" }
   | { type: "toggleMute"; tabId: number }
+  /** Reopens one of WindowState.recentlyClosed. */
+  | { type: "reopenClosed"; id: number }
   | { type: "respondPrompt"; id: number; allow: boolean; remember: boolean }
   | { type: "respondPassword"; id: number; answer: PasswordPromptAnswer }
   | { type: "answerDialog"; id: number; response: number; text?: string; checked?: boolean }
@@ -99,7 +101,9 @@ export type UiEvent =
   /** Open the name-and-colour editor of a (new) tab group. */
   | { type: "editGroup"; groupId: number }
   /** Open the editor of the page's bookmark (after the star or Ctrl+D). */
-  | { type: "showBookmark" };
+  | { type: "showBookmark" }
+  /** Open the command palette (Ctrl+Shift+P), or its tab search (Ctrl+Shift+E). */
+  | { type: "palette"; mode: PaletteMode };
 
 export interface OverlaySnapshot {
   rect: Rect;

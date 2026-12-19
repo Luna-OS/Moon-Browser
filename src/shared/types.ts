@@ -379,6 +379,14 @@ export interface WindowState {
   groups: TabGroupInfo[];
   /** The question the window asks right now, over everything else. */
   dialog: DialogInfo | null;
+  /** Tabs closed lately, newest first (none in private windows). */
+  recentlyClosed: RecentlyClosed[];
+}
+
+export interface RecentlyClosed {
+  id: number;
+  url: string;
+  title: string;
 }
 
 /** An extension as the toolbar and the extensions menu show it. */

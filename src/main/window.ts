@@ -1432,6 +1432,7 @@ export class MoonWindow {
       },
       groups: this.groups,
       dialog: this.dialogs.current(),
+      recentlyClosed: this.isPrivate ? [] : this.browser.recentlyClosed(),
     };
   }
 
@@ -1979,6 +1980,16 @@ export class MoonWindow {
         break;
       case "reopenClosedTab":
         this.browser.reopenClosedTab(this);
+        break;
+      case "reopenClosed":
+        this.browser.reopenClosedTab(this, cmd.id);
+        break;
+      case "palette":
+        this.win.webContents.focus();
+        this.send({ type: "palette", mode: cmd.mode });
+        break;
+      case "pictureInPicture":
+        void tab?.pictureInPicture();
         break;
       case "nextTab":
         this.cycle(1);

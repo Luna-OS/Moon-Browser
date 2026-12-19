@@ -25,7 +25,7 @@ import type {
   Settings,
 } from "@shared/types";
 import { profilePath } from "./paths";
-import { JsonStore } from "./store";
+import { JsonStore, type StoreCipher } from "./store";
 
 export interface ExtensionPrefs {
   disabled: string[];
@@ -343,6 +343,28 @@ export class Profile {
       unencryptedCookies: isObj(raw) && raw.unencryptedCookies === true,
       lastVersion: isObj(raw) && typeof raw.lastVersion === "string" ? raw.lastVersion : "",
     }));
+  }
+
+  /**
+   * Keeps what tells about the person encrypted from now on: the history,
+   * the bookmarks, the open tabs, the searches, the downloads, the sites'
+   * permissions and zoom levels. Called once the app is ready (the keyring
+   * isn't before). Settings and counters stay plain: they are needed before
+   * that, and say nothing about where anyone went.
+   */
+  seal(cipher: StoreCipher | null): void {
+    for (const store of [
+      this.history,
+      this.bookmarks,
+      this.downloads,
+      this.permissions,
+      this.zoom,
+      this.session,
+      this.searches,
+    ] as JsonStore<unknown>[])
+      store.seal(cipher);
+    this.historyVersion++;
+    this.topSitesCache = null;
   }
 
   flush(): void {

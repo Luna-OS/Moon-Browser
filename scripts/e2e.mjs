@@ -1628,6 +1628,47 @@ try {
     );
   });
 
+  await check("the command palette finds a tab, a closed tab and a command", async () => {
+    const open = (key) => press(key, [MOD, "shift"]);
+    const palette = ui.locator(".mb-palette");
+    const field = palette.locator("input");
+    // A tab to find again, closed: "Recently closed" brings it back.
+    await ui.evaluate(() =>
+      window.moonUI.command({
+        type: "openUrl",
+        url: "moon://downloads",
+        disposition: "foreground",
+      }),
+    );
+    await waitFor(async () => (await ui.locator('[role="tab"]').count()) > 1, "the tab opened");
+    const tabs = await ui.locator('[role="tab"]').count();
+    await press("W", [MOD]);
+    await waitFor(async () => (await ui.locator('[role="tab"]').count()) === tabs - 1, "closed");
+    await open("P");
+    await waitFor(() => palette.count().then((n) => n === 1), "the palette open");
+    await field.fill("downloads");
+    const closed = palette.locator(".mb-palette-row", { hasText: "moon://downloads" });
+    await waitFor(() => closed.count().then((n) => n > 0), "the closed tab listed");
+    await closed.first().click();
+    await waitFor(async () => (await ui.locator('[role="tab"]').count()) === tabs, "reopened");
+    await waitFor(() => palette.count().then((n) => n === 0), "the palette closed");
+    // A command by its name: Escape closes, Ctrl+Shift+E searches only tabs.
+    await open("E");
+    await waitFor(() => palette.count().then((n) => n === 1), "the tab search open");
+    await field.fill("zzzz-nothing");
+    await waitFor(
+      () =>
+        palette
+          .locator(".mb-palette-empty")
+          .count()
+          .then((n) => n === 1),
+      "nothing found",
+    );
+    await field.press("Escape");
+    await waitFor(() => palette.count().then((n) => n === 0), "closed by Escape");
+    await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+  });
+
   await check("a bang opens its site in a new tab", async () => {
     // Record where new tabs start navigating: the bang's own address, before
     // the site gets to redirect it (Wikipedia jumps straight to an article).

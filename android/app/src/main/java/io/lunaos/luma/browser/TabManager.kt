@@ -38,6 +38,7 @@ import io.lunaos.luma.LumaApp
 import io.lunaos.luma.core.Omnibox
 import io.lunaos.luma.core.OmniboxResult
 import io.lunaos.luma.core.TrackingParams
+import io.lunaos.luma.data.SealedFile
 import io.lunaos.luma.shield.FilterRequest
 import io.lunaos.luma.shield.ResourceType
 import kotlinx.serialization.Serializable
@@ -129,10 +130,27 @@ class TabManager(private val host: BrowserHost) {
         }
     }
 
+    /** Tabs closed lately, newest first; never private ones. */
+    val recentlyClosed = mutableStateListOf<ClosedTab>()
+
+    private fun rememberClosed(tab: Tab) {
+        val url = tab.url ?: tab.pendingUrl ?: return
+        if (tab.isPrivate) return
+        recentlyClosed.add(0, ClosedTab(url, tab.displayTitle))
+        while (recentlyClosed.size > 10) recentlyClosed.removeAt(recentlyClosed.lastIndex)
+    }
+
+    /** Opens a closed tab again, in front. */
+    fun reopen(closed: ClosedTab) {
+        recentlyClosed.remove(closed)
+        newTab(closed.url, private = false)
+    }
+
     fun close(tab: Tab) {
         val list = if (tab.isPrivate) privateTabs else tabs
         val index = list.indexOf(tab)
         if (index < 0) return
+        rememberClosed(tab)
         val wasSelected = selectedTab === tab
         list.removeAt(index)
         openedFromElsewhere.remove(tab.id)
@@ -153,6 +171,7 @@ class TabManager(private val host: BrowserHost) {
     fun closeAll(private: Boolean) {
         val list = if (private) privateTabs else tabs
         val closing = list.toList()
+        closing.asReversed().forEach(::rememberClosed)
         list.clear()
         closing.forEach { openedFromElsewhere.remove(it.id); destroyWebView(it) }
         if (private) {
@@ -643,7 +662,7 @@ class TabManager(private val host: BrowserHost) {
 
     fun saveSession() {
         if (!settings.restoreTabs) {
-            sessionFile.delete()
+            SealedFile.delete(sessionFile)
             return
         }
         val entries = ArrayList<SessionTab>()
@@ -654,18 +673,20 @@ class TabManager(private val host: BrowserHost) {
             entries.add(SessionTab(tab.id, url, tab.title))
         }
         if (entries.isEmpty()) {
-            sessionFile.delete()
+            SealedFile.delete(sessionFile)
             return
         }
         runCatching {
-            sessionFile.writeText(io.lunaos.luma.data.storeJson.encodeToString(SessionFile.serializer(), SessionFile(entries, selected)))
+            val text = io.lunaos.luma.data.storeJson.encodeToString(SessionFile.serializer(), SessionFile(entries, selected))
+            SealedFile.write(sessionFile, text, LumaApp.instance.cipher)
         }
     }
 
     fun restoreSession() {
-        if (!settings.restoreTabs || !sessionFile.exists()) return
+        if (!settings.restoreTabs) return
+        val text = SealedFile.read(sessionFile, LumaApp.instance.cipher)?.first ?: return
         val session = runCatching {
-            io.lunaos.luma.data.storeJson.decodeFromString(SessionFile.serializer(), sessionFile.readText())
+            io.lunaos.luma.data.storeJson.decodeFromString(SessionFile.serializer(), text)
         }.getOrNull() ?: return
         val restored = session.tabs.map { Tab(id = it.id, isPrivate = false, restoredUrl = it.url, restoredTitle = it.title) }
         if (restored.isEmpty()) return

@@ -104,7 +104,12 @@ export function validateCommand(raw: unknown): UiCommand | null {
     case "aiSendPage":
     case "aiReload":
     case "aiManage":
+    case "pictureInPicture":
       return { type: c.type } as UiCommand;
+    case "palette":
+      return c.mode === "all" || c.mode === "tabs" ? { type: "palette", mode: c.mode } : null;
+    case "reopenClosed":
+      return isNum(c.id) ? { type: "reopenClosed", id: c.id } : null;
     case "aiOpen":
       return isStr(c.assistantId, 64) ? { type: "aiOpen", assistantId: c.assistantId } : null;
     case "selectTab":

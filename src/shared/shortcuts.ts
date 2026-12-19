@@ -40,7 +40,13 @@ export type ShortcutCommand =
   | { type: "toggleAi" }
   /** Put the page (title, address, selection) into the assistant's message box. */
   | { type: "aiSendPage" }
+  /** The command palette: everything, or only the open tabs. */
+  | { type: "palette"; mode: PaletteMode }
+  /** The page's video in a small window of its own, over everything. */
+  | { type: "pictureInPicture" }
   | { type: "quit" };
+
+export type PaletteMode = "all" | "tabs";
 
 export interface KeyInput {
   type: string;
@@ -147,6 +153,10 @@ export function shortcutFor(input: KeyInput, platform: string): ShortcutCommand 
           return { type: "toggleAi" };
         case "m":
           return { type: "aiSendPage" };
+        case "p":
+          return { type: "palette", mode: "all" };
+        case "e":
+          return { type: "palette", mode: "tabs" };
         case "Delete":
         case "Backspace":
           return { type: "clearData" };
@@ -269,6 +279,8 @@ export type ShortcutHint =
   | "settings"
   | "ai"
   | "aiSendPage"
+  | "palette"
+  | "tabSearch"
   | "quit";
 
 /** Windows and Linux, then macOS (in Apple's order: ⌃ ⌥ ⇧ ⌘). */
@@ -295,6 +307,8 @@ const HINTS: Record<ShortcutHint, [string, string]> = {
   settings: ["Ctrl+,", "⌘,"],
   ai: ["Ctrl+Shift+A", "⇧⌘A"],
   aiSendPage: ["Ctrl+Shift+M", "⇧⌘M"],
+  palette: ["Ctrl+Shift+P", "⇧⌘P"],
+  tabSearch: ["Ctrl+Shift+E", "⇧⌘E"],
   quit: ["Ctrl+Shift+Q", "⌘Q"],
 };
 

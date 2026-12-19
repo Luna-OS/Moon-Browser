@@ -31,7 +31,7 @@ import { mergeSettings } from "@shared/settings";
 import { shortcutFor, type ShortcutCommand } from "@shared/shortcuts";
 import { protectionSiteOf } from "@shared/sites";
 import { isTikTok, isTikTokTheme, tiktokPrefs } from "@shared/tiktok";
-import type { ClearDataOptions, ResolvedTheme, Settings } from "@shared/types";
+import type { ClearDataOptions, RecentlyClosed, ResolvedTheme, Settings } from "@shared/types";
 import { acceptLanguages, cleanUserAgent } from "@shared/useragent";
 import { Adblocker } from "./adblock";
 import { AiKeyStore } from "./ai/key";
@@ -42,6 +42,7 @@ import type { EngineSettings } from "./engine-settings";
 import { Downloads } from "./downloads";
 import { Extensions } from "./extensions";
 import { Permissions } from "./permissions";
+import { profileCipher } from "./profile-cipher";
 import { Profile, type SavedTab } from "./profile";
 import { Importer } from "./importer";
 import { installPageDialogs } from "./page-dialogs";
@@ -54,6 +55,8 @@ import { Updater } from "./updater";
 import { MoonWindow, type WindowOptions } from "./window";
 
 interface ClosedTab {
+  /** For WindowState.recentlyClosed and reopening one by it. */
+  id: number;
   windowId: number;
   index: number;
   saved: SavedTab;
@@ -96,6 +99,7 @@ export class Browser {
   /** The windows' AI assistant panels, by their page (webContents id). */
   private readonly panelsByContents = new Map<number, MoonWindow>();
   private closedTabs: ClosedTab[] = [];
+  private nextClosedId = 1;
   private lastFocused: MoonWindow | null = null;
   private sessionTimer: NodeJS.Timeout | null = null;
   /** Kinds of internal events sent in the last second, and whether more came since. */
@@ -186,6 +190,9 @@ export class Browser {
 
   /** Called once the app is ready. */
   async init(): Promise<void> {
+    // Before anything reads the history or the open tabs: they are kept
+    // encrypted with the system's keyring, which is there only now.
+    this.profile.seal(profileCipher());
     nativeTheme.themeSource = this.settings.theme;
     setLanguage(this.language());
     nativeTheme.on("updated", () => {
@@ -432,21 +439,36 @@ export class Browser {
   rememberClosed(tab: Tab): void {
     if (tab.window.isPrivate || tab.window.closed) return;
     this.closedTabs.push({
+      id: this.nextClosedId++,
       windowId: tab.window.id,
       index: tab.window.tabs.indexOf(tab),
       saved: tab.saved(),
     });
     if (this.closedTabs.length > 25) this.closedTabs.shift();
+    // Every window's "Recently closed" lists it.
+    for (const w of this.windows) if (w !== tab.window) w.update();
+  }
+
+  /** The last closed tabs, newest first, for menus and the palette. */
+  recentlyClosed(): RecentlyClosed[] {
+    return this.closedTabs
+      .slice(-10)
+      .reverse()
+      .map(({ id, saved }) => ({ id, url: saved.url, title: saved.title }));
   }
 
   hasClosedTabs(): boolean {
     return this.closedTabs.length > 0;
   }
 
-  reopenClosedTab(win: MoonWindow): void {
+  /** The last closed tab, or the one with this id (see recentlyClosed). */
+  reopenClosedTab(win: MoonWindow, id?: number): void {
     if (win.isPrivate) return;
-    const closed = this.closedTabs.pop();
-    if (!closed) return;
+    const at =
+      id === undefined ? this.closedTabs.length - 1 : this.closedTabs.findIndex((c) => c.id === id);
+    if (at < 0) return;
+    const [closed] = this.closedTabs.splice(at, 1);
+    for (const w of this.windows) if (w !== win) w.update();
     const { saved } = closed;
     const target = [...this.windows].find((w) => w.id === closed.windowId && !w.closed) ?? win;
     target.openTab({

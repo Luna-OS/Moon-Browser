@@ -2,6 +2,7 @@ package io.lunaos.luma
 
 import android.Manifest
 import android.app.Activity
+import android.app.PictureInPictureParams
 import android.app.SearchManager
 import android.app.UiModeManager
 import android.app.role.RoleManager
@@ -10,10 +11,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ValueCallback
@@ -46,6 +49,7 @@ import io.lunaos.luma.browser.BrowserHost
 import io.lunaos.luma.browser.LinkMenu
 import io.lunaos.luma.browser.SitePrompt
 import io.lunaos.luma.browser.TabManager
+import io.lunaos.luma.core.FileChoice
 import io.lunaos.luma.data.ThemeChoice
 import io.lunaos.luma.ui.BookmarksPage
 import io.lunaos.luma.ui.BrowserScreen
@@ -71,7 +75,7 @@ class MainActivity : ComponentActivity(), BrowserHost {
     private var pendingGrant: ((Boolean) -> Unit)? = null
 
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
+        fileCallback?.onReceiveValue(chosenFiles(result.resultCode, result.data))
         fileCallback = null
     }
 
@@ -99,6 +103,9 @@ class MainActivity : ComponentActivity(), BrowserHost {
             askDefaultOnStart = !isDefaultBrowser
         }
         handleIntent(intent)
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            chrome.enterPictureInPicture = ::enterPip
+        }
 
         setContent {
             val settings = app.settings
@@ -250,6 +257,31 @@ class MainActivity : ComponentActivity(), BrowserHost {
         startActivity(Intent.createChooser(send, null))
     }
 
+    // region Picture in picture
+
+    private fun pipParams(autoEnter: Boolean): PictureInPictureParams =
+        PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(16, 9))
+            .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(autoEnter) }
+            .build()
+
+    private fun enterPip() {
+        runCatching { enterPictureInPictureMode(pipParams(autoEnter = customView != null)) }
+    }
+
+    /** Before Android 12 there is no auto-enter: leaving with a full-screen video does it. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (customView != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) enterPip()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        chrome.pictureInPicture = isInPictureInPictureMode
+    }
+
+    // endregion
+
     // region BrowserHost
 
     override fun showCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
@@ -259,6 +291,8 @@ class MainActivity : ComponentActivity(), BrowserHost {
         }
         customView = view
         customViewCallback = callback
+        // A video in full screen goes on in a small window when people leave Luma.
+        setPictureInPictureParams(pipParams(autoEnter = true))
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -269,6 +303,7 @@ class MainActivity : ComponentActivity(), BrowserHost {
         val callback = customViewCallback
         customView = null
         customViewCallback = null
+        setPictureInPictureParams(pipParams(autoEnter = false))
         WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
         callback?.onCustomViewHidden()
     }
@@ -281,11 +316,38 @@ class MainActivity : ComponentActivity(), BrowserHost {
     override fun chooseFiles(params: WebChromeClient.FileChooserParams, callback: ValueCallback<Array<Uri>>): Boolean {
         fileCallback?.onReceiveValue(null)
         fileCallback = callback
-        return runCatching { fileChooser.launch(params.createIntent()); true }.getOrElse {
+        return runCatching { fileChooser.launch(fileIntent(params)); true }.getOrElse {
             fileCallback = null
             callback.onReceiveValue(null)
             false
         }
+    }
+
+    /**
+     * The picker for a page's file field. Unlike WebView's own intent it lets
+     * people pick several files when the field takes several (photo prints,
+     * albums), and it understands `accept` lists like `.jpg,.png`.
+     */
+    private fun fileIntent(params: WebChromeClient.FileChooserParams): Intent {
+        val types = FileChoice.mimeTypes(params.acceptTypes)
+        return Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = FileChoice.intentType(types)
+            if (types.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE)
+        }
+    }
+
+    /** Every file picked: several come as clip data, one as the data address. */
+    private fun chosenFiles(resultCode: Int, data: Intent?): Array<Uri>? {
+        if (resultCode != RESULT_OK || data == null) return null
+        val clip = data.clipData
+        val uris = if (clip != null && clip.itemCount > 0) {
+            (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+        } else {
+            listOfNotNull(data.data)
+        }
+        return uris.takeIf { it.isNotEmpty() }?.toTypedArray()
     }
 
     override fun showLinkMenu(menu: LinkMenu) {

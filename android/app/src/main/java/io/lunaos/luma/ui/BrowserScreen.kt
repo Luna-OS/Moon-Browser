@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Smartphone
@@ -107,6 +108,10 @@ class ChromeState {
     var findText by mutableStateOf("")
     var findResult by mutableStateOf("")
     var shieldOpen by mutableStateOf(false)
+    /** The app is a small picture-in-picture window: only the page shows. */
+    var pictureInPicture by mutableStateOf(false)
+    /** Puts the app into picture-in-picture (set by the activity; null where it can't). */
+    var enterPictureInPicture: (() -> Unit)? = null
 
     fun beginEditing(tab: Tab?) {
         findOpen = false
@@ -143,6 +148,10 @@ fun BrowserScreen(
             .navigationBarsPadding()
             .imePadding()
     ) {
+        if (chrome.pictureInPicture) {
+            Box(Modifier.weight(1f).fillMaxWidth()) { PageArea(manager, tab, chrome, onMakeDefault, isDefaultBrowser) }
+            return@Column
+        }
         if (!bottom) {
             AddressBar(manager, tab, chrome)
             ProgressLine(tab)
@@ -490,6 +499,9 @@ private fun MainMenu(manager: TabManager, tab: Tab, chrome: ChromeState, onShare
                 if (tab.isDesktopSite) Icons.Filled.Smartphone else Icons.Filled.Computer, url != null) {
                 manager.setDesktopSite(tab, !tab.isDesktopSite)
             }()
+            chrome.enterPictureInPicture?.let { enter ->
+                item("Picture in Picture", Icons.Filled.PictureInPictureAlt, url != null) { enter() }()
+            }
             item("Share", Icons.Filled.Share, url != null) { url?.let { onShare(it, tab.displayTitle) } }()
             HorizontalDivider()
             item("Settings", Icons.Filled.Settings) { chrome.overlay = Overlay.SETTINGS }()

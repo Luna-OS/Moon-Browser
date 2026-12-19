@@ -13,7 +13,10 @@ val keystorePath: String? = System.getenv("ANDROID_KEYSTORE")?.takeIf { it.isNot
 
 // The version shown to people; the version code Android compares for
 // updates follows from it (0.1.0 -> 100, 1.2.3 -> 10203).
-val lumaVersion = "0.1.0"
+// It is Luma's version, from the desktop app's package.json next door.
+val lumaVersion: String = rootProject.file("../package.json").takeIf { it.exists() }
+    ?.let { Regex("\"version\"\\s*:\\s*\"(\\d+\\.\\d+\\.\\d+)\"").find(it.readText())?.groupValues?.get(1) }
+    ?: "0.1.0"
 val lumaVersionCode = lumaVersion.split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
 android {

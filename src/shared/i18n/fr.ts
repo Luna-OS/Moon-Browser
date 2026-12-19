@@ -700,4 +700,16 @@ export default `
 697|Luma est gratuit, sans publicité ni compte. S'il vous plaît, vous pouvez offrir un café à Luna.
 698|Soutenir sur Ko-fi
 699|ou sous Linux
+700|Rechercher dans les onglets
+701|Palette de commandes
+702|Fermés récemment
+703|Image dans l'image
+704|Image dans l'image : la vidéo dans une petite fenêtre à part
+705|Onglets ouverts
+706|Onglet actuel
+707|Commandes
+708|Rechercher dans les onglets ouverts
+709|Rechercher onglets, commandes, historique et favoris
+710|Fermer l'onglet
+711|Rechercher dans la page
 `;
