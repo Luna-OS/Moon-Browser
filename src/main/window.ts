@@ -1358,6 +1358,11 @@ export class MoonWindow {
     this.win.webContents.focus();
   }
 
+  /** A short message in the address bar ("Saved to your reading list."). */
+  notify(text: string): void {
+    this.send({ type: "notice", text });
+  }
+
   send(event: UiEvent): void {
     if (!this.closed) this.win.webContents.send(UI_CHANNELS.event, event);
   }
@@ -1990,6 +1995,12 @@ export class MoonWindow {
         break;
       case "pictureInPicture":
         void tab?.pictureInPicture();
+        break;
+      case "reader":
+        if (tab) void this.browser.toggleReader(tab);
+        break;
+      case "readingAdd":
+        if (tab) void this.browser.addToReadingList(tab);
         break;
       case "nextTab":
         this.cycle(1);

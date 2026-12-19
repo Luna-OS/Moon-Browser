@@ -44,6 +44,10 @@ export type ShortcutCommand =
   | { type: "palette"; mode: PaletteMode }
   /** The page's video in a small window of its own, over everything. */
   | { type: "pictureInPicture" }
+  /** The page as an article only, in Luma's reading view, or back. */
+  | { type: "reader" }
+  /** Saves the page to the reading list. */
+  | { type: "readingAdd" }
   | { type: "quit" };
 
 export type PaletteMode = "all" | "tabs";
@@ -203,6 +207,8 @@ export function shortcutFor(input: KeyInput, platform: string): ShortcutCommand 
         return shift ? null : { type: "fullscreen" };
       case "F12":
         return shift ? null : { type: "devtools" };
+      case "F9":
+        return shift ? null : { type: "reader" };
       case "BrowserBack":
         return { type: "back" };
       case "BrowserForward":
@@ -281,6 +287,7 @@ export type ShortcutHint =
   | "aiSendPage"
   | "palette"
   | "tabSearch"
+  | "reader"
   | "quit";
 
 /** Windows and Linux, then macOS (in Apple's order: ⌃ ⌥ ⇧ ⌘). */
@@ -309,6 +316,7 @@ const HINTS: Record<ShortcutHint, [string, string]> = {
   aiSendPage: ["Ctrl+Shift+M", "⇧⌘M"],
   palette: ["Ctrl+Shift+P", "⇧⌘P"],
   tabSearch: ["Ctrl+Shift+E", "⇧⌘E"],
+  reader: ["F9", "F9"],
   quit: ["Ctrl+Shift+Q", "⌘Q"],
 };
 

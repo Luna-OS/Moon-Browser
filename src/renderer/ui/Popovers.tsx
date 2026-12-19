@@ -4,6 +4,8 @@ import type { DownloadInfo, PermissionKind, SiteDecision, WindowState } from "@s
 import {
   BellIcon,
   CommandIcon,
+  ReaderIcon,
+  ReadingListIcon,
   RestoreIcon,
   SearchIcon,
   BookmarksIcon,
@@ -263,6 +265,26 @@ export function MainMenu({ state, onClose }: { state: WindowState; onClose: () =
         keys={keys("bookmarks")}
         onClick={act({ type: "openPage", page: "bookmarks" })}
       />
+      <Item
+        icon={<ReadingListIcon />}
+        label="Reading list"
+        onClick={act({ type: "openUrl", url: "moon://reading/", disposition: "foreground" })}
+      />
+      {!state.private && tab && /^https?:|^moon:\/\/reader\//.test(tab.url) && (
+        <Item
+          icon={<ReadingListIcon />}
+          label="Add to reading list"
+          onClick={act({ type: "readingAdd" })}
+        />
+      )}
+      {tab && (tab.readerable || tab.reader) && (
+        <Item
+          icon={<ReaderIcon />}
+          label={tab.reader ? "Close reader view" : "Reader view"}
+          keys={keys("reader")}
+          onClick={act({ type: "reader" })}
+        />
+      )}
       <Item
         icon={<SearchIcon />}
         label="Search tabs"

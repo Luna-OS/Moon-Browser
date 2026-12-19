@@ -66,6 +66,9 @@ await build({
 // load where Luma runs with --no-sandbox (only sandboxed preloads
 // ignore the module type).
 await writeFile(resolve(root, "out/main/package.json"), '{ "type": "commonjs" }\n');
+// The reader view's Readability (src/main/reader.ts) runs in pages as it is.
+for (const file of ["Readability.js", "Readability-readerable.js"])
+  await copyFile(require.resolve(`@mozilla/readability/${file}`), resolve(root, "out/main", file));
 await copyFile(
   require.resolve("electron-chrome-web-store/preload"),
   resolve(root, "out/main/chrome-web-store.preload.js"),

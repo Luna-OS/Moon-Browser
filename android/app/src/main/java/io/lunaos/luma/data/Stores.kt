@@ -20,6 +20,16 @@ import java.util.UUID
 data class Bookmark(val id: String = UUID.randomUUID().toString(), val title: String, val url: String, val addedAt: Long)
 
 @Serializable
+data class ReadingItem(
+    val id: String = UUID.randomUUID().toString(),
+    val url: String,
+    val title: String,
+    val excerpt: String = "",
+    val addedAt: Long,
+    val readAt: Long = 0,
+)
+
+@Serializable
 data class HistoryEntry(val url: String, val title: String, val visitedAt: Long, val visitCount: Int = 1)
 
 @Serializable
@@ -191,4 +201,29 @@ class SearchHistoryStore(file: File?, cipher: StoreCipher? = null) : JsonListSto
         if (tokens.isEmpty()) return items.toList()
         return items.filter { e -> val h = foldText(e.query + " " + e.engine); tokens.all { h.contains(it) } }
     }
+}
+
+/** Pages saved for later, newest first. Encrypted like the history. */
+class ReadingStore(file: File?, cipher: StoreCipher? = null) : JsonListStore<ReadingItem>(file, ReadingItem.serializer(), cipher) {
+    /** Saves a page; one already there moves to the top, unread again. */
+    fun add(url: String, title: String, excerpt: String, now: Long = System.currentTimeMillis()) {
+        items.removeAll { it.url == url }
+        items.add(0, ReadingItem(url = url, title = title.ifBlank { url }.take(500), excerpt = excerpt.take(400), addedAt = now))
+        while (items.size > 1000) items.removeAt(items.lastIndex)
+        changed()
+    }
+
+    fun setRead(id: String, read: Boolean, now: Long = System.currentTimeMillis()) {
+        val i = items.indexOfFirst { it.id == id }
+        if (i < 0) return
+        items[i] = items[i].copy(readAt = if (read) now else 0)
+        changed()
+    }
+
+    fun remove(id: String) {
+        items.removeAll { it.id == id }
+        changed()
+    }
+
+    fun contains(url: String) = items.any { it.url == url }
 }

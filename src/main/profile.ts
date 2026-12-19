@@ -21,6 +21,7 @@ import type {
   DownloadInfo,
   HistoryEntry,
   PermissionKind,
+  ReadingItem,
   SiteSettingsEntry,
   Settings,
 } from "@shared/types";
@@ -295,6 +296,8 @@ export class Profile {
   readonly stats: JsonStore<Stats>;
   /** Searches made from the address bar, newest first. */
   readonly searches: JsonStore<SearchEntry[]>;
+  /** Pages saved for later (moon://reading), newest first. */
+  readonly reading: JsonStore<ReadingItem[]>;
   /** Counts changes of the history, so the top sites are worked out again only after one. */
   private historyVersion = 0;
   private topSitesCache: { key: string; sites: HistoryEntry[] } | null = null;
@@ -330,6 +333,7 @@ export class Profile {
     }));
     this.session = JsonStore.load(profilePath("session.json"), parseSession, { delay: 2000 });
     this.searches = JsonStore.load(profilePath("searches.json"), parseSearches);
+    this.reading = JsonStore.load(profilePath("reading.json"), parseReading);
     this.stats = JsonStore.load(profilePath("stats.json"), (raw): Stats => ({
       totalBlocked: isObj(raw) ? num(raw.totalBlocked) : 0,
       hiddenTopSites:
@@ -361,6 +365,7 @@ export class Profile {
       this.zoom,
       this.session,
       this.searches,
+      this.reading,
     ] as JsonStore<unknown>[])
       store.seal(cipher);
     this.historyVersion++;
@@ -379,6 +384,7 @@ export class Profile {
       this.session,
       this.stats,
       this.searches,
+      this.reading,
     ] as JsonStore<unknown>[]) {
       store.flush();
     }
@@ -521,6 +527,40 @@ export class Profile {
       .sort((a, b) => b.score - a.score)
       .slice(0, limit)
       .map((x) => x.entry);
+  }
+
+  /** Saves a page for later; one already there moves to the top, unread again. */
+  addReading(page: { url: string; title: string; excerpt: string }): ReadingItem {
+    const list = this.reading.get().filter((r) => r.url !== page.url);
+    const item: ReadingItem = {
+      id: randomUUID(),
+      url: page.url,
+      title: page.title.slice(0, 500) || page.url,
+      excerpt: page.excerpt.slice(0, 400),
+      addedAt: Date.now(),
+      readAt: 0,
+    };
+    this.reading.set([item, ...list].slice(0, MAX_READING));
+    return item;
+  }
+
+  updateReading(id: string, patch: { read?: boolean }): void {
+    const item = this.reading.get().find((r) => r.id === id);
+    if (!item) return;
+    if (patch.read !== undefined) item.readAt = patch.read ? Date.now() : 0;
+    this.reading.changed();
+  }
+
+  removeReading(id: string): void {
+    this.reading.set(this.reading.get().filter((r) => r.id !== id));
+  }
+
+  /** Marks the page read when it is opened from the list (or its reader view). */
+  markReadingRead(url: string): void {
+    const item = this.reading.get().find((r) => r.url === url && !r.readAt);
+    if (!item) return;
+    item.readAt = Date.now();
+    this.reading.changed();
   }
 
   hideTopSite(url: string): void {
@@ -714,4 +754,24 @@ export class Profile {
     if (!kind || Object.keys(map[origin]).length === 0) delete map[origin];
     this.permissions.changed();
   }
+}
+
+const MAX_READING = 1000;
+
+function parseReading(raw: unknown): ReadingItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ReadingItem[] = [];
+  for (const r of raw.slice(0, MAX_READING)) {
+    if (!isObj(r) || typeof r.id !== "string" || typeof r.url !== "string") continue;
+    if (!/^https?:/i.test(r.url)) continue;
+    out.push({
+      id: r.id,
+      url: r.url,
+      title: typeof r.title === "string" ? r.title : r.url,
+      excerpt: typeof r.excerpt === "string" ? r.excerpt : "",
+      addedAt: num(r.addedAt),
+      readAt: num(r.readAt),
+    });
+  }
+  return out;
 }

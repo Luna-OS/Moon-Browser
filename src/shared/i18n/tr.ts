@@ -712,4 +712,41 @@ export default `
 709|Sekmelerde, komutlarda, geçmişte ve yer imlerinde ara
 710|Sekmeyi kapat
 711|Sayfada bul
+712|Okuma görünümü
+713|Okuma görünümünü kapat
+714|Okuma görünümünü kapat ({0})
+715|Okuma görünümü: yalnızca makale, sakin okumak için ({0})
+716|Okuma listesi
+717|Okuma listesine ekle
+718|Bu sayfada okuma görünümünde gösterilecek bir makale yok.
+719|Okuma listene kaydedildi.
+720|Daha küçük yazı
+721|Daha büyük yazı
+722|Yazı tipi
+723|Serif
+724|Sans
+725|Renkler
+726|Kağıt
+727|Genişlik
+728|Dar
+729|Geniş
+730|Sesli okumayı durdur
+731|Sesli oku
+732|Okuma listende
+733|Sonra için kaydet
+734|dk okuma
+735|Orijinal sayfayı aç
+736|Makale Luma yeniden başlatıldıktan sonra saklanmaz. Okuma görünümü için sayfayı yeniden aç.
+737|Sayfayı aç
+738|Sonra okunacak sayfalar. Yalnızca bu bilgisayarda şifreli saklanır.
+739|Okunmamış
+740|Okunmamış ({0})
+741|Okunmuş
+742|Okunacak bir şey yok
+743|Henüz okunan bir şey yok
+744|Luma menüsünden, komut paletinden veya okuma görünümünden bir sayfa kaydet; burada seni bekler.
+745|Listeden açtığın sayfalar burada görünür.
+746|Okunmadı olarak işaretle
+747|Okundu olarak işaretle
+748|Okuma listesinden kaldır
 `;

@@ -1699,3 +1699,21 @@ span.mb-update-pill-quiet .mb-moon-phase {
   text-align: center;
   color: var(--mb-text-muted);
 }
+
+/* A short message in the address bar ("Saved to your reading list."). */
+.mb-omnibox-notice {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding-inline: 0.25rem;
+  background: var(--mb-omnibox);
+  color: var(--mb-accent);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: mb-dialog-fade 160ms ease-out;
+  pointer-events: none;
+}

@@ -43,7 +43,18 @@ const rendererBoundaries = {
 };
 
 export default tseslint.config(
-  { ignores: ["out", "release", "dist", "node_modules", "coverage", "native/shield/target"] },
+  {
+    ignores: [
+      "out",
+      "release",
+      "dist",
+      "node_modules",
+      "coverage",
+      "native/shield/target",
+      // Mozilla's Readability, shipped as it is for the Android reader view.
+      "android/app/src/main/assets",
+    ],
+  },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],

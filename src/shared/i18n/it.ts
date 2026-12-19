@@ -712,4 +712,41 @@ export default `
 709|Cerca schede, comandi, cronologia e segnalibri
 710|Chiudi scheda
 711|Trova nella pagina
+712|Modalità lettura
+713|Chiudi modalità lettura
+714|Chiudi modalità lettura ({0})
+715|Modalità lettura: solo l'articolo, da leggere con calma ({0})
+716|Elenco di lettura
+717|Aggiungi all'elenco di lettura
+718|Questa pagina non ha un articolo da mostrare in modalità lettura.
+719|Salvato nel tuo elenco di lettura.
+720|Testo più piccolo
+721|Testo più grande
+722|Carattere
+723|Serif
+724|Sans
+725|Colori
+726|Carta
+727|Larghezza
+728|Stretta
+729|Larga
+730|Interrompi lettura ad alta voce
+731|Leggi ad alta voce
+732|Nel tuo elenco di lettura
+733|Salva per dopo
+734|min di lettura
+735|Apri la pagina originale
+736|L'articolo non viene conservato dopo il riavvio di Luma. Riapri la pagina per la modalità lettura.
+737|Apri la pagina
+738|Pagine salvate per dopo. Conservate cifrate solo su questo computer.
+739|Da leggere
+740|Da leggere ({0})
+741|Lette
+742|Niente da leggere
+743|Ancora niente di letto
+744|Salva una pagina dal menu di Luma, dalla tavolozza dei comandi o dalla modalità lettura: ti aspetterà qui.
+745|Le pagine aperte dall'elenco compaiono qui.
+746|Segna come non letta
+747|Segna come letta
+748|Rimuovi dall'elenco di lettura
 `;

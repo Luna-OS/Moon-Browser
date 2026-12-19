@@ -20,3 +20,6 @@ native/shield/target
 
 # Luma Setup build output (Rust)
 installer/target
+
+# Mozilla's Readability, shipped as it is for the Android reader view.
+android/app/src/main/assets

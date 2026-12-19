@@ -4,6 +4,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,8 +32,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Computer
@@ -42,11 +46,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Smartphone
@@ -91,13 +95,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.Image
 import io.lunaos.luma.LumaApp
+import io.lunaos.luma.browser.Reader
+import io.lunaos.luma.browser.ReaderArticle
 import io.lunaos.luma.browser.Tab
 import io.lunaos.luma.browser.TabManager
 
 /** The screens over the browser. */
-enum class Overlay { NONE, TABS, BOOKMARKS, HISTORY, SETTINGS }
+enum class Overlay { NONE, TABS, BOOKMARKS, HISTORY, SETTINGS, READER, READING }
 
 /** Transient state of the browser chrome. */
 class ChromeState {
@@ -108,6 +113,8 @@ class ChromeState {
     var findText by mutableStateOf("")
     var findResult by mutableStateOf("")
     var shieldOpen by mutableStateOf(false)
+    /** The article the reader view shows (Overlay.READER). */
+    var article by mutableStateOf<ReaderArticle?>(null)
     /** The app is a small picture-in-picture window: only the page shows. */
     var pictureInPicture by mutableStateOf(false)
     /** Puts the app into picture-in-picture (set by the activity; null where it can't). */
@@ -502,6 +509,16 @@ private fun MainMenu(manager: TabManager, tab: Tab, chrome: ChromeState, onShare
             chrome.enterPictureInPicture?.let { enter ->
                 item("Picture in Picture", Icons.Filled.PictureInPictureAlt, url != null) { enter() }()
             }
+            item("Reader View", Icons.AutoMirrored.Filled.MenuBook, url != null && tab.webView != null) {
+                openReader(tab, chrome)
+            }()
+            if (!tab.isPrivate) {
+                item("Add to Reading List", Icons.Filled.BookmarkAdd, url?.startsWith("http") == true) {
+                    url?.let { app.reading.add(it, tab.displayTitle, "") }
+                    app.notifyUser("Saved to your reading list.")
+                }()
+            }
+            item("Reading List", Icons.AutoMirrored.Filled.List) { chrome.overlay = Overlay.READING }()
             item("Share", Icons.Filled.Share, url != null) { url?.let { onShare(it, tab.displayTitle) } }()
             HorizontalDivider()
             item("Settings", Icons.Filled.Settings) { chrome.overlay = Overlay.SETTINGS }()
@@ -619,4 +636,18 @@ fun SiteIcon(url: String, title: String, favicon: android.graphics.Bitmap? = nul
 @Composable
 fun AnimatedOverlay(visible: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(visible = visible) { content() }
+}
+
+/** Finds the page's article and shows it in the reader view, or says there is none. */
+fun openReader(tab: Tab, chrome: ChromeState) {
+    val wv = tab.webView ?: return
+    wv.evaluateJavascript(Reader.script(wv.context)) { result ->
+        val article = Reader.parse(result)
+        if (article == null) {
+            LumaApp.instance.notifyUser("This page has no article to show in the reader view.")
+        } else {
+            chrome.article = article
+            chrome.overlay = Overlay.READER
+        }
+    }
 }

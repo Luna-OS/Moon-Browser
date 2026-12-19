@@ -712,4 +712,41 @@ export default `
 709|Szukaj kart, poleceń, historii i zakładek
 710|Zamknij kartę
 711|Znajdź na stronie
+712|Widok czytania
+713|Zamknij widok czytania
+714|Zamknij widok czytania ({0})
+715|Widok czytania: tylko artykuł, do spokojnej lektury ({0})
+716|Lista czytelnicza
+717|Dodaj do listy czytelniczej
+718|Ta strona nie ma artykułu do pokazania w widoku czytania.
+719|Zapisano na liście czytelniczej.
+720|Mniejszy tekst
+721|Większy tekst
+722|Czcionka
+723|Szeryfowa
+724|Bezszeryfowa
+725|Kolory
+726|Papier
+727|Szerokość
+728|Wąsko
+729|Szeroko
+730|Zatrzymaj czytanie na głos
+731|Czytaj na głos
+732|Na twojej liście czytelniczej
+733|Zapisz na później
+734|min czytania
+735|Otwórz oryginalną stronę
+736|Artykuł nie jest zachowywany po ponownym uruchomieniu Luma. Otwórz stronę ponownie, aby zobaczyć widok czytania.
+737|Otwórz stronę
+738|Strony zapisane na później. Przechowywane zaszyfrowane tylko na tym komputerze.
+739|Nieprzeczytane
+740|Nieprzeczytane ({0})
+741|Przeczytane
+742|Nic do czytania
+743|Nic jeszcze nie przeczytano
+744|Zapisz stronę z menu Luma, palety poleceń lub widoku czytania, a poczeka tu na ciebie.
+745|Tu pojawiają się strony otwarte z listy.
+746|Oznacz jako nieprzeczytane
+747|Oznacz jako przeczytane
+748|Usuń z listy czytelniczej
 `;

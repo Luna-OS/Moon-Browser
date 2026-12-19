@@ -10,11 +10,12 @@ import { displayUrl } from "@shared/display";
 import { shortcutFor } from "@shared/shortcuts";
 import { isEmbedAdPopup, originOf } from "@shared/sites";
 import { isTikTok, tiktokPrefs } from "@shared/tiktok";
-import type { SecurityState, TabError, TabInfo } from "@shared/types";
+import type { ReaderArticle, SecurityState, TabError, TabInfo } from "@shared/types";
 import { showPageMenu } from "./context-menu";
 import { axoScript } from "./perplexity/axo";
 import { isPerplexity, PERPLEXITY_CSS } from "./perplexity/theme";
 import { MAX_FAVICON_LENGTH, type SavedTab } from "./profile";
+import { extractScript, parseArticle, READER_WORLD, readerableScript } from "./reader";
 import { tiktokScript } from "./tiktok/page";
 import { TIKTOK_CSS } from "./tiktok/theme";
 import type { MoonWindow } from "./window";
@@ -121,6 +122,8 @@ export class Tab {
   url: string;
   title: string;
   favicon: string | null = null;
+  /** The page looks like an article (see reader.ts); checked after each load. */
+  readerable = false;
   pinned: boolean;
   muted = false;
   audible = false;
@@ -413,6 +416,39 @@ export class Tab {
     return false;
   }
 
+  /** Whether the page is an article the reader view can show. */
+  private async checkReaderable(): Promise<void> {
+    const wc = this.wc;
+    if (!wc || wc.isDestroyed() || !/^https?:/.test(this.url)) return;
+    const url = this.url;
+    try {
+      const result: unknown = await wc.executeJavaScriptInIsolatedWorld(READER_WORLD, [
+        { code: readerableScript() },
+      ]);
+      if (this.url !== url) return;
+      const readerable = result === true;
+      if (readerable !== this.readerable) {
+        this.readerable = readerable;
+        this.changedQuietly();
+      }
+    } catch {
+      // The page went away meanwhile.
+    }
+  }
+
+  /** The page's article, as the reader view shows it; null where there is none. */
+  async article(): Promise<ReaderArticle | null> {
+    const wc = this.wc;
+    if (!wc || wc.isDestroyed() || !/^https?:/.test(this.url)) return null;
+    try {
+      return parseArticle(
+        await wc.executeJavaScriptInIsolatedWorld(READER_WORLD, [{ code: extractScript() }]),
+      );
+    } catch {
+      return null;
+    }
+  }
+
   toggleMute(): void {
     this.muted = !this.muted;
     this.wc?.setAudioMuted(this.muted);
@@ -543,6 +579,8 @@ export class Tab {
       zoom: wc ? Math.round(wc.getZoomFactor() * 100) : 100,
       error: this.error,
       groupId: this.groupId,
+      readerable: this.readerable,
+      reader: this.url.startsWith("moon://reader/"),
     };
   }
 
@@ -598,9 +636,11 @@ export class Tab {
     wc.on("did-stop-loading", () => {
       this.loading = false;
       this.changedQuietly();
+      void this.checkReaderable();
     });
     wc.on("did-start-navigation", (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
+      this.readerable = false;
       this.paintBackground(details.url);
       if (this.error || this.crashed) {
         this.error = null;

@@ -102,6 +102,8 @@ export type UiEvent =
   | { type: "editGroup"; groupId: number }
   /** Open the editor of the page's bookmark (after the star or Ctrl+D). */
   | { type: "showBookmark" }
+  /** A short message in the address bar for a few seconds. */
+  | { type: "notice"; text: string }
   /** Open the command palette (Ctrl+Shift+P), or its tab search (Ctrl+Shift+E). */
   | { type: "palette"; mode: PaletteMode };
 
@@ -194,6 +196,11 @@ export type InternalMethod =
   | "ai.reset"
   | "ai.approve"
   | "ai.setModel"
+  | "reader.article"
+  | "reading.list"
+  | "reading.add"
+  | "reading.update"
+  | "reading.remove"
   | "openUrl";
 
 const COMMON: InternalMethod[] = ["settings.get", "navigate", "openUrl"];
@@ -288,6 +295,8 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "ai.approve",
     "ai.setModel",
   ],
+  reader: [...COMMON, "reader.article", "reading.add", "reading.update"],
+  reading: [...COMMON, "reading.list", "reading.update", "reading.remove"],
 };
 
 export const INTERNAL_CHANNEL = "moon:invoke";
@@ -343,4 +352,5 @@ export type InternalEvent =
   | "adblock"
   | "extensions"
   | "update"
-  | "ai";
+  | "ai"
+  | "reading";

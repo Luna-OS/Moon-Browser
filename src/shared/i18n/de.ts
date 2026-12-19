@@ -712,4 +712,41 @@ export default `
 709|Tabs, Befehle, Verlauf und Lesezeichen durchsuchen
 710|Tab schließen
 711|Auf der Seite suchen
+712|Lesemodus
+713|Lesemodus schließen
+714|Lesemodus schließen ({0})
+715|Lesemodus: nur der Artikel, ruhig zu lesen ({0})
+716|Leseliste
+717|Zur Leseliste hinzufügen
+718|Auf dieser Seite gibt es keinen Artikel für den Lesemodus.
+719|In deiner Leseliste gespeichert.
+720|Kleinere Schrift
+721|Größere Schrift
+722|Schrift
+723|Serif
+724|Sans
+725|Farben
+726|Papier
+727|Breite
+728|Schmal
+729|Breit
+730|Vorlesen beenden
+731|Vorlesen
+732|In deiner Leseliste
+733|Für später speichern
+734|Min. Lesezeit
+735|Originalseite öffnen
+736|Der Artikel bleibt nach einem Neustart von Luma nicht erhalten. Öffne die Seite erneut für den Lesemodus.
+737|Seite öffnen
+738|Seiten für später. Nur auf diesem Computer gespeichert, verschlüsselt.
+739|Ungelesen
+740|Ungelesen ({0})
+741|Gelesen
+742|Nichts zu lesen
+743|Noch nichts gelesen
+744|Speichere eine Seite über das Luma-Menü, die Befehlspalette oder den Lesemodus, dann wartet sie hier auf dich.
+745|Seiten, die du aus der Liste öffnest, erscheinen hier.
+746|Als ungelesen markieren
+747|Als gelesen markieren
+748|Aus der Leseliste entfernen
 `;

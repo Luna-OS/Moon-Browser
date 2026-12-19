@@ -712,4 +712,41 @@ export default `
 709|Pesquisar abas, comandos, histórico e favoritos
 710|Fechar aba
 711|Localizar na página
+712|Modo de leitura
+713|Fechar modo de leitura
+714|Fechar modo de leitura ({0})
+715|Modo de leitura: só o artigo, para ler com calma ({0})
+716|Lista de leitura
+717|Adicionar à lista de leitura
+718|Esta página não tem um artigo para o modo de leitura.
+719|Guardado na sua lista de leitura.
+720|Texto menor
+721|Texto maior
+722|Fonte
+723|Serif
+724|Sans
+725|Cores
+726|Papel
+727|Largura
+728|Estreita
+729|Larga
+730|Parar de ler em voz alta
+731|Ler em voz alta
+732|Na sua lista de leitura
+733|Guardar para depois
+734|min de leitura
+735|Abrir a página original
+736|O artigo não é mantido depois de reiniciar o Luma. Abra a página de novo para o modo de leitura.
+737|Abrir a página
+738|Páginas guardadas para depois. Guardadas cifradas só neste computador.
+739|Não lidas
+740|Não lidas ({0})
+741|Lidas
+742|Nada para ler
+743|Ainda nada lido
+744|Guarde uma página pelo menu do Luma, pela paleta de comandos ou pelo modo de leitura e ela fica aqui à sua espera.
+745|As páginas que abrir a partir da lista aparecem aqui.
+746|Marcar como não lida
+747|Marcar como lida
+748|Remover da lista de leitura
 `;

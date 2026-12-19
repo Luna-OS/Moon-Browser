@@ -152,6 +152,10 @@ export interface TabInfo {
   error: TabError | null;
   /** The tab group it is in (see WindowState.groups). */
   groupId: number | null;
+  /** The page looks like an article: the reader view can show it. */
+  readerable: boolean;
+  /** The tab shows the reader view (moon://reader). */
+  reader: boolean;
 }
 
 export interface TabError {
@@ -381,6 +385,33 @@ export interface WindowState {
   dialog: DialogInfo | null;
   /** Tabs closed lately, newest first (none in private windows). */
   recentlyClosed: RecentlyClosed[];
+}
+
+/** A page saved for later (moon://reading). */
+export interface ReadingItem {
+  id: string;
+  url: string;
+  title: string;
+  /** A sentence or two of the article, when Luma could find it. */
+  excerpt: string;
+  addedAt: number;
+  /** When it was marked read; 0: not yet. */
+  readAt: number;
+}
+
+/** What the reader view shows: the article Readability found in a page. */
+export interface ReaderArticle {
+  url: string;
+  title: string;
+  byline: string;
+  siteName: string;
+  /** The article's HTML as Readability left it: sanitized again before it is shown. */
+  content: string;
+  /** Characters of text, for the reading time. */
+  length: number;
+  lang: string;
+  dir: string;
+  excerpt: string;
 }
 
 export interface RecentlyClosed {

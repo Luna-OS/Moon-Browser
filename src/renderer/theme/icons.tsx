@@ -324,6 +324,18 @@ export const CommandIcon = ({ size = 15 }: P) => (
   </Svg>
 );
 
+export const ReaderIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <path d="M2 5.5C4.5 4 8 4 12 6c4-2 7.5-2 10-.5V19c-2.5-1.5-6-1.5-10 .5-4-2-7.5-2-10-.5V5.5zM12 6v13.5" />
+  </Svg>
+);
+
+export const ReadingListIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1zM9 8h6M9 11.5h4" />
+  </Svg>
+);
+
 export const RestoreIcon = ({ size = 15 }: P) => (
   <Svg size={size}>
     <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />
