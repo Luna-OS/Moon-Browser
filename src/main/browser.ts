@@ -42,6 +42,7 @@ import type { EngineSettings } from "./engine-settings";
 import { Downloads } from "./downloads";
 import { Extensions } from "./extensions";
 import { Permissions } from "./permissions";
+import { profileCipher } from "./profile-cipher";
 import { Profile, type SavedTab } from "./profile";
 import { Importer } from "./importer";
 import { installPageDialogs } from "./page-dialogs";
@@ -189,6 +190,9 @@ export class Browser {
 
   /** Called once the app is ready. */
   async init(): Promise<void> {
+    // Before anything reads the history or the open tabs: they are kept
+    // encrypted with the system's keyring, which is there only now.
+    this.profile.seal(profileCipher());
     nativeTheme.themeSource = this.settings.theme;
     setLanguage(this.language());
     nativeTheme.on("updated", () => {

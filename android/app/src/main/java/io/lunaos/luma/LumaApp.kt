@@ -4,7 +4,9 @@ import android.app.Application
 import io.lunaos.luma.data.AppSettings
 import io.lunaos.luma.data.BookmarkStore
 import io.lunaos.luma.data.HistoryStore
+import io.lunaos.luma.data.KeystoreCipher
 import io.lunaos.luma.data.SearchHistoryStore
+import io.lunaos.luma.data.StoreCipher
 import io.lunaos.luma.shield.Shield
 import java.io.File
 
@@ -20,15 +22,19 @@ class LumaApp : Application() {
         private set
     lateinit var shield: Shield
         private set
+    /** Encrypts the history, bookmarks, searches and open tabs; null if the Keystore fails. */
+    var cipher: StoreCipher? = null
+        private set
 
     override fun onCreate() {
         super.onCreate()
         instance = this
         settings = AppSettings(this)
         val data = File(filesDir, "data")
-        bookmarks = BookmarkStore(File(data, "bookmarks.json"))
-        history = HistoryStore(File(data, "history.json"))
-        searches = SearchHistoryStore(File(data, "searches.json"))
+        cipher = runCatching { KeystoreCipher() }.getOrNull()
+        bookmarks = BookmarkStore(File(data, "bookmarks.json"), cipher)
+        history = HistoryStore(File(data, "history.json"), cipher)
+        searches = SearchHistoryStore(File(data, "searches.json"), cipher)
         shield = Shield(this)
         shield.start(settings.annoyances)
     }
