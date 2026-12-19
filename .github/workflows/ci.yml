@@ -184,12 +184,13 @@ jobs:
           done
           helper="release/mac-arm64/Luma.app/Contents/Resources/luma-update"
           mkdir -p swap/Applications swap/new
+          # the "new" app is the Intel build, so the swap shows in its architecture
           ditto release/mac-arm64/Luma.app swap/Applications/Luma.app
-          ditto release/mac-arm64/Luma.app swap/new/Luma.app
-          touch swap/new/Luma.app/Contents/new-one
+          ditto release/mac/Luma.app swap/new/Luma.app
           sleep 2 & quitting=$!
           "$helper" --silent --update "$PWD/swap/new/Luma.app" --pid "$quitting" --dir "$PWD/swap/Applications/Luma.app"
-          test -f swap/Applications/Luma.app/Contents/new-one
+          [ "$(lipo -archs swap/Applications/Luma.app/Contents/MacOS/Luma)" = x86_64 ]
+          test ! -e swap/new/Luma.app
           test ! -e swap/Applications/Luma.app.moon-previous
           codesign --verify --deep --strict swap/Applications/Luma.app
           sleep 5; pkill -f "swap/Applications/Luma.app" || true
