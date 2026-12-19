@@ -62,6 +62,9 @@ export function defaultSettings(platform: string): Settings {
     webgpuEverywhere: false,
     perplexityLook: true,
     youtubeLook: false,
+    forceDark: false,
+    translateConfirmed: false,
+    forceDarkExceptions: [],
     tiktokMod: true,
     tiktokTheme: "moon",
     tiktokCalm: true,
@@ -129,6 +132,18 @@ export function sanitizeSettings(input: unknown, platform: string): Settings {
       ].slice(0, 5000)
     : d.protectionAllowlist;
 
+  const siteList = (v: unknown, fallback: string[]) =>
+    Array.isArray(v)
+      ? [
+          ...new Set(
+            v
+              .filter((s): s is string => typeof s === "string")
+              .map(normalizeSite)
+              .filter((s): s is string => s !== null),
+          ),
+        ].slice(0, 5000)
+      : fallback;
+
   const sleep = Number(raw.sleepAfterMinutes);
   const customDns = sanitizeCustomDns(raw.customDns);
   const aiAssistants = sanitizeCustomAssistants(raw.aiAssistants);
@@ -175,6 +190,9 @@ export function sanitizeSettings(input: unknown, platform: string): Settings {
     webgpuEverywhere: bool(raw.webgpuEverywhere, d.webgpuEverywhere),
     perplexityLook: bool(raw.perplexityLook, d.perplexityLook),
     youtubeLook: bool(raw.youtubeLook, d.youtubeLook),
+    forceDark: bool(raw.forceDark, d.forceDark),
+    translateConfirmed: bool(raw.translateConfirmed, d.translateConfirmed),
+    forceDarkExceptions: siteList(raw.forceDarkExceptions, d.forceDarkExceptions),
     tiktokMod: bool(raw.tiktokMod, d.tiktokMod),
     tiktokTheme: oneOf(raw.tiktokTheme, TIKTOK_THEMES, d.tiktokTheme),
     tiktokCalm: bool(raw.tiktokCalm, d.tiktokCalm),

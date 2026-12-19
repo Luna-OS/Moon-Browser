@@ -56,6 +56,14 @@ class AppSettings(context: Context) {
     var stripTrackingParams by mutableStateOf(bool("stripTrackingParams", true)); private set
     fun updateStripTrackingParams(v: Boolean) { stripTrackingParams = v; put("stripTrackingParams", v) }
 
+    /** Websites shown dark (Android's darkening); off: they see a light theme, as in Chrome. */
+    var forceDarkPages by mutableStateOf(bool("forceDarkPages", false)); private set
+    fun updateForceDarkPages(v: Boolean) { forceDarkPages = v; put("forceDarkPages", v) }
+
+    /** Translating through Google was explained once. */
+    var translateConfirmed by mutableStateOf(bool("translateConfirmed", false)); private set
+    fun confirmTranslate() { translateConfirmed = true; put("translateConfirmed", true) }
+
     var blockPopups by mutableStateOf(bool("blockPopups", true)); private set
     fun updateBlockPopups(v: Boolean) { blockPopups = v; put("blockPopups", v) }
 

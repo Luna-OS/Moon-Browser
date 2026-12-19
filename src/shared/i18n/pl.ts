@@ -749,4 +749,19 @@ export default `
 746|Oznacz jako nieprzeczytane
 747|Oznacz jako przeczytane
 748|Usuń z listy czytelniczej
+749|Przetłumacz stronę
+750|Przetłumacz tę stronę w Tłumaczu Google
+751|Zrzut ekranu
+752|Zrzut całej strony
+753|Ciemne strony
+754|Ciemno na tej stronie
+755|Jasne strony są pokazywane ciemno, także te bez własnego ciemnego wyglądu; obrazy i filmy zachowują kolory. Wyłącz to dla strony w menu Luma.
+756|Tu też ciemno
+757|Nie udało się zrobić zrzutu ekranu.
+758|Udało się tylko to, co widać: skopiowano i zapisano w pobranych.
+759|Zrzut ekranu skopiowany i zapisany w pobranych.
+760|Przetłumaczyć w Google?
+761|Luma nie ma własnego tłumacza: strona otwiera się przez Tłumacza Google, więc Google widzi jej adres i treść. Strony wymagające logowania mogą się nie przetłumaczyć.
+762|Nie pytaj więcej
+763|Przetłumacz
 `;

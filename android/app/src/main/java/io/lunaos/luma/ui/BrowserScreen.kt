@@ -49,16 +49,19 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Screenshot
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -96,6 +99,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.lunaos.luma.LumaApp
+import io.lunaos.luma.browser.PageTools
 import io.lunaos.luma.browser.Reader
 import io.lunaos.luma.browser.ReaderArticle
 import io.lunaos.luma.browser.Tab
@@ -113,6 +117,8 @@ class ChromeState {
     var findText by mutableStateOf("")
     var findResult by mutableStateOf("")
     var shieldOpen by mutableStateOf(false)
+    /** Asking before a page goes through Google Translate (the first time). */
+    var askTranslate by mutableStateOf(false)
     /** The article the reader view shows (Overlay.READER). */
     var article by mutableStateOf<ReaderArticle?>(null)
     /** The app is a small picture-in-picture window: only the page shows. */
@@ -176,6 +182,30 @@ fun BrowserScreen(
     }
 
     if (chrome.shieldOpen) ShieldDialog(tab) { chrome.shieldOpen = false }
+    if (chrome.askTranslate) {
+        var remember by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { chrome.askTranslate = false },
+            title = { Text("Translate with Google?") },
+            text = {
+                Column {
+                    Text("Luma has no translator of its own: the page opens through Google Translate, so Google sees its address and content.")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = remember, onCheckedChange = { remember = it })
+                        Text("Don't ask again")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    chrome.askTranslate = false
+                    if (remember) app.settings.confirmTranslate()
+                    tab.url?.let { manager.load(tab, PageTools.translateUrl(it)) }
+                }) { Text("Translate", color = colors.accent) }
+            },
+            dismissButton = { TextButton(onClick = { chrome.askTranslate = false }) { Text("Cancel") } },
+        )
+    }
 }
 
 @Composable
@@ -519,6 +549,15 @@ private fun MainMenu(manager: TabManager, tab: Tab, chrome: ChromeState, onShare
                 }()
             }
             item("Reading List", Icons.AutoMirrored.Filled.List) { chrome.overlay = Overlay.READING }()
+            item("Screenshot", Icons.Filled.Screenshot, url != null && tab.webView != null) {
+                val wv = tab.webView
+                val ok = wv != null && PageTools.screenshot(app, wv)
+                app.notifyUser(if (ok) "Screenshot saved to Pictures/Luma." else "The screenshot could not be taken.")
+            }()
+            item("Translate Page", Icons.Filled.Translate, url?.startsWith("http") == true) {
+                if (app.settings.translateConfirmed) url?.let { manager.load(tab, PageTools.translateUrl(it)) }
+                else chrome.askTranslate = true
+            }()
             item("Share", Icons.Filled.Share, url != null) { url?.let { onShare(it, tab.displayTitle) } }()
             HorizontalDivider()
             item("Settings", Icons.Filled.Settings) { chrome.overlay = Overlay.SETTINGS }()

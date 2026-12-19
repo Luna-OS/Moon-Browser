@@ -8,12 +8,14 @@ import { shouldFallBackToHttp } from "@shared/https";
 import { isInternalUrl, isNewTabUrl, NEWTAB_URL } from "@shared/internal";
 import { displayUrl } from "@shared/display";
 import { shortcutFor } from "@shared/shortcuts";
-import { isEmbedAdPopup, originOf } from "@shared/sites";
+import { isEmbedAdPopup, originOf, protectionSiteOf } from "@shared/sites";
 import { isTikTok, tiktokPrefs } from "@shared/tiktok";
 import type { ReaderArticle, SecurityState, TabError, TabInfo } from "@shared/types";
 import { showPageMenu } from "./context-menu";
 import { axoScript } from "./perplexity/axo";
 import { isPerplexity, PERPLEXITY_CSS } from "./perplexity/theme";
+import { FIELD_CONTRAST_SCRIPT, FIELD_CONTRAST_WORLD } from "./field-contrast";
+import { FORCE_DARK_CSS, FORCE_DARK_WORLD, LIGHT_PAGE_SCRIPT } from "./force-dark";
 import { MAX_FAVICON_LENGTH, type SavedTab } from "./profile";
 import { extractScript, parseArticle, READER_WORLD, readerableScript } from "./reader";
 import { tiktokScript } from "./tiktok/page";
@@ -122,8 +124,12 @@ export class Tab {
   url: string;
   title: string;
   favicon: string | null = null;
+  /** The key of the dark style inserted into the page (force-dark.ts), while it is. */
+  private darkCss: string | null = null;
   /** The page looks like an article (see reader.ts); checked after each load. */
   readerable = false;
+  /** The language the page says it is in (its <html lang>), "" where it doesn't. */
+  lang = "";
   pinned: boolean;
   muted = false;
   audible = false;
@@ -416,6 +422,41 @@ export class Tab {
     return false;
   }
 
+  /** Whether the page is shown dark by Luma (Settings → Appearance), and makes it so. */
+  get forcedDark(): boolean {
+    return this.darkCss !== null;
+  }
+
+  /**
+   * Shows a light page dark, or takes the dark style away again, as the
+   * settings say (on, and the site not an exception).
+   */
+  async applyForceDark(): Promise<void> {
+    const wc = this.wc;
+    if (!wc || wc.isDestroyed()) return;
+    const s = this.browser.settings;
+    const site = protectionSiteOf(this.url);
+    const wanted =
+      s.forceDark && /^https?:/.test(this.url) && !!site && !s.forceDarkExceptions.includes(site);
+    if (!wanted) {
+      const key = this.darkCss;
+      this.darkCss = null;
+      if (key) {
+        await wc.removeInsertedCSS(key).catch(() => undefined);
+        this.changedQuietly();
+      }
+      return;
+    }
+    if (this.darkCss) return;
+    const url = this.url;
+    const light: unknown = await wc
+      .executeJavaScriptInIsolatedWorld(FORCE_DARK_WORLD, [{ code: LIGHT_PAGE_SCRIPT }])
+      .catch(() => false);
+    if (light !== true || this.darkCss || this.url !== url || wc.isDestroyed()) return;
+    this.darkCss = await wc.insertCSS(FORCE_DARK_CSS, { cssOrigin: "user" }).catch(() => null);
+    this.changedQuietly();
+  }
+
   /** Whether the page is an article the reader view can show. */
   private async checkReaderable(): Promise<void> {
     const wc = this.wc;
@@ -426,9 +467,12 @@ export class Tab {
         { code: readerableScript() },
       ]);
       if (this.url !== url) return;
-      const readerable = result === true;
-      if (readerable !== this.readerable) {
+      const r = (result && typeof result === "object" ? result : {}) as Record<string, unknown>;
+      const readerable = r.readerable === true;
+      const lang = typeof r.lang === "string" ? r.lang.toLowerCase() : "";
+      if (readerable !== this.readerable || lang !== this.lang) {
         this.readerable = readerable;
+        this.lang = lang;
         this.changedQuietly();
       }
     } catch {
@@ -580,6 +624,8 @@ export class Tab {
       error: this.error,
       groupId: this.groupId,
       readerable: this.readerable,
+      forcedDark: this.darkCss !== null,
+      lang: this.lang,
       reader: this.url.startsWith("moon://reader/"),
     };
   }
@@ -641,6 +687,9 @@ export class Tab {
     wc.on("did-start-navigation", (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
       this.readerable = false;
+      this.lang = "";
+      // A new document: the dark style of the old one is gone with it.
+      this.darkCss = null;
       this.paintBackground(details.url);
       if (this.error || this.crashed) {
         this.error = null;
@@ -676,6 +725,23 @@ export class Tab {
       if (!css) return;
       void wc.insertCSS(css, { cssOrigin: "author" }).catch(() => undefined);
     });
+    // Typing is always readable (field-contrast.ts): in the page, and in its
+    // frames once they are there (sign-in and payment forms live in frames).
+    wc.on("dom-ready", () => {
+      void wc
+        .executeJavaScriptInIsolatedWorld(FIELD_CONTRAST_WORLD, [{ code: FIELD_CONTRAST_SCRIPT }])
+        .catch(() => undefined);
+    });
+    wc.on("did-finish-load", () => {
+      for (const frame of wc.mainFrame.framesInSubtree) {
+        if (frame === wc.mainFrame) continue;
+        frame.executeJavaScript(FIELD_CONTRAST_SCRIPT).catch(() => undefined);
+      }
+    });
+    // Light pages dark (Settings → Appearance): checked once the page has a
+    // body, and again when it finished loading (its own styles are in).
+    wc.on("dom-ready", () => void this.applyForceDark());
+    wc.on("did-finish-load", () => void this.applyForceDark());
     // MoonTok: TikTok with Luma's themes, lighter videos and shortcuts
     // (Settings → TikTok). The page script switches the CSS by attributes,
     // so a change of the settings applies at once (applyTikTok).

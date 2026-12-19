@@ -13,6 +13,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -32,18 +33,21 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.webkit.ProfileStore
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.lunaos.luma.LumaApp
+import io.lunaos.luma.R
+import io.lunaos.luma.core.FieldContrast
 import io.lunaos.luma.core.Omnibox
 import io.lunaos.luma.core.OmniboxResult
 import io.lunaos.luma.core.TrackingParams
 import io.lunaos.luma.data.SealedFile
 import io.lunaos.luma.shield.FilterRequest
 import io.lunaos.luma.shield.ResourceType
-import kotlinx.serialization.Serializable
 import java.io.ByteArrayInputStream
 import java.io.File
+import kotlinx.serialization.Serializable
 
 /** A website asks for the camera, the microphone or the location. */
 class SitePrompt(
@@ -309,7 +313,12 @@ class TabManager(private val host: BrowserHost) {
     @SuppressLint("SetJavaScriptEnabled")
     fun ensureWebView(tab: Tab): WebView {
         tab.webView?.let { return it }
-        val wv = WebView(host.activity)
+        // Pages see a light theme unless "Dark websites" is on (themes.xml).
+        val dark = settings.forceDarkPages
+        val wv = WebView(ContextThemeWrapper(host.activity, if (dark) R.style.Theme_Luma_WebDark else R.style.Theme_Luma_WebLight))
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+            WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, dark)
+        }
         if (tab.isPrivate && privateTabsSupported) {
             WebViewCompat.setProfile(wv, PRIVATE_PROFILE)
         }
@@ -335,6 +344,10 @@ class TabManager(private val host: BrowserHost) {
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, !tab.isPrivate)
         if (settings.globalPrivacyControl && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(wv, GPC_SCRIPT, setOf("*"))
+        }
+        // Typing is always readable, in every frame (FieldContrast.kt).
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(wv, FieldContrast.SCRIPT, setOf("*"))
         }
         wv.webViewClient = Client(tab)
         wv.webChromeClient = ChromeClient(tab)
@@ -488,6 +501,10 @@ class TabManager(private val host: BrowserHost) {
         override fun onPageFinished(view: WebView, url: String) {
             tab.isLoading = false
             tab.progress = 100
+            // Where WebView can't add scripts at the start, once loaded (main frame).
+            if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                view.evaluateJavascript(FieldContrast.SCRIPT, null)
+            }
             updateNavigation(view)
             if (tab.loadError == null) {
                 tab.upgradedFrom = null
@@ -696,6 +713,16 @@ class TabManager(private val host: BrowserHost) {
         tabs.addAll(restored + keep)
         val selection = keep.lastOrNull() ?: restored.getOrNull(session.selected) ?: restored.last()
         select(selection)
+    }
+
+    /** "Dark websites" changed: every page is made again with the new theme, where it was. */
+    fun refreshPageThemes() {
+        for (tab in tabs + privateTabs) {
+            val wv = tab.webView ?: continue
+            val url = wv.url ?: tab.url ?: continue
+            destroyWebView(tab)
+            if (tab === selectedTab) load(tab, url) else tab.pendingUrl = url
+        }
     }
 
     fun destroy() {

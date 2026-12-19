@@ -100,6 +100,12 @@ export interface Settings {
   perplexityLook: boolean;
   /** YouTube and YouTube Music in Moon's night-sky look, with a moon on the progress bar. */
   youtubeLook: boolean;
+  /** Light websites are shown dark (see src/main/force-dark.ts). */
+  forceDark: boolean;
+  /** Translating a page was explained once and need not be asked again. */
+  translateConfirmed: boolean;
+  /** Sites (eTLD+1) left as they are with forceDark on. */
+  forceDarkExceptions: string[];
   /** MoonTok: TikTok with Luma's mod (the theme and the choices below). */
   tiktokMod: boolean;
   /** MoonTok's theme; "original" keeps TikTok's own, with the performance fixes. */
@@ -156,6 +162,10 @@ export interface TabInfo {
   readerable: boolean;
   /** The tab shows the reader view (moon://reader). */
   reader: boolean;
+  /** Luma shows the page dark (Settings → Appearance → Dark websites). */
+  forcedDark: boolean;
+  /** The language the page says it is in (<html lang>), lower case; "" where it doesn't. */
+  lang: string;
 }
 
 export interface TabError {
@@ -383,6 +393,8 @@ export interface WindowState {
   groups: TabGroupInfo[];
   /** The question the window asks right now, over everything else. */
   dialog: DialogInfo | null;
+  /** Dark websites on (Settings → Appearance), and not off for the active page's site. */
+  forceDark: { on: boolean; here: boolean };
   /** Tabs closed lately, newest first (none in private windows). */
   recentlyClosed: RecentlyClosed[];
 }

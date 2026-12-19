@@ -253,6 +253,14 @@ fun SettingsPage(manager: TabManager, isDefaultBrowser: Boolean, onMakeDefault: 
                 ChoiceRow("Address bar", listOf("Bottom", "Top"), if (settings.addressBarAtBottom) 0 else 1) {
                     settings.updateAddressBarAtBottom(it == 0)
                 }
+                ToggleRow(
+                    "Dark websites",
+                    "Shows websites dark, also those without a dark look of their own. Off: websites are light, as in Chrome.",
+                    settings.forceDarkPages,
+                ) {
+                    settings.updateForceDarkPages(it)
+                    manager.refreshPageThemes()
+                }
             }
             Section("Search") {
                 val engines = SearchEngines.all

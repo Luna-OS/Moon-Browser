@@ -9,6 +9,8 @@ import {
 import type { SuggestResult } from "@shared/api";
 import { isNewTabUrl } from "@shared/internal";
 import { displayUrl, readerArticleUrl } from "@shared/display";
+import type { Language } from "@shared/i18n";
+import { offersTranslation } from "@shared/translate";
 import type { Suggestion, TabInfo, WindowState } from "@shared/types";
 import { Favicon } from "@theme/Favicon";
 import {
@@ -22,6 +24,7 @@ import {
   ReaderIcon,
   SearchIcon,
   StarIcon,
+  TranslateIcon,
   TabIcon,
   WarningIcon,
 } from "@theme/icons";
@@ -52,7 +55,10 @@ export function AddressBar({
   onDropdownChange,
   onSiteInfo,
   notice = null,
+  language,
 }: {
+  /** The interface's language: pages in another one offer translating. */
+  language: Language;
   tab: TabInfo | undefined;
   /** A short message in the bar for a few seconds ("Saved to your reading list."). */
   notice?: string | null;
@@ -340,6 +346,17 @@ export function AddressBar({
             </div>
           )}
         </div>
+        {tab && !focused && offersTranslation(tab.url, tab.lang, language) && (
+          <button
+            type="button"
+            className="mb-icon-btn h-7! w-7!"
+            aria-label="Translate page"
+            title="Translate this page with Google Translate"
+            onClick={() => void ui.command({ type: "translate" })}
+          >
+            <TranslateIcon />
+          </button>
+        )}
         {tab && (tab.readerable || tab.reader) && !focused && (
           <button
             type="button"

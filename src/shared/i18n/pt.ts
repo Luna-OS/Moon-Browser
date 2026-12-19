@@ -749,4 +749,19 @@ export default `
 746|Marcar como não lida
 747|Marcar como lida
 748|Remover da lista de leitura
+749|Traduzir página
+750|Traduzir esta página com o Google Tradutor
+751|Captura de ecrã
+752|Captura da página inteira
+753|Sites escuros
+754|Escuro neste site
+755|Os sites claros são mostrados escuros, também os que não têm aspeto escuro próprio; imagens e vídeos mantêm as cores. Desative para um site no menu do Luma.
+756|Escuro aqui também
+757|Não foi possível fazer a captura.
+758|Só foi possível capturar o que está visível: copiado e guardado nas suas transferências.
+759|Captura copiada e guardada nas suas transferências.
+760|Traduzir com o Google?
+761|O Luma não tem tradutor próprio: a página abre através do Google Tradutor, por isso o Google vê o endereço e o conteúdo. Páginas que exigem início de sessão podem não ser traduzidas.
+762|Não perguntar de novo
+763|Traduzir
 `;

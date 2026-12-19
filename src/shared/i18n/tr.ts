@@ -749,4 +749,19 @@ export default `
 746|Okunmadı olarak işaretle
 747|Okundu olarak işaretle
 748|Okuma listesinden kaldır
+749|Sayfayı çevir
+750|Bu sayfayı Google Çeviri ile çevir
+751|Ekran görüntüsü
+752|Tüm sayfanın ekran görüntüsü
+753|Koyu web siteleri
+754|Bu sitede koyu
+755|Açık renkli siteler koyu gösterilir, kendi koyu görünümü olmayanlar da; resimler ve videolar renklerini korur. Bir site için Luma menüsünden kapat.
+756|Burada da koyu
+757|Ekran görüntüsü alınamadı.
+758|Yalnızca görünen kısım alınabildi: kopyalandı ve indirilenlere kaydedildi.
+759|Ekran görüntüsü kopyalandı ve indirilenlere kaydedildi.
+760|Google ile çevrilsin mi?
+761|Luma'nın kendi çevirmeni yok: sayfa Google Çeviri üzerinden açılır, yani Google adresini ve içeriğini görür. Giriş gerektiren sayfalar çevrilmeyebilir.
+762|Bir daha sorma
+763|Çevir
 `;

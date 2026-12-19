@@ -749,4 +749,19 @@ export default `
 746|Als ongelezen markeren
 747|Als gelezen markeren
 748|Uit de leeslijst verwijderen
+749|Pagina vertalen
+750|Deze pagina vertalen met Google Translate
+751|Schermafbeelding
+752|Schermafbeelding van de hele pagina
+753|Donkere websites
+754|Donker op deze site
+755|Lichte websites worden donker getoond, ook die zonder eigen donkere weergave; afbeeldingen en video's houden hun kleuren. Zet het per site uit via het Luma-menu.
+756|Hier ook donker
+757|De schermafbeelding kon niet worden gemaakt.
+758|Alleen het zichtbare deel lukte: gekopieerd en opgeslagen in je downloads.
+759|Schermafbeelding gekopieerd en opgeslagen in je downloads.
+760|Vertalen met Google?
+761|Luma heeft geen eigen vertaler: de pagina opent via Google Translate, dus Google ziet het adres en de inhoud. Pagina's achter een aanmelding worden mogelijk niet vertaald.
+762|Niet meer vragen
+763|Vertalen
 `;
