@@ -134,6 +134,12 @@ mac:
   icon: build/icon.png
   category: public.app-category.productivity
   darkModeSupport: true
+  # Luma Setup's moon window (installer/, built for both architectures by
+  # scripts/build-mac-setup.sh): "Restart to update" shows the update in it,
+  # as on Windows (src/main/mac-self-updater.ts).
+  extraResources:
+    - from: installer/target/universal/luma-setup
+      to: luma-update
   # Apple Silicon only runs signed code. Without an Apple Developer ID the app
   # is signed ad hoc ("-"): it runs, but isn't notarized, so Gatekeeper asks
   # once (README). The release workflow signs with a Developer ID instead

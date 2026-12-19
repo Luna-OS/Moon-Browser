@@ -15,7 +15,8 @@
  *    "Restart to update", never silently on quit.
  *  - macOS with an Apple Developer ID: the system's own updater.
  *  - macOS without one (ad-hoc signed): the system won't install an update
- *    over it, so Luma replaces its app itself (mac-update.ts). Only
+ *    over it, so Luma replaces its app itself (mac-update.ts); "Restart to
+ *    update" shows it in the same moon window as on Windows. Only
  *    where it can't write — started from the disk image, or from a folder
  *    it doesn't own — "Update" opens the release's download page instead.
  */

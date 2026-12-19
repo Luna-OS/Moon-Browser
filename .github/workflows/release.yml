@@ -133,9 +133,13 @@ jobs:
       # Luma Shield's engine (native/shield) is Rust, built by npm run build.
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: native/shield
+          workspaces: |
+            native/shield
+            installer
       - run: npm ci
       - run: npm run build
+      # Luma Setup's moon window (installer/): the Mac app's update window.
+      - run: bash scripts/build-mac-setup.sh
 
       # Verified Media Path, as on Windows: build/fuses.cjs signs with the
       # same EVS account, before the app is code-signed.
