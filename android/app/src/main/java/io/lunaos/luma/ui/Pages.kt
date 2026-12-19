@@ -238,6 +238,9 @@ fun SettingsPage(
     onOpenUrl: (String) -> Unit,
     onPairSync: () -> Unit,
     onSyncNow: () -> Unit,
+    onPasswords: () -> Unit,
+    onImportPasswords: () -> Unit,
+    onImportBookmarks: () -> Unit,
     onClose: () -> Unit,
 ) {
     val app = LumaApp.instance
@@ -254,6 +257,22 @@ fun SettingsPage(
                 } else {
                     ActionRow("Set Luma as default browser", "Links from other apps then open in Luma.", onMakeDefault)
                 }
+            }
+            Section("Passwords") {
+                val store = LumaApp.instance.passwords
+                if (store == null) {
+                    Note("This phone can't keep passwords encrypted, so Luma doesn't save any.")
+                } else {
+                    ToggleRow("Offer to save passwords", "After you sign in. Never in private tabs.", settings.savePasswords, settings::updateSavePasswords)
+                    ActionRow("Saved passwords (${store.items.size})", "Unlock with your fingerprint, face or screen lock to see them.", onPasswords)
+                }
+            }
+            Section("Import from Chrome") {
+                Note("Chrome on Android keeps its data to itself, but it can export your passwords. History can't be taken over.")
+                if (LumaApp.instance.passwords != null) {
+                    ActionRow("Passwords (CSV file)", "In Chrome: Settings → Password Manager → Settings → Export passwords. Then pick the file here and delete it afterwards.", onImportPasswords)
+                }
+                ActionRow("Bookmarks (HTML file)", "From Chrome on a computer: Bookmarks → Bookmark manager → Export. Or sync with Luma on your computer, which takes over Chrome there.", onImportBookmarks)
             }
             Section("Sync") {
                 val pc = Sync.computer
@@ -433,3 +452,45 @@ private fun ChoiceRow(title: String, choices: List<String>, selected: Int, onSel
 
 @Suppress("unused")
 private fun LazyListScope.spacer() = item { Spacer(Modifier.size(8.dp)) }
+
+/** Saved passwords: shown only after unlocking (MainActivity.unlock). */
+@Composable
+fun PasswordsPage(onClose: () -> Unit) {
+    val store = LumaApp.instance.passwords ?: return
+    val colors = Luma.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var query by remember { mutableStateOf("") }
+    var open by remember { mutableStateOf<String?>(null) }
+    PageScaffold("Passwords", onClose) {
+        SearchField(query, { query = it }, "Search passwords")
+        val list = store.search(query)
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (list.isEmpty()) item { EmptyNote(if (query.isEmpty()) "Passwords you save show up here." else "No password found.") }
+            items(list, key = { it.id }) { login ->
+                val shown = open == login.id
+                Column(
+                    Modifier.fillMaxWidth().clickable { open = if (shown) null else login.id }.padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Text(login.origin.substringAfter("://"), color = colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(login.username.ifEmpty { "(no username)" }, color = colors.textFaint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (shown) {
+                        Text(login.password, color = colors.text, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                        Row {
+                            TextButton(onClick = {
+                                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                                val clip = android.content.ClipData.newPlainText("Password", login.password)
+                                // Marked sensitive: Android doesn't show it in its copy preview.
+                                clip.description.extras = android.os.PersistableBundle().apply {
+                                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                                }
+                                clipboard.setPrimaryClip(clip)
+                                android.widget.Toast.makeText(context, "Password copied", android.widget.Toast.LENGTH_SHORT).show()
+                            }) { Text("Copy", color = colors.accent) }
+                            TextButton(onClick = { store.remove(login.id); open = null }) { Text("Delete", color = colors.danger) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

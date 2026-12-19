@@ -113,6 +113,14 @@ class BookmarkStore(file: File?, cipher: StoreCipher? = null) : JsonListStore<Bo
         changed()
     }
 
+    /** Adds a bookmark unless its address is there already (imports). */
+    fun addIfMissing(title: String, url: String, now: Long = System.currentTimeMillis()): Boolean {
+        if (items.any { it.url == url }) return false
+        items.add(Bookmark(title = title.ifBlank { url }, url = url, addedAt = now))
+        changed()
+        return true
+    }
+
     /** Told of every bookmark removed by hand (sync's tombstones). */
     var onRemoved: ((String) -> Unit)? = null
 

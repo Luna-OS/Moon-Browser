@@ -60,6 +60,10 @@ class AppSettings(context: Context) {
     var forceDarkPages by mutableStateOf(bool("forceDarkPages", false)); private set
     fun updateForceDarkPages(v: Boolean) { forceDarkPages = v; put("forceDarkPages", v) }
 
+    /** Offer to save passwords after signing in (never in private tabs). */
+    var savePasswords by mutableStateOf(bool("savePasswords", true)); private set
+    fun updateSavePasswords(v: Boolean) { savePasswords = v; put("savePasswords", v) }
+
     /** Translating through Google was explained once. */
     var translateConfirmed by mutableStateOf(bool("translateConfirmed", false)); private set
     fun confirmTranslate() { translateConfirmed = true; put("translateConfirmed", true) }

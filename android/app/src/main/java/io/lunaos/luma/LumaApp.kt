@@ -6,6 +6,8 @@ import io.lunaos.luma.data.AppSettings
 import io.lunaos.luma.data.BookmarkStore
 import io.lunaos.luma.data.HistoryStore
 import io.lunaos.luma.data.KeystoreCipher
+import io.lunaos.luma.data.NeverSaveStore
+import io.lunaos.luma.data.PasswordStore
 import io.lunaos.luma.data.ReadingStore
 import io.lunaos.luma.data.SearchHistoryStore
 import io.lunaos.luma.data.StoreCipher
@@ -24,6 +26,11 @@ class LumaApp : Application() {
     lateinit var searches: SearchHistoryStore
         private set
     lateinit var reading: ReadingStore
+        private set
+    /** Saved passwords; null where the Keystore can't encrypt them (then none are kept). */
+    var passwords: PasswordStore? = null
+        private set
+    var neverSave: NeverSaveStore? = null
         private set
     /** Removals made here, for sync. */
     lateinit var syncRemoved: TombstoneStore
@@ -45,6 +52,10 @@ class LumaApp : Application() {
         searches = SearchHistoryStore(File(data, "searches.json"), cipher)
         reading = ReadingStore(File(data, "reading.json"), cipher)
         syncRemoved = TombstoneStore(File(data, "sync-removed.json"), cipher)
+        cipher?.let {
+            passwords = PasswordStore(File(data, "passwords.json"), it)
+            neverSave = NeverSaveStore(File(data, "never-save.json"), it)
+        }
         bookmarks.onRemoved = { syncRemoved.add("bookmark", it) }
         reading.onRemoved = { syncRemoved.add("reading", it) }
         shield = Shield(this)
@@ -62,6 +73,8 @@ class LumaApp : Application() {
         searches.flush()
         reading.flush()
         syncRemoved.flush()
+        passwords?.flush()
+        neverSave?.flush()
     }
 
     companion object {

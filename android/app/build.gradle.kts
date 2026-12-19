@@ -88,6 +88,9 @@ dependencies {
     implementation("androidx.webkit:webkit:1.14.0")
     // Scanning the computer's sync QR code (Apache-2.0, no Google services).
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // Showing saved passwords only after the fingerprint, face or screen lock.
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 

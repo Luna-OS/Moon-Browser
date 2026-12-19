@@ -68,6 +68,8 @@ interface BrowserHost {
     fun hideCustomView()
     fun askSitePermission(prompt: SitePrompt)
     fun chooseFiles(params: WebChromeClient.FileChooserParams, callback: ValueCallback<Array<Uri>>): Boolean
+    /** A sign-in to offer saving (PasswordBridge). */
+    fun offerPassword(offer: PasswordOffer)
     fun showLinkMenu(menu: LinkMenu)
     fun notify(message: String)
 }
@@ -433,6 +435,8 @@ class TabManager(private val host: BrowserHost) {
         if (settings.globalPrivacyControl && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(wv, GPC_SCRIPT, setOf("*"))
         }
+        // The password manager's script and channel (PasswordBridge.kt).
+        PasswordBridge.install(wv, tab.isPrivate) { host.offerPassword(it) }
         // Typing is always readable, in every frame (FieldContrast.kt).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(wv, FieldContrast.SCRIPT, setOf("*"))
