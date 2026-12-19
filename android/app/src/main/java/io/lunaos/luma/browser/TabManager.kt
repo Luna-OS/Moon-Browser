@@ -68,6 +68,8 @@ interface BrowserHost {
     fun hideCustomView()
     fun askSitePermission(prompt: SitePrompt)
     fun chooseFiles(params: WebChromeClient.FileChooserParams, callback: ValueCallback<Array<Uri>>): Boolean
+    /** A sign-in to offer saving (PasswordBridge). */
+    fun offerPassword(offer: PasswordOffer)
     fun showLinkMenu(menu: LinkMenu)
     fun notify(message: String)
 }
@@ -407,6 +409,15 @@ class TabManager(private val host: BrowserHost) {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, dark)
         }
+        // Passkeys: sign-ins with a passkey (WebAuthn) go to Android's
+        // Credential Manager, which asks the passkey provider (Google
+        // Password Manager, 1Password, Bitwarden, …) for the site's own
+        // origin. As a browser, Luma vouches for every site, not just its own
+        // (CREDENTIAL_MANAGER_SET_ORIGIN in the manifest). Older WebViews
+        // don't know it; there sites fall back to their password sign-in.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
+            WebSettingsCompat.setWebAuthenticationSupport(wv.settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER)
+        }
         if (tab.isPrivate && privateTabsSupported) {
             WebViewCompat.setProfile(wv, PRIVATE_PROFILE)
         }
@@ -433,6 +444,8 @@ class TabManager(private val host: BrowserHost) {
         if (settings.globalPrivacyControl && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(wv, GPC_SCRIPT, setOf("*"))
         }
+        // The password manager's script and channel (PasswordBridge.kt).
+        PasswordBridge.install(wv, tab.isPrivate) { host.offerPassword(it) }
         // Typing is always readable, in every frame (FieldContrast.kt).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(wv, FieldContrast.SCRIPT, setOf("*"))

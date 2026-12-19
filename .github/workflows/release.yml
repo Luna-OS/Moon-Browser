@@ -133,9 +133,13 @@ jobs:
       # Luma Shield's engine (native/shield) is Rust, built by npm run build.
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: native/shield
+          workspaces: |
+            native/shield
+            installer
       - run: npm ci
       - run: npm run build
+      # Luma Setup's moon window (installer/): the Mac app's update window.
+      - run: bash scripts/build-mac-setup.sh
 
       # Verified Media Path, as on Windows: build/fuses.cjs signs with the
       # same EVS account, before the app is code-signed.
@@ -156,9 +160,32 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Luma's own signing certificate (a .p12, base64): without an Apple
+          # Developer ID, it keeps the app's signature the same from version
+          # to version, so macOS remembers "Always Allow" for the Keychain
+          # (Luma's encryption key) instead of asking after every update.
+          MAC_SIGN_P12: ${{ secrets.MAC_SIGN_P12 }}
+          MAC_SIGN_PASSWORD: ${{ secrets.MAC_SIGN_PASSWORD }}
         run: |
           if [ -n "$CSC_LINK" ]; then
             npx electron-builder --mac --publish never -c.mac.identity="Developer ID Application"
+          elif [ -n "$MAC_SIGN_P12" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            kc="$RUNNER_TEMP/luma-sign.keychain-db"; kcpass="$(openssl rand -hex 16)"
+            printf '%s' "$MAC_SIGN_P12" | base64 -D > "$RUNNER_TEMP/sign.p12"
+            security create-keychain -p "$kcpass" "$kc"
+            security set-keychain-settings -lut 3600 "$kc"
+            security unlock-keychain -p "$kcpass" "$kc"
+            security import "$RUNNER_TEMP/sign.p12" -k "$kc" -P "$MAC_SIGN_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kcpass" "$kc" > /dev/null
+            security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+            # trusted for code signing on this runner only, so codesign and
+            # electron-builder accept it as an identity
+            security find-certificate -c "Luma Release Signing" -p "$kc" > "$RUNNER_TEMP/sign.pem"
+            sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/sign.pem"
+            rm -f "$RUNNER_TEMP/sign.p12"
+            LUMA_SELF_SIGNED=1 npx electron-builder --mac --publish never -c.mac.identity="Luma Release Signing"
+            codesign -dvv "release/mac-arm64/Luma.app" 2>&1 | grep -q "Authority=Luma Release Signing"
           else
             unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             npx electron-builder --mac --publish never

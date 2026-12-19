@@ -69,6 +69,9 @@ exports.default = async function fuses(context) {
 /** Whether electron-builder will sign with a real certificate, not ad hoc. */
 function signsWithDeveloperId(identity) {
   if (identity === null || identity === "-") return false;
+  // Luma's own signing certificate (release.yml): a stable signature, so the
+  // Keychain's "Always Allow" holds across updates, but not Apple's.
+  if (process.env.LUMA_SELF_SIGNED) return false;
   if (identity) return true;
   return Boolean(process.env.CSC_LINK || process.env.CSC_NAME);
 }

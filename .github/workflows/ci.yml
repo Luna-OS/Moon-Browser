@@ -113,6 +113,9 @@ jobs:
       # The unit tests on a Mac too.
       - if: runner.os == 'macOS'
         run: npm test
+      # Luma Setup's moon window, the Mac app's update window.
+      - if: runner.os == 'macOS'
+        run: bash scripts/build-mac-setup.sh
       # Windows and macOS: signed for Verified Media Path like a release
       # (build/vmp-sign.cjs), where the EVS secrets are available — not for
       # pull requests from forks or Dependabot.
@@ -173,6 +176,24 @@ jobs:
             done
           done
           grep -q "mac-arm64.zip" release/latest-mac.yml && grep -q "mac-x64.zip" release/latest-mac.yml
+          # The moon update window: in both apps, for both architectures.
+          # It swaps an app once the Luma it waits for has quit.
+          for app in release/mac*/Luma.app; do
+            lipo -archs "$app/Contents/Resources/luma-update" | grep -q arm64
+            lipo -archs "$app/Contents/Resources/luma-update" | grep -q x86_64
+          done
+          helper="release/mac-arm64/Luma.app/Contents/Resources/luma-update"
+          mkdir -p swap/Applications swap/new
+          # the "new" app is the Intel build, so the swap shows in its architecture
+          ditto release/mac-arm64/Luma.app swap/Applications/Luma.app
+          ditto release/mac/Luma.app swap/new/Luma.app
+          sleep 2 & quitting=$!
+          "$helper" --silent --update "$PWD/swap/new/Luma.app" --pid "$quitting" --dir "$PWD/swap/Applications/Luma.app"
+          [ "$(lipo -archs swap/Applications/Luma.app/Contents/MacOS/Luma)" = x86_64 ]
+          test ! -e swap/new/Luma.app
+          test ! -e swap/Applications/Luma.app.moon-previous
+          codesign --verify --deep --strict swap/Applications/Luma.app
+          sleep 5; pkill -f "swap/Applications/Luma.app" || true
           # What the built-in updater checks before it swaps in a new version
           # (src/main/mac-update.ts): the zip unpacks to a correctly signed
           # Luma of the version latest-mac.yml names.

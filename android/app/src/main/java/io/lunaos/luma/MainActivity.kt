@@ -23,14 +23,16 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.widget.FrameLayout
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -45,15 +47,19 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import io.lunaos.luma.browser.BrowserHost
 import io.lunaos.luma.browser.LinkMenu
+import io.lunaos.luma.browser.PasswordOffer
 import io.lunaos.luma.browser.SitePrompt
 import io.lunaos.luma.browser.TabManager
+import io.lunaos.luma.core.ChromeImport
 import io.lunaos.luma.core.FileChoice
 import io.lunaos.luma.data.ThemeChoice
+import io.lunaos.luma.data.originOf
 import io.lunaos.luma.sync.Sync
 import io.lunaos.luma.ui.BookmarksPage
 import io.lunaos.luma.ui.BrowserScreen
@@ -61,13 +67,14 @@ import io.lunaos.luma.ui.ChromeState
 import io.lunaos.luma.ui.HistoryPage
 import io.lunaos.luma.ui.LumaTheme
 import io.lunaos.luma.ui.Overlay
+import io.lunaos.luma.ui.PasswordsPage
 import io.lunaos.luma.ui.ReaderScreen
 import io.lunaos.luma.ui.ReadingListPage
 import io.lunaos.luma.ui.SettingsPage
 import io.lunaos.luma.ui.TabSwitcher
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity(), BrowserHost {
+class MainActivity : FragmentActivity(), BrowserHost {
     private lateinit var manager: TabManager
     private val chrome = ChromeState()
 
@@ -75,6 +82,67 @@ class MainActivity : ComponentActivity(), BrowserHost {
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var sitePrompt by mutableStateOf<SitePrompt?>(null)
     private var linkMenu by mutableStateOf<LinkMenu?>(null)
+    private var passwordOffer by mutableStateOf<PasswordOffer?>(null)
+    /** Saved passwords were shown after unlocking, until this time. */
+    private var unlockedUntil = 0L
+
+    override fun offerPassword(offer: PasswordOffer) {
+        passwordOffer?.answer?.invoke(false)
+        passwordOffer = offer
+    }
+
+    /**
+     * Runs `then` after the fingerprint, face or screen lock (for two
+     * minutes after that, without asking again). Without a screen lock
+     * saved passwords stay hidden.
+     */
+    fun unlock(then: () -> Unit) {
+        if (System.currentTimeMillis() < unlockedUntil) return then()
+        val allowed = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) {
+            Toast.makeText(this, "Set a screen lock on this phone to see saved passwords.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                unlockedUntil = System.currentTimeMillis() + 2 * 60_000
+                then()
+            }
+        })
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Saved passwords")
+                .setSubtitle("Unlock to see them")
+                .setAllowedAuthenticators(allowed)
+                .build(),
+        )
+    }
+
+    /** Chrome's exported passwords (CSV), into the encrypted store. */
+    private val importPasswordsFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val passwords = LumaApp.instance.passwords
+        if (uri == null || passwords == null) return@registerForActivityResult
+        val text = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().take(20 * 1024 * 1024).toByteArray().toString(Charsets.UTF_8) } }.getOrNull()
+        val logins = ChromeImport.passwords(text ?: "").mapNotNull { l -> originOf(l.url)?.let { Triple(it, l.username, l.password) } }
+        val added = passwords.import(logins)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Imported $added passwords")
+            .setMessage("They are kept encrypted in Luma now. Delete the exported file: it holds your passwords unencrypted, for anyone who finds it.")
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    /** A bookmarks file (Chrome on a computer: Bookmarks → Export). */
+    private val importBookmarksFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val text = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().take(20 * 1024 * 1024).toByteArray().toString(Charsets.UTF_8) } }.getOrNull()
+        val links = ChromeImport.bookmarks(text ?: "")
+        val added = links.count { LumaApp.instance.bookmarks.addIfMissing(it.title, it.url) }
+        Toast.makeText(this, "Imported $added bookmarks.", Toast.LENGTH_LONG).show()
+    }
+
+    fun importPasswords() = importPasswordsFile.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/octet-stream"))
+    fun importBookmarks() = importBookmarksFile.launch(arrayOf("text/html", "application/octet-stream"))
     private var isDefaultBrowser by mutableStateOf(false)
     private var askDefaultOnStart by mutableStateOf(false)
 
@@ -167,9 +235,13 @@ class MainActivity : ComponentActivity(), BrowserHost {
                             manager, isDefaultBrowser, ::makeDefaultBrowser,
                             onOpenUrl = { manager.newTab(url = it) },
                             onPairSync = ::scanSyncCode,
+                            onPasswords = { unlock { chrome.overlay = Overlay.PASSWORDS } },
+                            onImportPasswords = ::importPasswords,
+                            onImportBookmarks = ::importBookmarks,
                             onSyncNow = { syncSoon(force = true) },
                         ) { chrome.overlay = Overlay.NONE }
                         Overlay.READING -> ReadingListPage(manager) { chrome.overlay = Overlay.NONE }
+                        Overlay.PASSWORDS -> PasswordsPage { chrome.overlay = Overlay.SETTINGS }
                         Overlay.READER -> chrome.article?.let { article ->
                             ReaderScreen(manager, article, private = manager.isPrivateMode) {
                                 chrome.overlay = Overlay.NONE
@@ -194,6 +266,21 @@ class MainActivity : ComponentActivity(), BrowserHost {
                 }
                 sitePrompt?.let { prompt -> SitePermissionDialog(prompt) }
                 linkMenu?.let { menu -> LinkMenuDialog(menu) }
+                passwordOffer?.let { offer ->
+                    val done = { saved: Boolean? -> passwordOffer = null; offer.answer(saved) }
+                    AlertDialog(
+                        onDismissRequest = { done(false) },
+                        title = { Text("Save password?") },
+                        text = { Text("For ${offer.origin.substringAfter("://")}${if (offer.username.isNotEmpty()) " as ${offer.username}" else ""}. Kept encrypted on this phone.") },
+                        confirmButton = { TextButton(onClick = { done(true) }) { Text("Save") } },
+                        dismissButton = {
+                            Row {
+                                TextButton(onClick = { done(null) }) { Text("Never here") }
+                                TextButton(onClick = { done(false) }) { Text("Not now") }
+                            }
+                        },
+                    )
+                }
                 if (askDefaultOnStart) {
                     AlertDialog(
                         onDismissRequest = { askDefaultOnStart = false },

@@ -12,6 +12,10 @@
 //! folder> --from 0.1.68 --to 0.1.69`. It waits for Luma to quit, installs,
 //! and opens Luma again.
 //!
+//! On macOS Luma starts it the same way, with the new app it downloaded and
+//! checked: `--update <new Luma.app> --pid <Luma's process> --dir <Luma.app>`.
+//! It waits for Luma to quit, puts the new app in place and opens it.
+//!
 //! Flags: `--lang de|en|es|fr`, `--silent` (no window; `--no-desktop` skips the
 //! desktop shortcut), preview: `--screenshot out.png [--stage welcome|update|working|done|error|
 //! updating|updated] [--progress 0.6]`.
@@ -38,6 +42,8 @@ enum Stage {
 struct Job {
     progress: f32,
     result: Option<Result<(), String>>,
+    /// What to open afterwards, when it isn't `dir` (macOS: the new app's name).
+    launch: Option<PathBuf>,
 }
 
 struct Setup {
@@ -65,6 +71,8 @@ struct Setup {
 
 struct Upd {
     installer: PathBuf,
+    /// macOS: the running Luma, which quits before its app is replaced.
+    pid: Option<u32>,
     from: String,
     to: String,
 }
@@ -104,12 +112,14 @@ fn main() -> eframe::Result<()> {
     }
     let mut upd = arg(&args, "--update").map(|i| Upd {
         installer: PathBuf::from(i),
+        pid: arg(&args, "--pid").and_then(|p| p.parse().ok()),
         from: arg(&args, "--from").unwrap_or_default(),
         to: arg(&args, "--to").unwrap_or_else(|| install::VERSION.to_string()),
     });
     if shot.is_some() && matches!(stage_arg.as_deref(), Some("updating" | "updated")) {
         upd = Some(Upd {
             installer: PathBuf::new(),
+            pid: None,
             from: "0.1.68".into(),
             to: "0.1.69".into(),
         });
@@ -122,8 +132,11 @@ fn main() -> eframe::Result<()> {
     // unattended: `--silent` installs without a window
     if args.iter().any(|a| a == "--silent") {
         if let Some(u) = &upd {
-            let r = install::update(&u.installer, &dir, &|_| {});
-            install::launch(&dir);
+            let r = run_update(&u.installer, u.pid, &dir, &|_| {});
+            install::launch(r.as_ref().unwrap_or(&dir));
+            if r.is_ok() && u.pid.is_some() {
+                install::remove_aside(&dir);
+            }
             std::process::exit(if r.is_ok() { 0 } else { 1 });
         }
         let r = install::install(&dir, !args.iter().any(|a| a == "--no-desktop"), &|_| {});
@@ -182,7 +195,9 @@ fn main() -> eframe::Result<()> {
     let update = existing.is_some() || upd.is_some();
     let running = existing.is_some() && upd.is_none() && install::is_running();
     let autostart = upd.is_some() && shot.is_none();
-    let fallback = (upd.as_ref().map(|u| u.installer.clone()), dir.clone(), lang, shot.is_some());
+    let swap_pid = upd.as_ref().and_then(|u| u.pid);
+    let mac_old = (swap_pid.is_some() && shot.is_none()).then(|| dir.clone());
+    let fallback = (upd.as_ref().map(|u| (u.installer.clone(), u.pid)), dir.clone(), lang, shot.is_some());
     let shown_window = eframe::run_native(
         "Luma Setup",
         options,
@@ -218,14 +233,31 @@ fn main() -> eframe::Result<()> {
         without_window(installer, &dir, lang);
         return Ok(());
     }
+    // macOS: the old app goes once the new one is open (a no-op if the swap
+    // didn't happen: then the old app was never moved aside)
+    if let Some(old) = mac_old {
+        install::remove_aside(&old);
+    }
     shown_window
 }
 
-fn without_window(update: Option<PathBuf>, dir: &std::path::Path, lang: usize) {
+/// An update: Windows runs the downloaded installer, macOS swaps in the new
+/// app once Luma (`pid`) has quit. Returns what to open afterwards.
+fn run_update(installer: &std::path::Path, pid: Option<u32>, dir: &std::path::Path, progress: &dyn Fn(f32)) -> Result<PathBuf, install::Fail> {
+    match pid {
+        Some(pid) => install::swap_app(pid, dir, installer, progress),
+        None => install::update(installer, dir, progress).map(|()| dir.to_path_buf()),
+    }
+}
+
+fn without_window(update: Option<(PathBuf, Option<u32>)>, dir: &std::path::Path, lang: usize) {
     let tx = &TEXTS[lang];
-    if let Some(installer) = update {
-        let _ = install::update(&installer, dir, &|_| {});
-        install::launch(dir);
+    if let Some((installer, pid)) = update {
+        let r = run_update(&installer, pid, dir, &|_| {});
+        install::launch(r.as_ref().unwrap_or(&dir.to_path_buf()));
+        if r.is_ok() && pid.is_some() {
+            install::remove_aside(dir);
+        }
         return;
     }
     match install::install(dir, true, &|_| {}) {
@@ -264,12 +296,17 @@ impl Setup {
         self.finished_at = None;
         let job = self.job.clone();
         let (dir, desktop, lang) = (self.dir.clone(), self.desktop, self.lang);
-        let installer = self.upd.as_ref().map(|u| u.installer.clone());
+        let installer = self.upd.as_ref().map(|u| (u.installer.clone(), u.pid));
+        let preview = self.shot.is_some();
         std::thread::spawn(move || {
             let p = job.clone();
             let progress = move |v: f32| p.lock().unwrap().progress = v;
             let r = match &installer {
-                Some(i) => install::update(i, &dir, &progress),
+                // a preview never moves apps around
+                Some((i, Some(_))) if preview => install::update(i, &dir, &progress),
+                Some((i, pid)) => run_update(i, *pid, &dir, &progress).map(|open| {
+                    job.lock().unwrap().launch = Some(open);
+                }),
                 None => install::install(&dir, desktop, &progress),
             };
             let r = r.map_err(|e| match e {
@@ -297,7 +334,8 @@ impl Setup {
         // after an update, Luma always comes back (also when it failed: the
         // old version is still there, or the error is worth seeing in it)
         if self.upd.is_some() && self.shot.is_none() {
-            install::launch(&self.dir);
+            let open = self.job.lock().unwrap().launch.clone();
+            install::launch(open.as_ref().unwrap_or(&self.dir));
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
@@ -609,9 +647,7 @@ impl eframe::App for Setup {
                 if self.default_browser && self.existing.is_none() {
                     note_card(&painter, Pos2::new(CX, 370.0), tx.default_hint, 1.0);
                 }
-                if (big_button(ui, &painter, Pos2::new(CX, BUTTON_Y - 30.0), tx.open, t, "open") || enter)
-                    && !self.leaving
-                {
+                if (big_button(ui, &painter, Pos2::new(CX, BUTTON_Y - 30.0), tx.open, t, "open") || enter) && !self.leaving {
                     if self.shot.is_none() && self.upd.is_none() {
                         install::launch(&self.dir);
                     }

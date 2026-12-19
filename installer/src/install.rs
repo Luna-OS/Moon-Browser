@@ -121,6 +121,82 @@ pub fn update(installer: &Path, dir: &Path, progress: &dyn Fn(f32)) -> Result<()
     run(installer, dir, &["--updated"], unpacked, progress)
 }
 
+/// macOS: puts the new app (`new`, checked and unpacked by Luma, see
+/// src/main/mac-update.ts) in place of the old one (`old`, the running
+/// Luma.app) once Luma with process id `pid` has quit — the same steps as
+/// mac-update.ts's SWAP_SCRIPT, so a failed move puts the old app back.
+/// Returns the app to open: the new one, or the old one if it stayed.
+pub fn swap_app(pid: u32, old: &Path, new: &Path, progress: &dyn Fn(f32)) -> Result<PathBuf, Fail> {
+    progress(0.02);
+    // 1. Luma quits (it saves its tabs first); at most a minute
+    let started = std::time::Instant::now();
+    while alive(pid) {
+        if started.elapsed() > Duration::from_secs(60) {
+            return Err(Fail::Other("Luma did not quit".into()));
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        let waited = started.elapsed().as_secs_f32();
+        progress(0.02 + 0.2 * (1.0 - (-waited / 3.0).exp()));
+    }
+    if !new.join("Contents").is_dir() {
+        return Err(Fail::Other(format!("{} is missing", new.display())));
+    }
+    progress(0.3);
+    // 2. the new app keeps its own name ("Moon Browser.app" becomes
+    // "Luma.app"), unless something else already has that name there
+    let parent = old.parent().ok_or_else(|| Fail::Other("no folder".into()))?;
+    let mut target = parent.join(new.file_name().ok_or_else(|| Fail::Other("no name".into()))?);
+    if target != old && target.exists() {
+        target = old.to_path_buf();
+    }
+    let aside = aside_of(old);
+    if aside.exists() {
+        std::fs::remove_dir_all(&aside)?;
+    }
+    if !mv(old, &aside) {
+        return Err(Fail::Other(format!("Can't move {}", old.display())));
+    }
+    progress(0.55);
+    if !mv(new, &target) {
+        mv(&aside, old);
+        return Err(Fail::Other(format!("Can't move the new Luma to {}", target.display())));
+    }
+    progress(0.85);
+    // the download's quarantine mark would make macOS ask again
+    let _ = std::process::Command::new("xattr").args(["-dr", "com.apple.quarantine"]).arg(&target).output();
+    progress(1.0);
+    Ok(target)
+}
+
+/// Where the old app waits while the new one moves in (removed afterwards).
+pub fn aside_of(old: &Path) -> PathBuf {
+    let mut s = old.as_os_str().to_owned();
+    s.push(".moon-previous");
+    PathBuf::from(s)
+}
+
+/// Removes the old app once the new one is open (thousands of files: nobody
+/// should wait for that).
+pub fn remove_aside(old: &Path) {
+    let aside = aside_of(old);
+    if aside.extension().is_some_and(|e| e == "moon-previous") {
+        let _ = std::fs::remove_dir_all(aside);
+    }
+}
+
+/// `mv`, which also moves between disks (the download lies in the temporary folder).
+fn mv(from: &Path, to: &Path) -> bool {
+    std::fs::rename(from, to).is_ok() || std::process::Command::new("mv").arg(from).arg(to).status().is_ok_and(|s| s.success())
+}
+
+fn alive(pid: u32) -> bool {
+    std::process::Command::new("kill")
+        .args(["-0", &pid.to_string()])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 /// Installs (or updates) Luma into `dir`. `progress` gets 0 … 1.
 pub fn install(dir: &Path, desktop: bool, progress: &dyn Fn(f32)) -> Result<(), Fail> {
     let mut me = File::open(std::env::current_exe()?)?;
@@ -217,6 +293,11 @@ fn folder_size(dir: &Path) -> u64 {
 }
 
 pub fn launch(dir: &Path) {
+    // macOS: Luma is an app bundle, opened the Mac way.
+    if dir.extension().is_some_and(|e| e == "app") {
+        let _ = std::process::Command::new("open").arg(dir).spawn();
+        return;
+    }
     let exe = dir.join(EXE_NAME);
     if exe.is_file() {
         let _ = std::process::Command::new(exe).current_dir(dir).spawn();
@@ -289,6 +370,34 @@ mod tests {
         std::fs::write(&path, b"no installer here at all, sorry").unwrap();
         assert!(matches!(payload(&mut File::open(&path).unwrap()), Err(Fail::Incomplete)));
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn swaps_a_mac_app_once_luma_has_quit() {
+        let base = std::env::temp_dir().join(format!("luma-swap-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let apps = base.join("Applications");
+        let old = apps.join("Moon Browser.app");
+        let new = base.join("tmp").join("Luma.app");
+        std::fs::create_dir_all(old.join("Contents")).unwrap();
+        std::fs::write(old.join("Contents/v"), "old").unwrap();
+        std::fs::create_dir_all(new.join("Contents")).unwrap();
+        std::fs::write(new.join("Contents/v"), "new").unwrap();
+        // a process that quits soon stands in for Luma
+        let mut luma = std::process::Command::new("sleep").arg("0.5").spawn().unwrap();
+        let pid = luma.id();
+        std::thread::spawn(move || luma.wait());
+        let target = swap_app(pid, &old, &new, &|_| {}).ok().unwrap();
+        assert_eq!(target, apps.join("Luma.app"));
+        assert_eq!(std::fs::read_to_string(target.join("Contents/v")).unwrap(), "new");
+        assert!(aside_of(&old).is_dir());
+        remove_aside(&old);
+        assert!(!aside_of(&old).exists() && !old.exists());
+        // a missing new app leaves the old one where it is
+        std::fs::create_dir_all(old.join("Contents")).unwrap();
+        assert!(swap_app(999_999, &old, &new, &|_| {}).is_err());
+        assert!(old.join("Contents").is_dir());
+        let _ = std::fs::remove_dir_all(base);
     }
 
     #[test]

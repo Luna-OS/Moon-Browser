@@ -4,14 +4,17 @@
  * updaters of the other systems.
  */
 import { app, net } from "electron";
+import { spawn } from "node:child_process";
 import { EventEmitter, once } from "node:events";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, existsSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { compareVersions } from "@shared/extensions";
 import { parseFeed, pickZip, sha512Of, startSwap, unpackAndCheck } from "./mac-update";
 
 const RELEASES = "https://github.com/Luna-OS/Moon-Browser/releases";
+/** Luma Setup's update window (installer/), in the app's Resources folder. */
+const MOON_HELPER = "luma-update";
 
 async function download(
   url: string,
@@ -97,11 +100,35 @@ export class MacSelfUpdater extends EventEmitter {
     return info;
   }
 
-  /** Quits; the new app takes the old one's place and opens. */
+  /**
+   * Quits; the new app takes the old one's place and opens. "Restart to
+   * update" shows it in Luma Setup's moon, as on Windows; without it (or
+   * when it can't start) the swap runs unseen, as before.
+   */
   quitAndInstall(_isSilent = true, isForceRunAfter = true): void {
     if (!this.staged || this.swapping) return;
     this.swapping = true;
-    startSwap(process.pid, this.bundle, this.staged.app, isForceRunAfter);
+    if (!(isForceRunAfter && this.installWithMoon(this.staged)))
+      startSwap(process.pid, this.bundle, this.staged.app, isForceRunAfter);
     app.quit();
+  }
+
+  /** The moon window waits for Luma to quit, swaps the apps and opens the new one. */
+  private installWithMoon(staged: { version: string; app: string }): boolean {
+    const helper = join(process.resourcesPath, MOON_HELPER);
+    if (!existsSync(helper)) return false;
+    const args = ["--update", staged.app, "--pid", String(process.pid), "--dir", this.bundle];
+    args.push("--from", app.getVersion(), "--to", staged.version);
+    const lang = app.getLocale().slice(0, 2);
+    if (["de", "en", "es", "fr"].includes(lang)) args.push("--lang", lang);
+    try {
+      // From the Resources folder of the app it replaces: macOS keeps a
+      // running program's file open, so moving its app away is fine.
+      spawn(helper, args, { detached: true, stdio: "ignore" }).unref();
+      return true;
+    } catch (err) {
+      console.warn("[moon] update window:", err);
+      return false;
+    }
   }
 }
