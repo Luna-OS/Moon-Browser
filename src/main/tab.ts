@@ -332,6 +332,18 @@ export class Tab {
     }, 2_500);
   }
 
+  /**
+   * Gone without a trace: no "recently closed", no unload questions. For a
+   * workspace being put aside, whose tabs are kept as saved ones.
+   */
+  discard(): void {
+    if (this.closing) return;
+    this.closing = true;
+    this.browser.upgraded.delete(this.id);
+    this.browser.permissions.cancelTab(this.id);
+    this.destroyView();
+  }
+
   private finishClose(): void {
     this.browser.upgraded.delete(this.id);
     this.window.removeTab(this);

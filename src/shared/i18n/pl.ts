@@ -764,4 +764,19 @@ export default `
 761|Luma nie ma własnego tłumacza: strona otwiera się przez Tłumacza Google, więc Google widzi jej adres i treść. Strony wymagające logowania mogą się nie przetłumaczyć.
 762|Nie pytaj więcej
 763|Przetłumacz
+764|Obszar roboczy: {0}
+765|Obszary robocze
+766|Obszary robocze: osobne zestawy kart
+767|Osobne zestawy kart w tym oknie: szkoła, praca, gry. Pozostałe śpią i nie zajmują pamięci.
+768|Zmień nazwę: {0}
+769|Usuń: {0}
+770|Usuń
+771|Nowy obszar roboczy
+772|Osobny zestaw kart: szkoła, praca, gry. Przełączaj się między nimi w lewym górnym rogu.
+773|Zmień nazwę obszaru roboczego
+774|Usunąć ten obszar roboczy?
+775|Jego karty ({0}) zostaną zamknięte.
+776|Przenieś do obszaru roboczego
+777|Główny
+778|Obszar roboczy {0}
 `;

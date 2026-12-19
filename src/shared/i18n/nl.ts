@@ -764,4 +764,19 @@ export default `
 761|Luma heeft geen eigen vertaler: de pagina opent via Google Translate, dus Google ziet het adres en de inhoud. Pagina's achter een aanmelding worden mogelijk niet vertaald.
 762|Niet meer vragen
 763|Vertalen
+764|Werkruimte: {0}
+765|Werkruimtes
+766|Werkruimtes: eigen verzamelingen tabbladen
+767|Eigen verzamelingen tabbladen in dit venster: school, werk, games. De andere slapen en gebruiken geen geheugen.
+768|{0} hernoemen
+769|{0} verwijderen
+770|Verwijderen
+771|Nieuwe werkruimte
+772|Een eigen verzameling tabbladen: school, werk, games. Wissel linksboven tussen ze.
+773|Werkruimte hernoemen
+774|Deze werkruimte verwijderen?
+775|De {0} tabbladen ervan worden gesloten.
+776|Naar werkruimte verplaatsen
+777|Hoofd
+778|Werkruimte {0}
 `;

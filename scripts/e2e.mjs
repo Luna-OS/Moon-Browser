@@ -3672,6 +3672,52 @@ try {
     if (alive < 1) throw new Error("no window left");
   });
 
+  await check("workspaces keep their own tabs, the others asleep", async () => {
+    const tabCount = () => ui.locator('[role="tab"]').count();
+    const answerDialog = async (text) => {
+      const field = ui.locator(".mb-dialog input");
+      await waitFor(() => field.count().then((n) => n === 1), "the dialog's field");
+      await field.fill(text);
+      await field.press("Enter");
+    };
+    const before = await tabCount();
+    await ui.evaluate(() => window.moonUI.command({ type: "workspaceNew" }));
+    await answerDialog("School");
+    const chip = ui.locator(".mb-workspace-chip");
+    await waitFor(
+      async () => (await chip.getAttribute("aria-label")) === "Workspace: School",
+      "the new workspace in front",
+    );
+    await waitFor(async () => (await tabCount()) === 1, "one new tab there");
+    await ui.evaluate(() =>
+      window.moonUI.command({
+        type: "openUrl",
+        url: "moon://downloads",
+        disposition: "foreground",
+      }),
+    );
+    await waitFor(async () => (await tabCount()) === 2, "a second tab in School");
+    // Back to the first one: its tabs are there again.
+    await chip.click();
+    await ui.locator('[role="menuitemradio"]', { hasText: "Main" }).click();
+    await waitFor(async () => (await tabCount()) === before, "the first workspace's tabs back");
+    // School's tabs wait asleep: no page of theirs is loaded.
+    const loaded = await app.evaluate(({ webContents }) =>
+      webContents.getAllWebContents().some((w) => w.getURL().startsWith("moon://downloads")),
+    );
+    if (loaded) throw new Error("the other workspace's tab is still loaded");
+    // Deleting School (it has tabs: Luma asks).
+    await chip.click();
+    await ui.locator('[aria-label="Delete School"]').click();
+    const confirm = ui.locator(".mb-dialog button", { hasText: "Delete" });
+    await waitFor(() => confirm.count().then((n) => n === 1), "the question");
+    await confirm.click();
+    await waitFor(
+      async () => (await chip.getAttribute("aria-label")) === "Workspaces",
+      "no workspaces left to choose",
+    );
+  });
+
   await check("tabs and tab groups come back after a restart", async () => {
     // Two pages of the test server in a named group, and nothing else.
     const others = await stripIds();

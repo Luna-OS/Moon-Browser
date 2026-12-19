@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -31,8 +35,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -46,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -56,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.lunaos.luma.browser.Tab
 import io.lunaos.luma.browser.TabManager
+import io.lunaos.luma.browser.Workspace
 import io.lunaos.luma.core.Moon
 import io.lunaos.luma.data.foldText
 import io.lunaos.luma.data.searchTokens
@@ -86,6 +95,7 @@ fun TabSwitcher(manager: TabManager, chrome: ChromeState) {
         } else {
             Spacer(Modifier.height(12.dp))
         }
+        if (!private) WorkspaceRow(manager)
         TabSearchField(query, onChange = { query = it })
         val tokens = searchTokens(query)
         fun matches(vararg texts: String?) = tokens.all { token -> texts.any { it != null && foldText(it).contains(token) } }
@@ -99,12 +109,24 @@ fun TabSwitcher(manager: TabManager, chrome: ChromeState) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(shown, key = { it.id }) { tab ->
-                TabCard(
-                    tab = tab,
-                    selected = tab === manager.selectedTab,
-                    onOpen = { manager.select(tab); chrome.overlay = Overlay.NONE },
-                    onClose = { manager.close(tab) },
-                )
+                Box {
+                    var moveOpen by remember { mutableStateOf(false) }
+                    TabCard(
+                        tab = tab,
+                        selected = tab === manager.selectedTab,
+                        onOpen = { manager.select(tab); chrome.overlay = Overlay.NONE },
+                        onClose = { manager.close(tab) },
+                        onLongPress = { if (!private && manager.workspaces.size > 1) moveOpen = true },
+                    )
+                    DropdownMenu(expanded = moveOpen, onDismissRequest = { moveOpen = false }) {
+                        manager.workspaces.filter { it.id != manager.activeWorkspace }.forEach { w ->
+                            DropdownMenuItem(
+                                text = { Text("Move to ${w.name}") },
+                                onClick = { moveOpen = false; manager.moveToWorkspace(tab, w.id) },
+                            )
+                        }
+                    }
+                }
             }
             if (shown.isEmpty() && query.isNotBlank()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -210,8 +232,97 @@ private fun TabSearchField(value: String, onChange: (String) -> Unit) {
     }
 }
 
+/** The workspaces as chips: tap to switch, hold to rename or delete, + for a new one. */
 @Composable
-private fun TabCard(tab: Tab, selected: Boolean, onOpen: () -> Unit, onClose: () -> Unit) {
+private fun WorkspaceRow(manager: TabManager) {
+    val colors = Luma.colors
+    var naming by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<Workspace?>(null) }
+    LazyRow(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(manager.workspaces.toList(), key = { it.id }) { w ->
+            val active = w.id == manager.activeWorkspace
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (active) colors.accent.copy(alpha = 0.18f) else colors.solid)
+                    .border(1.dp, if (active) colors.accent else colors.border, RoundedCornerShape(50))
+                    .combinedClickable(onClick = { manager.switchWorkspace(w.id) }, onLongClick = { editing = w })
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(Color(w.color)))
+                Spacer(Modifier.width(6.dp))
+                Text(w.name, color = colors.text, fontSize = 13.sp, maxLines = 1)
+                Spacer(Modifier.width(4.dp))
+                Text("${manager.tabs.count { it.workspace == w.id }}", color = colors.textFaint, fontSize = 11.sp)
+            }
+        }
+        item(key = "new") {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .border(1.dp, colors.border, RoundedCornerShape(50))
+                    .clickable { naming = "" }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Add, null, tint = colors.textMuted, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if (manager.workspaces.isEmpty()) "Workspace" else "New", color = colors.textMuted, fontSize = 13.sp)
+            }
+        }
+    }
+    naming?.let { draft ->
+        NameDialog("New workspace", draft, onDismiss = { naming = null }) {
+            naming = null
+            manager.newWorkspace(it)
+        }
+    }
+    editing?.let { w ->
+        var renaming by remember(w.id) { mutableStateOf(false) }
+        if (renaming) {
+            NameDialog("Rename workspace", w.name, onDismiss = { editing = null }) {
+                editing = null
+                manager.renameWorkspace(w.id, it)
+            }
+        } else {
+            AlertDialog(
+                onDismissRequest = { editing = null },
+                title = { Text(w.name) },
+                text = { Text("Deleting a workspace closes its tabs.") },
+                confirmButton = { TextButton(onClick = { renaming = true }) { Text("Rename", color = colors.accent) } },
+                dismissButton = {
+                    if (w.id != "") {
+                        TextButton(onClick = { editing = null; manager.deleteWorkspace(w.id) }) {
+                            Text("Delete", color = colors.danger)
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(value = text, onValueChange = { text = it.take(40) }, singleLine = true, placeholder = { Text("School, work, games…") })
+        },
+        confirmButton = { TextButton(onClick = { onDone(text) }) { Text("Done", color = Luma.colors.accent) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun TabCard(tab: Tab, selected: Boolean, onOpen: () -> Unit, onClose: () -> Unit, onLongPress: () -> Unit = {}) {
     val colors = Luma.colors
     val shape = RoundedCornerShape(14.dp)
     Column(
@@ -219,7 +330,7 @@ private fun TabCard(tab: Tab, selected: Boolean, onOpen: () -> Unit, onClose: ()
             .clip(shape)
             .background(colors.solid)
             .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.border, shape)
-            .clickable(onClick = onOpen)
+            .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
     ) {
         Row(Modifier.fillMaxWidth().height(36.dp).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (tab.url != null) SiteIcon(tab.url!!, tab.displayTitle, tab.favicon, size = 16)

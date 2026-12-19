@@ -20,6 +20,7 @@ import {
   FindIcon,
   GlobeIcon,
   HistoryIcon,
+  LayersIcon,
   MaskIcon,
   PipIcon,
   PrintIcon,
@@ -309,6 +310,34 @@ export function CommandPalette({
           shortcut: a.hint ? keys(a.hint) : undefined,
           run: done(a.command),
         });
+      if (!state.private) {
+        const spaces = paletteFilter(
+          state.workspaces.filter((w) => w.id !== state.activeWorkspace),
+          query,
+          (w) => [w.name, "workspace"],
+        );
+        for (const w of spaces)
+          out.push({
+            key: `ws${w.id}`,
+            section: "Workspaces",
+            title: w.name,
+            detail: `${w.tabs}`,
+            icon: <LayersIcon />,
+            userText: true,
+            run: done({ type: "workspaceSwitch", id: w.id }),
+          });
+        if (
+          !query.trim() ||
+          paletteFilter([t("New workspace"), "New workspace"], query, (x) => [x]).length
+        )
+          out.push({
+            key: "wsnew",
+            section: "Workspaces",
+            title: "New workspace",
+            icon: <LayersIcon />,
+            run: done({ type: "workspaceNew" }),
+          });
+      }
       for (const s of found)
         out.push({
           key: `found${s.kind}${s.url}`,

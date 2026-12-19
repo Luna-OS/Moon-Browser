@@ -764,4 +764,19 @@ export default `
 761|Luma non ha un traduttore proprio: la pagina si apre tramite Google Traduttore, quindi Google ne vede indirizzo e contenuto. Le pagine che richiedono l'accesso potrebbero non essere tradotte.
 762|Non chiedere più
 763|Traduci
+764|Area di lavoro: {0}
+765|Aree di lavoro
+766|Aree di lavoro: insiemi di schede a sé
+767|Insiemi di schede a sé in questa finestra: scuola, lavoro, giochi. Le altre dormono e non usano memoria.
+768|Rinomina {0}
+769|Elimina {0}
+770|Elimina
+771|Nuova area di lavoro
+772|Un insieme di schede a sé: scuola, lavoro, giochi. Passa dall'una all'altra in alto a sinistra.
+773|Rinomina area di lavoro
+774|Eliminare questa area di lavoro?
+775|Le sue {0} schede verranno chiuse.
+776|Sposta nell'area di lavoro
+777|Principale
+778|Area di lavoro {0}
 `;

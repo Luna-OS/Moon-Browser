@@ -12,13 +12,16 @@ import { MaskIcon, PlusIcon } from "@theme/icons";
 import { keys, ui } from "./store";
 import { Tab } from "./Tab";
 import { tabItems, useTabDrag } from "./tab-drag";
+import { WorkspaceChip } from "./Workspaces";
 
 export function TabSidebar({
   state,
   onEditGroup,
   toolbar,
   windowButtons,
+  onWorkspaces,
 }: {
+  onWorkspaces: (anchor: DOMRect) => void;
   state: WindowState;
   onEditGroup: (groupId: number, anchor: DOMRect) => void;
   /** The toolbar's parts, when they are in the bar. */
@@ -46,6 +49,7 @@ export function TabSidebar({
       <div className="mb-sidebar-head" data-window-buttons={windowButtons ?? undefined}>
         {toolbar?.nav}
         {toolbar && <span className="flex-1" />}
+        <WorkspaceChip state={state} compact={collapsed || !!toolbar} onOpen={onWorkspaces} />
         <button
           type="button"
           className="mb-icon-btn"

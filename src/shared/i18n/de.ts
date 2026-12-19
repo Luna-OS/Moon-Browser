@@ -764,4 +764,19 @@ export default `
 761|Luma hat keinen eigenen Übersetzer: Die Seite öffnet sich über Google Übersetzer, Google sieht also ihre Adresse und ihren Inhalt. Seiten hinter einer Anmeldung lassen sich eventuell nicht übersetzen.
 762|Nicht mehr fragen
 763|Übersetzen
+764|Workspace: {0}
+765|Workspaces
+766|Workspaces: eigene Sammlungen von Tabs
+767|Eigene Sammlungen von Tabs in diesem Fenster: Schule, Arbeit, Spiele. Die anderen schlafen und brauchen keinen Speicher.
+768|{0} umbenennen
+769|{0} löschen
+770|Löschen
+771|Neuer Workspace
+772|Eine eigene Sammlung von Tabs: Schule, Arbeit, Spiele. Oben links wechselst du zwischen ihnen.
+773|Workspace umbenennen
+774|Diesen Workspace löschen?
+775|Seine {0} Tabs werden geschlossen.
+776|In Workspace verschieben
+777|Haupt
+778|Workspace {0}
 `;

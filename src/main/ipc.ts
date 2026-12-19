@@ -110,9 +110,14 @@ export function validateCommand(raw: unknown): UiCommand | null {
     case "forceDark":
     case "forceDarkSite":
     case "translate":
+    case "workspaceNew":
       return { type: c.type } as UiCommand;
     case "palette":
       return c.mode === "all" || c.mode === "tabs" ? { type: "palette", mode: c.mode } : null;
+    case "workspaceSwitch":
+    case "workspaceRename":
+    case "workspaceDelete":
+      return isStr(c.id, 64) ? { type: c.type, id: c.id } : null;
     case "screenshot":
       return c.mode === "visible" || c.mode === "page"
         ? { type: "screenshot", mode: c.mode }

@@ -764,4 +764,19 @@ export default `
 761|Luma n'a pas de traducteur propre : la page s'ouvre via Google Traduction, Google voit donc son adresse et son contenu. Les pages nécessitant une connexion peuvent ne pas se traduire.
 762|Ne plus demander
 763|Traduire
+764|Espace : {0}
+765|Espaces
+766|Espaces : des ensembles d'onglets à part
+767|Des ensembles d'onglets à part dans cette fenêtre : école, travail, jeux. Les autres dorment et n'utilisent pas de mémoire.
+768|Renommer {0}
+769|Supprimer {0}
+770|Supprimer
+771|Nouvel espace
+772|Un ensemble d'onglets à part : école, travail, jeux. Passez de l'un à l'autre en haut à gauche.
+773|Renommer l'espace
+774|Supprimer cet espace ?
+775|Ses {0} onglets seront fermés.
+776|Déplacer vers l'espace
+777|Principal
+778|Espace {0}
 `;

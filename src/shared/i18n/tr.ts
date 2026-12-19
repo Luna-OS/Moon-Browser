@@ -764,4 +764,19 @@ export default `
 761|Luma'nın kendi çevirmeni yok: sayfa Google Çeviri üzerinden açılır, yani Google adresini ve içeriğini görür. Giriş gerektiren sayfalar çevrilmeyebilir.
 762|Bir daha sorma
 763|Çevir
+764|Çalışma alanı: {0}
+765|Çalışma alanları
+766|Çalışma alanları: kendine ait sekme grupları
+767|Bu pencerede kendine ait sekme grupları: okul, iş, oyun. Diğerleri uyur ve bellek kullanmaz.
+768|{0} adını değiştir
+769|{0} sil
+770|Sil
+771|Yeni çalışma alanı
+772|Kendine ait bir sekme grubu: okul, iş, oyun. Aralarında sol üstten geçiş yaparsın.
+773|Çalışma alanının adını değiştir
+774|Bu çalışma alanı silinsin mi?
+775|{0} sekmesi kapatılacak.
+776|Çalışma alanına taşı
+777|Ana
+778|Çalışma alanı {0}
 `;

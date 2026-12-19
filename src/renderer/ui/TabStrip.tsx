@@ -2,13 +2,16 @@ import type { WindowState } from "@shared/types";
 import { MaskIcon, PlusIcon } from "@theme/icons";
 import { keys, ui } from "./store";
 import { tabItems, useTabDrag } from "./tab-drag";
+import { WorkspaceChip } from "./Workspaces";
 
 export function TabStrip({
   state,
   onEditGroup,
+  onWorkspaces,
 }: {
   state: WindowState;
   onEditGroup: (groupId: number, anchor: DOMRect) => void;
+  onWorkspaces: (anchor: DOMRect) => void;
 }) {
   const { tabsRef, look, onPointerDown, onPointerMove, onPointerEnd, onClickCapture } = useTabDrag(
     state,
@@ -24,6 +27,7 @@ export function TabStrip({
           <MaskIcon size={14} /> Private
         </span>
       )}
+      <WorkspaceChip state={state} onOpen={onWorkspaces} />
       <div
         className="mb-tabs"
         role="tablist"

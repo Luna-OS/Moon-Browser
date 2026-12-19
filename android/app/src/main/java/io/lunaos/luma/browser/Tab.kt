@@ -8,6 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.UUID
 
+/** A set of tabs of its own (school, work, games); see TabManager. */
+@kotlinx.serialization.Serializable
+data class Workspace(val id: String, val name: String, val color: Long)
+
 /** A tab closed lately, to open again. */
 data class ClosedTab(val url: String, val title: String)
 
@@ -49,6 +53,10 @@ class Tab(
         internal set
 
     var webView by mutableStateOf<WebView?>(null)
+        internal set
+
+    /** The workspace it belongs to ("" is the first one); private tabs have none. */
+    var workspace by mutableStateOf("")
         internal set
 
     /** A restored tab loads its page only once it is shown. */

@@ -47,6 +47,7 @@ import io.lunaos.luma.shield.FilterRequest
 import io.lunaos.luma.shield.ResourceType
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.util.UUID
 import kotlinx.serialization.Serializable
 
 /** A website asks for the camera, the microphone or the location. */
@@ -72,10 +73,18 @@ interface BrowserHost {
 }
 
 @Serializable
-private data class SessionFile(val tabs: List<SessionTab>, val selected: Int)
+private data class SessionFile(
+    val tabs: List<SessionTab>,
+    val selected: Int,
+    val workspaces: List<Workspace> = emptyList(),
+    val activeWorkspace: String = "",
+)
 
 @Serializable
-private data class SessionTab(val id: String, val url: String, val title: String)
+private data class SessionTab(val id: String, val url: String, val title: String, val workspace: String = "")
+
+/** Workspace colours: a dot each in the tab switcher. */
+val WORKSPACE_COLORS = listOf(0xFF8AB4FF, 0xFF82D9A6, 0xFFF6B073, 0xFFF7A2CF, 0xFFB9AEFB, 0xFF7FDBE6, 0xFFF3D36B, 0xFFFF8F8F)
 
 /** The normal and the private tabs, the selection, and the session file. */
 class TabManager(private val host: BrowserHost) {
@@ -100,7 +109,12 @@ class TabManager(private val host: BrowserHost) {
     /** Private tabs keep their cookies apart (WebView profiles). */
     val privateTabsSupported: Boolean = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
 
-    val visibleTabs: List<Tab> get() = if (isPrivateMode) privateTabs else tabs
+    val visibleTabs: List<Tab> get() = if (isPrivateMode) privateTabs else tabs.filter { it.workspace == activeWorkspace }
+
+    /** Workspaces (none until a second one is made); "" is the first one's id. */
+    val workspaces = mutableStateListOf<Workspace>()
+    var activeWorkspace by mutableStateOf("")
+        private set
 
     init {
         val first = Tab(isPrivate = false)
@@ -114,6 +128,7 @@ class TabManager(private val host: BrowserHost) {
     fun newTab(url: String? = null, private: Boolean = isPrivateMode, select: Boolean = true, after: Tab? = null): Tab {
         val makePrivate = private && privateTabsSupported
         val tab = Tab(isPrivate = makePrivate)
+        if (!makePrivate) tab.workspace = activeWorkspace
         val list = if (makePrivate) privateTabs else tabs
         val index = after?.let { list.indexOf(it) }?.takeIf { it >= 0 }?.plus(1) ?: list.size
         list.add(index, tab)
@@ -161,22 +176,25 @@ class TabManager(private val host: BrowserHost) {
         destroyWebView(tab)
         if (tab.isPrivate && privateTabs.isEmpty()) forgetPrivateData()
         if (!wasSelected) return
-        if (list.isEmpty()) {
+        // The next tab in the same workspace.
+        val left = if (tab.isPrivate) list.toList() else list.filter { it.workspace == tab.workspace }
+        if (left.isEmpty()) {
             if (tab.isPrivate) {
                 showPrivate(false)
             } else {
                 newTab(private = false, select = true)
             }
         } else {
-            select(list[minOf(index, list.size - 1)])
+            select(left.lastOrNull { list.indexOf(it) < index } ?: left.first())
         }
     }
 
     fun closeAll(private: Boolean) {
         val list = if (private) privateTabs else tabs
-        val closing = list.toList()
+        // The tabs of this workspace; the other workspaces keep theirs.
+        val closing = if (private) list.toList() else list.filter { it.workspace == activeWorkspace }
         closing.asReversed().forEach(::rememberClosed)
-        list.clear()
+        list.removeAll(closing.toSet())
         closing.forEach { openedFromElsewhere.remove(it.id); destroyWebView(it) }
         if (private) {
             lastPrivate = null
@@ -184,7 +202,8 @@ class TabManager(private val host: BrowserHost) {
             if (isPrivateMode) showPrivate(false)
         } else {
             lastNormal = null
-            if (!isPrivateMode) newTab(private = false, select = true) else tabs.add(Tab(isPrivate = false))
+            if (!isPrivateMode) newTab(private = false, select = true)
+            else tabs.add(Tab(isPrivate = false).also { it.workspace = activeWorkspace })
         }
     }
 
@@ -194,11 +213,80 @@ class TabManager(private val host: BrowserHost) {
             host.notify("Private tabs need a newer Android System WebView.")
             return
         }
-        val list = if (on) privateTabs else tabs
+        val list = if (on) privateTabs.toList() else tabs.filter { it.workspace == activeWorkspace }
         val remembered = (if (on) lastPrivate else lastNormal)?.let { id -> list.firstOrNull { it.id == id } }
         val target = remembered ?: list.lastOrNull()
         if (target != null) select(target) else newTab(private = on, select = true)
     }
+
+    // region Workspaces
+
+    /**
+     * Shows another workspace. The tabs of the one left give their memory
+     * back (their pages load again when they are shown).
+     */
+    fun switchWorkspace(id: String) {
+        if (id == activeWorkspace || (id != "" && workspaces.none { it.id == id })) return
+        for (tab in tabs.filter { it.workspace == activeWorkspace }) {
+            val url = tab.webView?.url ?: tab.url
+            if (tab.webView != null && url != null) {
+                destroyWebView(tab)
+                tab.pendingUrl = url
+            }
+        }
+        activeWorkspace = id
+        lastNormal = null
+        if (isPrivateMode) return
+        val target = tabs.lastOrNull { it.workspace == id }
+        if (target != null) select(target) else newTab(private = false, select = true)
+        saveSession()
+    }
+
+    /** A new workspace, shown at once; the first one also names the tabs there were. */
+    fun newWorkspace(name: String) {
+        if (workspaces.isEmpty()) workspaces.add(Workspace("", "Main", WORKSPACE_COLORS[0]))
+        val color = WORKSPACE_COLORS.firstOrNull { c -> workspaces.none { it.color == c } } ?: WORKSPACE_COLORS.last()
+        val workspace = Workspace(UUID.randomUUID().toString(), name.trim().take(40).ifEmpty { "Workspace ${workspaces.size + 1}" }, color)
+        workspaces.add(workspace)
+        switchWorkspace(workspace.id)
+    }
+
+    fun renameWorkspace(id: String, name: String) {
+        val i = workspaces.indexOfFirst { it.id == id }
+        val clean = name.trim().take(40)
+        if (i < 0 || clean.isEmpty()) return
+        workspaces[i] = workspaces[i].copy(name = clean)
+        saveSession()
+    }
+
+    /** Removes a workspace and its tabs (the first one stays). */
+    fun deleteWorkspace(id: String) {
+        if (id == "" || workspaces.none { it.id == id }) return
+        if (activeWorkspace == id) switchWorkspace("")
+        tabs.filter { it.workspace == id }.forEach { tabs.remove(it); destroyWebView(it) }
+        workspaces.removeAll { it.id == id }
+        if (workspaces.size == 1) workspaces.clear()
+        saveSession()
+    }
+
+    /** Moves a tab into another workspace, where it waits asleep. */
+    fun moveToWorkspace(tab: Tab, id: String) {
+        if (tab.isPrivate || id == tab.workspace) return
+        val url = tab.webView?.url ?: tab.url
+        val wasSelected = selectedTab === tab
+        val others = tabs.filter { it.workspace == tab.workspace && it !== tab }
+        if (tab.webView != null && url != null) {
+            destroyWebView(tab)
+            tab.pendingUrl = url
+        }
+        tab.workspace = id
+        if (wasSelected) {
+            if (others.isNotEmpty()) select(others.last()) else newTab(private = false, select = true)
+        }
+        saveSession()
+    }
+
+    // endregion
 
     fun isFromElsewhere(tab: Tab) = tab.id in openedFromElsewhere
 
@@ -687,14 +775,17 @@ class TabManager(private val host: BrowserHost) {
         for (tab in tabs) {
             val url = (tab.url ?: tab.pendingUrl)?.takeIf { it.startsWith("http") } ?: continue
             if (tab.id == lastNormal) selected = entries.size
-            entries.add(SessionTab(tab.id, url, tab.title))
+            entries.add(SessionTab(tab.id, url, tab.title, tab.workspace))
         }
         if (entries.isEmpty()) {
             SealedFile.delete(sessionFile)
             return
         }
         runCatching {
-            val text = io.lunaos.luma.data.storeJson.encodeToString(SessionFile.serializer(), SessionFile(entries, selected))
+            val text = io.lunaos.luma.data.storeJson.encodeToString(
+                SessionFile.serializer(),
+                SessionFile(entries, selected, workspaces.toList(), activeWorkspace),
+            )
             SealedFile.write(sessionFile, text, LumaApp.instance.cipher)
         }
     }
@@ -705,13 +796,25 @@ class TabManager(private val host: BrowserHost) {
         val session = runCatching {
             io.lunaos.luma.data.storeJson.decodeFromString(SessionFile.serializer(), text)
         }.getOrNull() ?: return
-        val restored = session.tabs.map { Tab(id = it.id, isPrivate = false, restoredUrl = it.url, restoredTitle = it.title) }
+        workspaces.clear()
+        workspaces.addAll(session.workspaces)
+        activeWorkspace = session.activeWorkspace.takeIf { id -> id == "" || workspaces.any { it.id == id } } ?: ""
+        val known = workspaces.map { it.id }.toSet() + ""
+        val restored = session.tabs.map {
+            Tab(id = it.id, isPrivate = false, restoredUrl = it.url, restoredTitle = it.title).apply {
+                workspace = if (it.workspace in known) it.workspace else ""
+            }
+        }
         if (restored.isEmpty()) return
         val keep = tabs.filter { !it.isPristine }
         tabs.filter { it.isPristine }.forEach { destroyWebView(it) }
         tabs.clear()
         tabs.addAll(restored + keep)
-        val selection = keep.lastOrNull() ?: restored.getOrNull(session.selected) ?: restored.last()
+        keep.forEach { it.workspace = activeWorkspace }
+        val selection = keep.lastOrNull()
+            ?: restored.getOrNull(session.selected)?.takeIf { it.workspace == activeWorkspace }
+            ?: restored.lastOrNull { it.workspace == activeWorkspace }
+            ?: Tab(isPrivate = false).also { it.workspace = activeWorkspace; tabs.add(it) }
         select(selection)
     }
 

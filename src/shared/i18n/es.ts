@@ -764,4 +764,19 @@ export default `
 761|Luma no tiene traductor propio: la página se abre a través de Google Translate, así que Google ve su dirección y su contenido. Puede que las páginas que requieren inicio de sesión no se traduzcan.
 762|No volver a preguntar
 763|Traducir
+764|Espacio: {0}
+765|Espacios
+766|Espacios: conjuntos de pestañas propios
+767|Conjuntos de pestañas propios en esta ventana: clase, trabajo, juegos. Los demás duermen y no usan memoria.
+768|Cambiar nombre de {0}
+769|Eliminar {0}
+770|Eliminar
+771|Nuevo espacio
+772|Un conjunto de pestañas propio: clase, trabajo, juegos. Cambia entre ellos arriba a la izquierda.
+773|Cambiar nombre del espacio
+774|¿Eliminar este espacio?
+775|Se cerrarán sus {0} pestañas.
+776|Mover al espacio
+777|Principal
+778|Espacio {0}
 `;
