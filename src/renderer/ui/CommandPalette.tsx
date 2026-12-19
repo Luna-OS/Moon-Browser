@@ -12,7 +12,9 @@ import type { PaletteMode, ShortcutHint } from "@shared/shortcuts";
 import type { Suggestion, WindowState } from "@shared/types";
 import {
   BookmarksIcon,
+  CameraShotIcon,
   CloseIcon,
+  ContrastIcon,
   DownloadIcon,
   ExpandIcon,
   FindIcon,
@@ -33,6 +35,7 @@ import {
   SplitIcon,
   StarIcon,
   TabIcon,
+  TranslateIcon,
   TrashIcon,
   WindowIcon,
 } from "@theme/icons";
@@ -98,6 +101,37 @@ const ACTIONS: Action[] = [
     icon: <ReadingListIcon />,
     command: { type: "readingAdd" },
     also: "save later",
+  },
+  {
+    label: "Screenshot",
+    icon: <CameraShotIcon />,
+    command: { type: "screenshot", mode: "visible" },
+    hint: "screenshot",
+    also: "capture image picture",
+  },
+  {
+    label: "Screenshot of the whole page",
+    icon: <CameraShotIcon />,
+    command: { type: "screenshot", mode: "page" },
+    also: "capture full long",
+  },
+  {
+    label: "Translate page",
+    icon: <TranslateIcon />,
+    command: { type: "translate" },
+    also: "language google",
+  },
+  {
+    label: "Dark websites",
+    icon: <ContrastIcon />,
+    command: { type: "forceDark" },
+    also: "night dark mode invert",
+  },
+  {
+    label: "Dark on this site",
+    icon: <ContrastIcon />,
+    command: { type: "forceDarkSite" },
+    also: "night dark mode exception",
   },
   {
     label: "Reading list",

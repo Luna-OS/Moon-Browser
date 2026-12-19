@@ -249,6 +249,7 @@ function Browser({ state }: { state: WindowState }) {
         site={state.site}
         onDropdownChange={onDropdown}
         notice={notice?.text ?? null}
+        language={state.language}
         onSiteInfo={(anchor) =>
           setPopover((p) => (p?.kind === "site" ? null : { kind: "site", anchor }))
         }

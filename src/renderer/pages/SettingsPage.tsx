@@ -235,6 +235,32 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
           />
           {/* Sites in Luma's look, side by side. */}
           <Toggle
+            label="Dark websites"
+            hint="Light websites are shown dark, also those without a dark look of their own; pictures and videos keep their colours. Turn it off for a site from the Luma menu."
+            checked={s.forceDark}
+            onChange={(v) => set({ forceDark: v })}
+          />
+          {s.forceDark && s.forceDarkExceptions.length > 0 && (
+            <ul className="m-0 list-none border-b border-(--mb-border) px-5 pb-3">
+              {s.forceDarkExceptions.map((site) => (
+                <li key={site} className="flex items-center gap-3 py-1 text-sm">
+                  <span className="flex-1" translate="no">
+                    {site}
+                  </span>
+                  <button
+                    type="button"
+                    className="mb-btn mb-btn-ghost mb-btn-sm"
+                    onClick={() =>
+                      set({ forceDarkExceptions: s.forceDarkExceptions.filter((x) => x !== site) })
+                    }
+                  >
+                    Dark here too
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Toggle
             label="YouTube in Luma's look"
             hint="YouTube and YouTube Music wear the night sky: a moonlit progress bar and a starry volume slider. Applies from the next page load."
             checked={s.youtubeLook}

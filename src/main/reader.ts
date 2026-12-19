@@ -27,7 +27,10 @@ function load(): { readerable: string; extract: string } {
   scripts = {
     readerable: `(() => {
 ${readerable}
-return location.protocol.startsWith("http") && isProbablyReaderable(document, { minContentLength: 140, minScore: 20 });
+return {
+  readerable: location.protocol.startsWith("http") && isProbablyReaderable(document, { minContentLength: 140, minScore: 20 }),
+  lang: (document.documentElement.lang || "").slice(0, 35),
+};
 })()`,
     extract: `(() => {
 ${readability}

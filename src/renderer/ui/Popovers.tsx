@@ -3,11 +3,14 @@ import { formatBytes, formatNumber } from "@shared/format";
 import type { DownloadInfo, PermissionKind, SiteDecision, WindowState } from "@shared/types";
 import {
   BellIcon,
+  CameraShotIcon,
   CommandIcon,
+  ContrastIcon,
   ReaderIcon,
   ReadingListIcon,
   RestoreIcon,
   SearchIcon,
+  TranslateIcon,
   BookmarksIcon,
   CameraIcon,
   CheckIcon,
@@ -43,6 +46,7 @@ import {
   WindowIcon,
 } from "@theme/icons";
 import type { UiCommand } from "@shared/ipc";
+import { offersTranslation } from "@shared/translate";
 import { keys, ui } from "./store";
 
 export type PopoverKind =
@@ -284,6 +288,49 @@ export function MainMenu({ state, onClose }: { state: WindowState; onClose: () =
           keys={keys("reader")}
           onClick={act({ type: "reader" })}
         />
+      )}
+      {tab && /^https?:/.test(tab.url) && (
+        <Item
+          icon={<CameraShotIcon />}
+          label="Screenshot"
+          keys={keys("screenshot")}
+          onClick={act({ type: "screenshot", mode: "visible" })}
+        />
+      )}
+      {tab && offersTranslation(tab.url, tab.lang, state.language) && (
+        <Item
+          icon={<TranslateIcon />}
+          label="Translate page"
+          onClick={act({ type: "translate" })}
+        />
+      )}
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={state.forceDark.on}
+        className="mb-menu-item"
+        onClick={() => run({ type: "forceDark" })}
+      >
+        <ContrastIcon />
+        <span className="flex-1">Dark websites</span>
+        <span className="mb-switch mb-switch-sm" data-on={state.forceDark.on} aria-hidden="true" />
+      </button>
+      {state.forceDark.on && tab && /^https?:/.test(tab.url) && (
+        <button
+          type="button"
+          role="menuitemcheckbox"
+          aria-checked={state.forceDark.here}
+          className="mb-menu-item"
+          onClick={() => run({ type: "forceDarkSite" })}
+        >
+          <ContrastIcon />
+          <span className="flex-1">Dark on this site</span>
+          <span
+            className="mb-switch mb-switch-sm"
+            data-on={state.forceDark.here}
+            aria-hidden="true"
+          />
+        </button>
       )}
       <Item
         icon={<SearchIcon />}

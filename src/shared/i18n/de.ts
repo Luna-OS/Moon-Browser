@@ -749,4 +749,19 @@ export default `
 746|Als ungelesen markieren
 747|Als gelesen markieren
 748|Aus der Leseliste entfernen
+749|Seite übersetzen
+750|Diese Seite mit Google Übersetzer übersetzen
+751|Screenshot
+752|Screenshot der ganzen Seite
+753|Dunkle Webseiten
+754|Dunkel auf dieser Website
+755|Helle Webseiten werden dunkel angezeigt, auch solche ohne eigenes dunkles Design; Bilder und Videos behalten ihre Farben. Für einzelne Websites schaltest du es im Luma-Menü aus.
+756|Auch hier dunkel
+757|Der Screenshot konnte nicht erstellt werden.
+758|Nur der sichtbare Bereich ging: kopiert und in deinen Downloads gespeichert.
+759|Screenshot kopiert und in deinen Downloads gespeichert.
+760|Mit Google übersetzen?
+761|Luma hat keinen eigenen Übersetzer: Die Seite öffnet sich über Google Übersetzer, Google sieht also ihre Adresse und ihren Inhalt. Seiten hinter einer Anmeldung lassen sich eventuell nicht übersetzen.
+762|Nicht mehr fragen
+763|Übersetzen
 `;

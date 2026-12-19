@@ -749,4 +749,19 @@ export default `
 746|Segna come non letta
 747|Segna come letta
 748|Rimuovi dall'elenco di lettura
+749|Traduci pagina
+750|Traduci questa pagina con Google Traduttore
+751|Screenshot
+752|Screenshot dell'intera pagina
+753|Siti web scuri
+754|Scuro su questo sito
+755|I siti chiari vengono mostrati scuri, anche quelli senza un aspetto scuro proprio; immagini e video mantengono i loro colori. Disattivalo per un sito dal menu di Luma.
+756|Scuro anche qui
+757|Non è stato possibile fare lo screenshot.
+758|È stata presa solo la parte visibile: copiata e salvata nei download.
+759|Screenshot copiato e salvato nei download.
+760|Tradurre con Google?
+761|Luma non ha un traduttore proprio: la pagina si apre tramite Google Traduttore, quindi Google ne vede indirizzo e contenuto. Le pagine che richiedono l'accesso potrebbero non essere tradotte.
+762|Non chiedere più
+763|Traduci
 `;

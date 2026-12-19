@@ -1438,6 +1438,10 @@ export class MoonWindow {
       groups: this.groups,
       dialog: this.dialogs.current(),
       recentlyClosed: this.isPrivate ? [] : this.browser.recentlyClosed(),
+      forceDark: {
+        on: settings.forceDark,
+        here: !!site && !settings.forceDarkExceptions.includes(site),
+      },
     };
   }
 
@@ -2001,6 +2005,18 @@ export class MoonWindow {
         break;
       case "readingAdd":
         if (tab) void this.browser.addToReadingList(tab);
+        break;
+      case "forceDark":
+        this.browser.updateSettings({ forceDark: !this.browser.settings.forceDark });
+        break;
+      case "forceDarkSite":
+        if (tab) this.browser.toggleForceDarkSite(tab);
+        break;
+      case "screenshot":
+        if (tab) void this.browser.screenshot(tab, cmd.mode);
+        break;
+      case "translate":
+        if (tab) void this.browser.translate(tab);
         break;
       case "nextTab":
         this.cycle(1);

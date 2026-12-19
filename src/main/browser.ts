@@ -30,6 +30,7 @@ import { memoryBudgetKB, tabsToSleepForMemory } from "@shared/memory-saver";
 import { mergeSettings } from "@shared/settings";
 import { shortcutFor, type ShortcutCommand } from "@shared/shortcuts";
 import { protectionSiteOf } from "@shared/sites";
+import { isTranslated, translateUrl } from "@shared/translate";
 import { isTikTok, isTikTokTheme, tiktokPrefs } from "@shared/tiktok";
 import type {
   ClearDataOptions,
@@ -50,6 +51,7 @@ import { Extensions } from "./extensions";
 import { Permissions } from "./permissions";
 import { profileCipher } from "./profile-cipher";
 import { readerUrl } from "./reader";
+import { takeScreenshot, type ScreenshotMode } from "./screenshot";
 import { Profile, type SavedTab } from "./profile";
 import { Importer } from "./importer";
 import { installPageDialogs } from "./page-dialogs";
@@ -594,6 +596,60 @@ export class Browser {
     tab.reload();
   }
 
+  /** A screenshot of the tab's page: to the clipboard and the downloads folder. */
+  async screenshot(tab: Tab, mode: ScreenshotMode): Promise<void> {
+    const wc = tab.wc;
+    if (!wc || wc.isDestroyed()) return;
+    const folder = this.settings.downloadDir || app.getPath("downloads");
+    const shot = await takeScreenshot(wc, mode, folder).catch(() => null);
+    if (!shot) {
+      tab.window.notify("The screenshot could not be taken.");
+      return;
+    }
+    tab.window.notify(
+      mode === "page" && !shot.whole
+        ? "Only what is in view could be taken: copied and saved to your downloads."
+        : "Screenshot copied and saved to your downloads.",
+    );
+  }
+
+  /**
+   * The page in the interface's language, through Google Translate. The
+   * first time, Luma says so: Google then sees the page's address.
+   */
+  async translate(tab: Tab): Promise<void> {
+    if (!/^https?:/.test(tab.url) || isTranslated(tab.url)) return;
+    if (!this.settings.translateConfirmed) {
+      const answer = await tab.window.askFull({
+        tone: "calm",
+        glyph: "page",
+        title: "Translate with Google?",
+        message:
+          "Luma has no translator of its own: the page opens through Google Translate, so Google sees its address and content. Pages behind a sign-in may not translate.",
+        checkbox: "Don't ask again",
+        buttons: [
+          { label: "Cancel", style: "secondary" },
+          { label: "Translate", style: "primary" },
+        ],
+        defaultId: 1,
+        cancelId: 0,
+      });
+      if (answer.response !== 1) return;
+      if (answer.checked) this.updateSettings({ translateConfirmed: true });
+    }
+    tab.load(translateUrl(tab.url, this.language()));
+  }
+
+  /** Dark websites: off for the tab's site, or on again (an exception). */
+  toggleForceDarkSite(tab: Tab): void {
+    const site = protectionSiteOf(tab.url);
+    if (!site) return;
+    const list = this.settings.forceDarkExceptions;
+    this.updateSettings({
+      forceDarkExceptions: list.includes(site) ? list.filter((s) => s !== site) : [...list, site],
+    });
+  }
+
   // ---- Settings ----
 
   /**
@@ -641,6 +697,11 @@ export class Browser {
     }
     if (before.adblockAnnoyances !== after.adblockAnnoyances) this.adblock.listsChanged();
     if (before.aiMcpServer !== after.aiMcpServer) void this.mcp.apply();
+    if (
+      before.forceDark !== after.forceDark ||
+      JSON.stringify(before.forceDarkExceptions) !== JSON.stringify(after.forceDarkExceptions)
+    )
+      for (const tab of this.allTabs()) void tab.applyForceDark();
     // MoonTok: every TikTok tab takes the change at once, without a reload.
     if (
       before.tiktokMod !== after.tiktokMod ||

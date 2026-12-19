@@ -336,6 +336,26 @@ export const ReadingListIcon = ({ size = 15 }: P) => (
   </Svg>
 );
 
+export const TranslateIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <path d="M4 5h8M8 3v2M6 5c0 4 2 7 6 9M10 5c-.5 3.5-3 7-6 8.5M13 21l4-9 4 9M14.5 18h5" />
+  </Svg>
+);
+
+export const CameraShotIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+);
+
+export const ContrastIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
 export const RestoreIcon = ({ size = 15 }: P) => (
   <Svg size={size}>
     <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />

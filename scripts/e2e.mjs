@@ -257,6 +257,15 @@ const server = createServer((req, res) => {
     );
     return;
   }
+  // A light page whose text field is black on black, as on sites with a
+  // half-done dark mode: for dark websites and readable typing.
+  if (req.url === "/form") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(
+      '<!doctype html><title>Form</title><body style="background:#fff;color:#000"><p>Sign up</p><input id="f" style="color:#000;background:#000"></body>',
+    );
+    return;
+  }
   if (req.url === "/shield-hop") {
     res.writeHead(302, { location: "/shield-popad?via=hop" });
     res.end();
@@ -1752,6 +1761,55 @@ try {
       await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
     },
   );
+
+  await check("dark websites, readable typing and screenshots", async () => {
+    const page = (code) =>
+      app.evaluate(
+        ({ webContents }, code) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getURL().endsWith("/form"))
+            ?.executeJavaScript(code),
+        code,
+      );
+    await ui.evaluate(
+      (url) => window.moonUI.command({ type: "openUrl", url, disposition: "foreground" }),
+      `${base}/form`,
+    );
+    await waitFor(async () => (await page("document.readyState")) === "complete", "the form");
+    // Typing in a black-on-black field: Luma makes it readable.
+    await page("document.getElementById('f').focus(); 1");
+    await waitFor(
+      async () =>
+        (await page("document.getElementById('f').style.getPropertyPriority('color')")) ===
+        "important",
+      "readable colours in the field",
+    );
+    // Dark websites: the light page goes dark, and back.
+    await ui.evaluate(() => window.moonUI.command({ type: "forceDark" }));
+    await waitFor(
+      async () =>
+        String(await page("getComputedStyle(document.documentElement).filter")).includes("invert"),
+      "the page shown dark",
+    );
+    await ui.evaluate(() => window.moonUI.command({ type: "forceDark" }));
+    await waitFor(
+      async () =>
+        !String(await page("getComputedStyle(document.documentElement).filter")).includes("invert"),
+      "the page light again",
+    );
+    // A screenshot of the whole page lands on the clipboard as a picture.
+    await ui.evaluate(() => window.moonUI.command({ type: "screenshot", mode: "page" }));
+    await waitFor(
+      () =>
+        app.evaluate(async ({ clipboard }) => {
+          const items = await clipboard.read();
+          return items.some((i) => i.types.includes("image/png"));
+        }),
+      "the screenshot on the clipboard",
+    );
+    await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+  });
 
   await check("a bang opens its site in a new tab", async () => {
     // Record where new tabs start navigating: the bang's own address, before

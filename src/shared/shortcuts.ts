@@ -48,6 +48,14 @@ export type ShortcutCommand =
   | { type: "reader" }
   /** Saves the page to the reading list. */
   | { type: "readingAdd" }
+  /** Dark websites on or off (Settings → Appearance). */
+  | { type: "forceDark" }
+  /** Dark websites: not on this site, or again. */
+  | { type: "forceDarkSite" }
+  /** A screenshot of what is in view, or of the whole page. */
+  | { type: "screenshot"; mode: "visible" | "page" }
+  /** The page in the interface's language, through Google Translate. */
+  | { type: "translate" }
   | { type: "quit" };
 
 export type PaletteMode = "all" | "tabs";
@@ -161,6 +169,8 @@ export function shortcutFor(input: KeyInput, platform: string): ShortcutCommand 
           return { type: "palette", mode: "all" };
         case "e":
           return { type: "palette", mode: "tabs" };
+        case "s":
+          return { type: "screenshot", mode: "visible" };
         case "Delete":
         case "Backspace":
           return { type: "clearData" };
@@ -288,6 +298,7 @@ export type ShortcutHint =
   | "palette"
   | "tabSearch"
   | "reader"
+  | "screenshot"
   | "quit";
 
 /** Windows and Linux, then macOS (in Apple's order: ⌃ ⌥ ⇧ ⌘). */
@@ -317,6 +328,7 @@ const HINTS: Record<ShortcutHint, [string, string]> = {
   palette: ["Ctrl+Shift+P", "⇧⌘P"],
   tabSearch: ["Ctrl+Shift+E", "⇧⌘E"],
   reader: ["F9", "F9"],
+  screenshot: ["Ctrl+Shift+S", "⇧⌘S"],
   quit: ["Ctrl+Shift+Q", "⌘Q"],
 };
 
