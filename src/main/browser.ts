@@ -51,6 +51,7 @@ import { Extensions } from "./extensions";
 import { Permissions } from "./permissions";
 import { profileCipher } from "./profile-cipher";
 import { readerUrl } from "./reader";
+import { SyncService } from "./sync";
 import { takeScreenshot, type ScreenshotMode } from "./screenshot";
 import { Profile, type SavedTab } from "./profile";
 import { Importer } from "./importer";
@@ -110,6 +111,8 @@ export class Browser {
   private closedTabs: ClosedTab[] = [];
   /** The article each tab's reader view shows (kept only while Luma runs). */
   readonly articles = new Map<number, ReaderArticle>();
+  /** Sync with Luma for Android (Settings → Sync). */
+  readonly sync = new SyncService(this);
   private nextClosedId = 1;
   private lastFocused: MoonWindow | null = null;
   private sessionTimer: NodeJS.Timeout | null = null;
@@ -204,6 +207,7 @@ export class Browser {
     // Before anything reads the history or the open tabs: they are kept
     // encrypted with the system's keyring, which is there only now.
     this.profile.seal(profileCipher());
+    this.sync.apply();
     nativeTheme.themeSource = this.settings.theme;
     setLanguage(this.language());
     nativeTheme.on("updated", () => {
@@ -697,6 +701,7 @@ export class Browser {
     }
     if (before.adblockAnnoyances !== after.adblockAnnoyances) this.adblock.listsChanged();
     if (before.aiMcpServer !== after.aiMcpServer) void this.mcp.apply();
+    if (before.syncEnabled !== after.syncEnabled) this.sync.apply();
     if (
       before.forceDark !== after.forceDark ||
       JSON.stringify(before.forceDarkExceptions) !== JSON.stringify(after.forceDarkExceptions)
@@ -851,6 +856,7 @@ export class Browser {
   quit(): void {
     this.quitting = true;
     this.mcp.stop();
+    this.sync.stop();
     this.saveSession();
     this.profile.flush();
   }

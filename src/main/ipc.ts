@@ -670,6 +670,11 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
       if (isStr(id, 64)) profile.removeReading(id);
       browser.notifyInternal("reading");
     },
+    "sync.status": () => browser.sync.status(),
+    "sync.pair": () => browser.sync.startPairing(),
+    "sync.remove": (_tab, id) => {
+      if (isStr(id, 64)) browser.sync.removeDevice(id);
+    },
     "bookmarks.list": () => profile.bookmarks.get(),
     "bookmarks.update": (_tab, id, patch) => {
       if (!isStr(id, 64) || !isObj(patch)) return;

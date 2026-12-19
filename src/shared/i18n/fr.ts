@@ -779,4 +779,23 @@ export default `
 776|Déplacer vers l'espace
 777|Principal
 778|Espace {0}
+779|Synchronisation
+780|Favoris, liste de lecture et onglets ouverts avec Luma sur votre téléphone, dès que les deux sont sur le même Wi-Fi. Chiffré de bout en bout : ni serveur, ni compte.
+781|Synchroniser avec votre téléphone
+782|Cet ordinateur ne répond qu'aux demandes de votre réseau local, jamais d'internet. Windows peut demander une fois si Luma peut utiliser le réseau.
+783|Indisponible ici
+784|Le système n'a pas de trousseau pour garder les clés de synchronisation chiffrées : Luma préfère ne pas associer plutôt que de les laisser sans protection.
+785|Associer un téléphone
+786|Ouvrez Luma sur votre téléphone → Réglages → Synchronisation → Associer à l'ordinateur, puis scannez le code. Il fonctionne une fois, pendant deux minutes ; cet ordinateur vous demande ensuite de confirmer.
+787|Afficher le code
+788|Code d'association
+789|Valable {0} s
+790|Écoute impossible
+791|Un autre programme utilise le port 47913. Fermez-le, ou désactivez puis réactivez la synchronisation.
+792|Associé, pas encore synchronisé
+793|Dernière synchronisation {0} · {1} onglets ouverts là-bas
+794|Synchroniser avec « {0} » ?
+795|Ses favoris, sa liste de lecture et ses onglets ouverts sont échangés avec cet ordinateur, chiffrés, dès que les deux sont sur ce réseau.
+796|De {0}
+797|Onglets sur {0}
 `;

@@ -26,6 +26,7 @@ import type {
   Settings,
 } from "@shared/types";
 import { profilePath } from "./paths";
+import type { Tombstone } from "@shared/sync";
 import { JsonStore, type StoreCipher } from "./store";
 
 export interface ExtensionPrefs {
@@ -347,6 +348,8 @@ export class Profile {
   readonly searches: JsonStore<SearchEntry[]>;
   /** Pages saved for later (moon://reading), newest first. */
   readonly reading: JsonStore<ReadingItem[]>;
+  /** Bookmarks and reading list entries removed lately, for sync (see shared/sync.ts). */
+  readonly syncRemoved: JsonStore<{ bookmarks: Tombstone[]; reading: Tombstone[] }>;
   /** Counts changes of the history, so the top sites are worked out again only after one. */
   private historyVersion = 0;
   private topSitesCache: { key: string; sites: HistoryEntry[] } | null = null;
@@ -383,6 +386,18 @@ export class Profile {
     this.session = JsonStore.load(profilePath("session.json"), parseSession, { delay: 2000 });
     this.searches = JsonStore.load(profilePath("searches.json"), parseSearches);
     this.reading = JsonStore.load(profilePath("reading.json"), parseReading);
+    this.syncRemoved = JsonStore.load(profilePath("sync-removed.json"), (raw) => {
+      const r = isObj(raw) ? raw : {};
+      const tombs = (v: unknown): Tombstone[] =>
+        Array.isArray(v)
+          ? v
+              .filter(isObj)
+              .map((t) => ({ url: str(t.url, 4096), at: num(t.at) }))
+              .filter((t) => /^https?:/i.test(t.url))
+              .slice(-5000)
+          : [];
+      return { bookmarks: tombs(r.bookmarks), reading: tombs(r.reading) };
+    });
     this.stats = JsonStore.load(profilePath("stats.json"), (raw): Stats => ({
       totalBlocked: isObj(raw) ? num(raw.totalBlocked) : 0,
       hiddenTopSites:
@@ -415,6 +430,7 @@ export class Profile {
       this.session,
       this.searches,
       this.reading,
+      this.syncRemoved,
     ] as JsonStore<unknown>[])
       store.seal(cipher);
     this.historyVersion++;
@@ -434,6 +450,7 @@ export class Profile {
       this.stats,
       this.searches,
       this.reading,
+      this.syncRemoved,
     ] as JsonStore<unknown>[]) {
       store.flush();
     }
@@ -600,7 +617,25 @@ export class Profile {
     this.reading.changed();
   }
 
+  /**
+   * The reading list as sync merged it: entries known here keep their id,
+   * new ones get one.
+   */
+  setReading(
+    list: { url: string; title: string; excerpt: string; addedAt: number; readAt: number }[],
+  ): void {
+    const byUrl = new Map(this.reading.get().map((r) => [r.url, r.id]));
+    this.reading.set(
+      list.slice(0, MAX_READING).map((r) => ({ ...r, id: byUrl.get(r.url) ?? randomUUID() })),
+    );
+  }
+
   removeReading(id: string): void {
+    const item = this.reading.get().find((r) => r.id === id);
+    if (item) {
+      this.syncRemoved.get().reading.push({ url: item.url, at: Date.now() });
+      this.syncRemoved.changed();
+    }
     this.reading.set(this.reading.get().filter((r) => r.id !== id));
   }
 
@@ -759,8 +794,24 @@ export class Profile {
   }
 
   /** Removes a bookmark, or a folder with everything in it. */
+  /** A bookmark removed by sync: the other device removed it (no new tombstone). */
+  dropBookmark(id: string): void {
+    this.bookmarks.set(this.bookmarks.get().filter((b) => b.id !== id));
+  }
+
   removeBookmark(id: string): void {
-    this.bookmarks.set(removeNode(this.bookmarks.get(), id));
+    const before = this.bookmarks.get();
+    const after = removeNode(before, id);
+    // For sync: what was removed doesn't come back from the phone.
+    const kept = new Set(after.map((b) => b.id));
+    const now = Date.now();
+    const gone = before.filter((b) => !kept.has(b.id) && !b.isFolder && b.url);
+    if (gone.length) {
+      const removed = this.syncRemoved.get();
+      removed.bookmarks.push(...gone.map((b) => ({ url: b.url, at: now })));
+      this.syncRemoved.changed();
+    }
+    this.bookmarks.set(after);
   }
 
   // ---- Downloads ----

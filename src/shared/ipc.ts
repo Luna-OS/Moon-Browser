@@ -206,6 +206,9 @@ export type InternalMethod =
   | "reading.add"
   | "reading.update"
   | "reading.remove"
+  | "sync.status"
+  | "sync.pair"
+  | "sync.remove"
   | "openUrl";
 
 const COMMON: InternalMethod[] = ["settings.get", "navigate", "openUrl"];
@@ -253,6 +256,9 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "ai.removeKey",
     "ai.mcpStatus",
     "ai.mcpNewToken",
+    "sync.status",
+    "sync.pair",
+    "sync.remove",
   ],
   history: [
     ...COMMON,
@@ -358,4 +364,5 @@ export type InternalEvent =
   | "extensions"
   | "update"
   | "ai"
-  | "reading";
+  | "reading"
+  | "sync";

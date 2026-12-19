@@ -4,7 +4,17 @@
 //
 //   node scripts/e2e.mjs [--screenshots dir]
 import { _electron as electron } from "playwright-core";
-import { createHash, generateKeyPairSync } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createECDH,
+  createHash,
+  createHmac,
+  generateKeyPairSync,
+  hkdfSync,
+  randomBytes,
+  randomUUID,
+} from "node:crypto";
 import { createSocket } from "node:dgram";
 import { existsSync, readdirSync } from "node:fs";
 import { access, cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -1808,6 +1818,201 @@ try {
         }),
       "the screenshot on the clipboard",
     );
+    await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+  });
+
+  await check("sync pairs a phone by QR code, and only that phone gets in", async () => {
+    // The phone, written apart from Luma's own code: the protocol as documented.
+    const settingsTab = () =>
+      app.evaluate(({ webContents }) =>
+        webContents.getAllWebContents().find((w) => w.getURL().startsWith("moon://settings")),
+      );
+    const inSettings = (code) =>
+      app.evaluate(
+        ({ webContents }, js) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getURL().startsWith("moon://settings"))
+            .executeJavaScript(js),
+        code,
+      );
+    await ui.evaluate(() =>
+      window.moonUI.command({
+        type: "openUrl",
+        url: "moon://settings/#sync",
+        disposition: "foreground",
+      }),
+    );
+    await waitFor(async () => !!(await settingsTab()), "the settings");
+    await waitFor(
+      async () => (await inSettings("window.moon !== undefined").catch(() => false)) === true,
+      "the settings page ready",
+    );
+    await inSettings("window.moon.invoke('settings.set', { syncEnabled: true })");
+    // Without a keyring to keep the keys encrypted (Linux CI), Luma doesn't pair at all.
+    const status = await inSettings("window.moon.invoke('sync.status')");
+    if (!status.canEncrypt) {
+      if (await inSettings("window.moon.invoke('sync.pair')"))
+        throw new Error("a pairing code without a keyring");
+      const reached = await fetch("http://127.0.0.1:47913/luma-sync", { method: "POST" }).then(
+        () => true,
+        () => false,
+      );
+      if (reached) throw new Error("sync listens without a keyring");
+      await inSettings("window.moon.invoke('settings.set', { syncEnabled: false })");
+      await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+      return;
+    }
+    let code;
+    await waitFor(async () => {
+      code = await inSettings("window.moon.invoke('sync.pair')");
+      return !!code;
+    }, "a pairing code");
+    const pairing = JSON.parse(code.text.replace(/^luma-sync:/, ""));
+    const url = (path) => `http://127.0.0.1:${pairing.port}${path}`;
+    const post = (path, body, headers = {}) =>
+      fetch(url(path), { method: "POST", body, headers }).then(async (r) => ({
+        status: r.status,
+        body: await r.text(),
+      }));
+
+    const secret = Buffer.from(pairing.secret, "base64url");
+    const phone = createECDH("prime256v1");
+    const phoneKey = phone.generateKeys().toString("base64url");
+    const id = `phone-${randomUUID()}`;
+    const proof = createHmac("sha256", secret)
+      .update(`luma-pair|${id}|${phoneKey}`)
+      .digest("base64url");
+    // A wrong proof (someone who didn't see the code) uses the code up and is refused.
+    const wrong = await post(
+      "/luma-sync/pair",
+      JSON.stringify({
+        id,
+        name: "Eve",
+        key: phoneKey,
+        proof: randomBytes(32).toString("base64url"),
+      }),
+    );
+    if (wrong.status !== 403) throw new Error(`a wrong proof got ${wrong.status}`);
+    await waitFor(async () => {
+      code = await inSettings("window.moon.invoke('sync.pair')");
+      return !!code;
+    }, "a new pairing code");
+    const fresh = JSON.parse(code.text.replace(/^luma-sync:/, ""));
+    const secret2 = Buffer.from(fresh.secret, "base64url");
+    const proof2 = createHmac("sha256", secret2)
+      .update(`luma-pair|${id}|${phoneKey}`)
+      .digest("base64url");
+    const paired = post(
+      "/luma-sync/pair",
+      JSON.stringify({ id, name: "Test phone", key: phoneKey, proof: proof2 }),
+    );
+    // This computer asks first.
+    const yes = ui.locator(".mb-dialog button", { hasText: "Sync" });
+    await waitFor(() => yes.count().then((n) => n === 1), "the question before pairing");
+    await yes.click();
+    const answer = await paired;
+    if (answer.status !== 200) throw new Error(`pairing got ${answer.status}`);
+    const reply = JSON.parse(answer.body);
+    const expected = createHmac("sha256", secret2).update(`luma-paired|${id}`).digest("base64url");
+    if (reply.proof !== expected) throw new Error("the computer's proof doesn't match");
+    const key = Buffer.from(
+      hkdfSync(
+        "sha256",
+        phone.computeSecret(Buffer.from(fresh.key, "base64url")),
+        secret2,
+        "luma-sync-v1",
+        32,
+      ),
+    );
+    const seal = (text, direction = "to-computer") => {
+      const nonce = randomBytes(12);
+      const c = createCipheriv("aes-256-gcm", key, nonce);
+      c.setAAD(Buffer.from(`luma-sync-v1|${id}|${direction}`));
+      const body = Buffer.concat([c.update(text, "utf8"), c.final()]);
+      return Buffer.concat([nonce, c.getAuthTag(), body]).toString("base64url");
+    };
+    const unseal = (sealed) => {
+      const data = Buffer.from(sealed, "base64url");
+      const d = createDecipheriv("aes-256-gcm", key, data.subarray(0, 12));
+      d.setAAD(Buffer.from(`luma-sync-v1|${id}|to-phone`));
+      d.setAuthTag(data.subarray(12, 28));
+      return Buffer.concat([d.update(data.subarray(28)), d.final()]).toString("utf8");
+    };
+    const message = (extra = {}) =>
+      JSON.stringify({
+        v: 1,
+        from: { id, name: "Test phone" },
+        time: Date.now(),
+        bookmarks: [
+          { url: "https://phone.example/saved", title: "From the phone", addedAt: Date.now() },
+        ],
+        reading: [
+          {
+            url: "https://phone.example/read",
+            title: "Read later",
+            excerpt: "",
+            addedAt: Date.now(),
+            readAt: 0,
+          },
+        ],
+        removed: { bookmarks: [], reading: [] },
+        tabs: [{ url: "https://phone.example/tab", title: "Phone tab" }],
+        ...extra,
+      });
+    const sealed = seal(message());
+    const synced = await post("/luma-sync", sealed, { "x-luma-device": id });
+    if (synced.status !== 200) throw new Error(`sync got ${synced.status}`);
+    const back = JSON.parse(unseal(synced.body));
+    if (!back.bookmarks.some((b) => b.url === "https://phone.example/saved"))
+      throw new Error("the merged bookmarks lack the phone's");
+    if (!Array.isArray(back.tabs)) throw new Error("no tabs came back");
+    const bookmarks = await inSettings("window.moon.invoke('settings.get').then(() => 1)").then(
+      () =>
+        app.evaluate(({ webContents }) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getURL().startsWith("moon://settings"))
+            .executeJavaScript("window.moon.invoke('sync.status')"),
+        ),
+    );
+    if (bookmarks.devices[0]?.tabs !== 1) throw new Error("the phone's tab isn't known here");
+    // The palette lists the phone's tabs.
+    await press("P", [MOD, "shift"]);
+    await ui.locator(".mb-palette input").fill("Phone tab");
+    await waitFor(
+      () =>
+        ui
+          .locator(".mb-palette-row", { hasText: "phone.example/tab" })
+          .count()
+          .then((n) => n === 1),
+      "the phone's tab in the palette",
+    );
+    await ui.locator(".mb-palette input").press("Escape");
+
+    // Attacks: the same message again, a changed one, another device, an old one.
+    const replay = await post("/luma-sync", sealed, { "x-luma-device": id });
+    if (replay.status !== 403) throw new Error(`a replay got ${replay.status}`);
+    const bytes = Buffer.from(seal(message()), "base64url");
+    bytes[bytes.length - 1] ^= 1;
+    const changed = await post("/luma-sync", bytes.toString("base64url"), { "x-luma-device": id });
+    if (changed.status !== 403) throw new Error(`a changed message got ${changed.status}`);
+    const stranger = await post("/luma-sync", seal(message()), {
+      "x-luma-device": "phone-unknown-1",
+    });
+    if (stranger.status !== 403) throw new Error(`an unknown device got ${stranger.status}`);
+    const old = await post("/luma-sync", seal(message({ time: Date.now() - 10 * 60_000 })), {
+      "x-luma-device": id,
+    });
+    if (old.status !== 403) throw new Error(`an old message got ${old.status}`);
+    const bounced = await post("/luma-sync", seal(message(), "to-phone"), { "x-luma-device": id });
+    if (bounced.status !== 403) throw new Error(`a bounced message got ${bounced.status}`);
+
+    // Removed here: the phone's device is gone, its messages refused.
+    await inSettings(`window.moon.invoke('sync.remove', ${JSON.stringify(id)})`);
+    const removed = await post("/luma-sync", seal(message()), { "x-luma-device": id });
+    if (removed.status !== 403) throw new Error(`a removed device got ${removed.status}`);
+    await inSettings("window.moon.invoke('settings.set', { syncEnabled: false })");
     await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
   });
 
