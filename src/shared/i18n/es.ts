@@ -700,4 +700,16 @@ export default `
 697|Luma es gratis, sin anuncios ni cuentas. Si te gusta, puedes invitar a Luna a un café.
 698|Apoyar en Ko-fi
 699|o en Linux
+700|Buscar pestañas
+701|Paleta de comandos
+702|Cerradas recientemente
+703|Imagen en imagen
+704|Imagen en imagen: el vídeo en una ventana pequeña propia
+705|Pestañas abiertas
+706|Pestaña actual
+707|Comandos
+708|Buscar pestañas abiertas
+709|Buscar pestañas, comandos, historial y marcadores
+710|Cerrar pestaña
+711|Buscar en la página
 `;

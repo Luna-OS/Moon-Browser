@@ -700,4 +700,16 @@ export default `
 697|Luma è gratuito, senza pubblicità né account. Se ti piace, puoi offrire un caffè a Luna.
 698|Sostieni su Ko-fi
 699|o su Linux
+700|Cerca nelle schede
+701|Tavolozza dei comandi
+702|Chiuse di recente
+703|Picture-in-picture
+704|Picture-in-picture: il video in una piccola finestra a sé
+705|Schede aperte
+706|Scheda attuale
+707|Comandi
+708|Cerca nelle schede aperte
+709|Cerca schede, comandi, cronologia e segnalibri
+710|Chiudi scheda
+711|Trova nella pagina
 `;

@@ -700,4 +700,16 @@ export default `
 697|Luma is gratis, zonder advertenties of accounts. Vind je het fijn, dan kun je Luna een koffie trakteren.
 698|Steunen op Ko-fi
 699|of op Linux
+700|Tabbladen zoeken
+701|Opdrachtenpalet
+702|Onlangs gesloten
+703|Beeld-in-beeld
+704|Beeld-in-beeld: de video in een eigen klein venster
+705|Open tabbladen
+706|Huidig tabblad
+707|Opdrachten
+708|Open tabbladen zoeken
+709|Tabbladen, opdrachten, geschiedenis en bladwijzers zoeken
+710|Tabblad sluiten
+711|Zoeken op pagina
 `;

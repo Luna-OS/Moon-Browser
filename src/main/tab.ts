@@ -47,6 +47,22 @@ function hostOf(url: string): string {
 }
 
 /** Chromium lists candidate icons; prefer real image URLs. */
+/** Runs in a page's frame: "on", "off" or "none" (no video there). */
+const PIP_SCRIPT = `(async () => {
+  if (document.pictureInPictureElement) {
+    await document.exitPictureInPicture();
+    return "off";
+  }
+  const videos = Array.from(document.querySelectorAll("video")).filter(
+    (v) => v.readyState > 0 && !v.disablePictureInPicture,
+  );
+  if (!videos.length) return "none";
+  const area = (v) => v.clientWidth * v.clientHeight;
+  videos.sort((a, b) => Number(a.paused) - Number(b.paused) || area(b) - area(a));
+  await videos[0].requestPictureInPicture();
+  return "on";
+})().catch(() => "none")`;
+
 function pickFavicon(favicons: string[]): string | null {
   return favicons.find((f) => /^(https?:|data:image\/)/i.test(f)) ?? null;
 }
@@ -377,6 +393,25 @@ export class Tab {
   }
 
   // ---- Page state ----
+
+  /**
+   * The page's video in a window of its own (picture-in-picture), or back
+   * when one already is. The video playing, else the largest, in any frame
+   * (YouTube embeds play in one). With a user gesture, as browsers ask.
+   */
+  async pictureInPicture(): Promise<boolean> {
+    const wc = this.wc;
+    if (!wc || wc.isDestroyed()) return false;
+    for (const frame of wc.mainFrame.framesInSubtree) {
+      try {
+        const result: unknown = await frame.executeJavaScript(PIP_SCRIPT, true);
+        if (result === "on" || result === "off") return true;
+      } catch {
+        // A frame that went away, or one that can't run scripts.
+      }
+    }
+    return false;
+  }
 
   toggleMute(): void {
     this.muted = !this.muted;

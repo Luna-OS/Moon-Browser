@@ -700,4 +700,16 @@ export default `
 697|Luma ist kostenlos, ohne Werbung und ohne Konto. Wenn es dir gefällt, kannst du Luna einen Kaffee spendieren.
 698|Auf Ko-fi unterstützen
 699|oder unter Linux
+700|Tabs durchsuchen
+701|Befehlspalette
+702|Kürzlich geschlossen
+703|Bild im Bild
+704|Bild im Bild: das Video in einem kleinen eigenen Fenster
+705|Offene Tabs
+706|Aktueller Tab
+707|Befehle
+708|Offene Tabs durchsuchen
+709|Tabs, Befehle, Verlauf und Lesezeichen durchsuchen
+710|Tab schließen
+711|Auf der Seite suchen
 `;

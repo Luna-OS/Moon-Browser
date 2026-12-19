@@ -3,6 +3,9 @@ import { formatBytes, formatNumber } from "@shared/format";
 import type { DownloadInfo, PermissionKind, SiteDecision, WindowState } from "@shared/types";
 import {
   BellIcon,
+  CommandIcon,
+  RestoreIcon,
+  SearchIcon,
   BookmarksIcon,
   CameraIcon,
   CheckIcon,
@@ -167,11 +170,14 @@ function Item({
   label,
   keys,
   accent = false,
+  userText = false,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
   keys?: string;
+  /** A page's title: the web's words, never translated. */
+  userText?: boolean;
   /** Stands out: something waiting for the user. */
   accent?: boolean;
   onClick: () => void;
@@ -184,7 +190,12 @@ function Item({
       onClick={onClick}
     >
       {icon}
-      <span className="flex-1">{label}</span>
+      <span
+        className={userText ? "min-w-0 flex-1 truncate" : "flex-1"}
+        translate={userText ? "no" : undefined}
+      >
+        {label}
+      </span>
       {keys && <span className="text-xs text-(--mb-text-faint)">{keys}</span>}
     </button>
   );
@@ -252,6 +263,33 @@ export function MainMenu({ state, onClose }: { state: WindowState; onClose: () =
         keys={keys("bookmarks")}
         onClick={act({ type: "openPage", page: "bookmarks" })}
       />
+      <Item
+        icon={<SearchIcon />}
+        label="Search tabs"
+        keys={keys("tabSearch")}
+        onClick={act({ type: "palette", mode: "tabs" })}
+      />
+      <Item
+        icon={<CommandIcon />}
+        label="Command palette"
+        keys={keys("palette")}
+        onClick={act({ type: "palette", mode: "all" })}
+      />
+      {state.recentlyClosed.length > 0 && (
+        <>
+          <Sep />
+          <div className="mb-menu-label">Recently closed</div>
+          {state.recentlyClosed.slice(0, 5).map((c) => (
+            <Item
+              key={c.id}
+              icon={<RestoreIcon />}
+              label={c.title || c.url}
+              userText
+              onClick={act({ type: "reopenClosed", id: c.id })}
+            />
+          ))}
+        </>
+      )}
       <button
         type="button"
         role="menuitemcheckbox"

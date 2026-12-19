@@ -700,4 +700,16 @@ export default `
 697|O Luma é gratuito, sem anúncios nem contas. Se você gosta, pode pagar um café para a Luna.
 698|Apoiar no Ko-fi
 699|ou no Linux
+700|Pesquisar abas
+701|Paleta de comandos
+702|Fechadas recentemente
+703|Picture-in-picture
+704|Picture-in-picture: o vídeo numa pequena janela própria
+705|Abas abertas
+706|Aba atual
+707|Comandos
+708|Pesquisar abas abertas
+709|Pesquisar abas, comandos, histórico e favoritos
+710|Fechar aba
+711|Localizar na página
 `;

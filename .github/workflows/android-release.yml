@@ -52,7 +52,7 @@ jobs:
           export ANDROID_KEYSTORE="$RUNNER_TEMP/luma-release.jks"
           ./gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease
           rm -f "$RUNNER_TEMP/luma-release.jks"
-          version="$(sed -n 's/^val lumaVersion = "\(.*\)"$/\1/p' app/build.gradle.kts)"
+          version="${TAG#v}"
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/Luma-Android-$version.apk"
           cd dist

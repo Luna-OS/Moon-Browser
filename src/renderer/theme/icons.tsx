@@ -311,6 +311,25 @@ export const CoffeeIcon = ({ size = 15 }: P) => (
   </Svg>
 );
 
+export const PipIcon = ({ size = 16 }: P) => (
+  <Svg size={size}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const CommandIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6z" />
+  </Svg>
+);
+
+export const RestoreIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />
+  </Svg>
+);
+
 export const CameraIcon = ({ size = 15 }: P) => (
   <Svg size={size}>
     <rect x="3" y="6" width="13" height="12" rx="2" />

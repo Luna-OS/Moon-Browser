@@ -20,12 +20,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,8 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,12 +57,15 @@ import androidx.compose.ui.unit.sp
 import io.lunaos.luma.browser.Tab
 import io.lunaos.luma.browser.TabManager
 import io.lunaos.luma.core.Moon
+import io.lunaos.luma.data.foldText
+import io.lunaos.luma.data.searchTokens
 
 /** All tabs as cards, with a Tabs / Private switch. */
 @Composable
 fun TabSwitcher(manager: TabManager, chrome: ChromeState) {
     val colors = Luma.colors
     var confirmCloseAll by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     val private = manager.isPrivateMode
     BackHandler { chrome.overlay = Overlay.NONE }
 
@@ -77,6 +86,11 @@ fun TabSwitcher(manager: TabManager, chrome: ChromeState) {
         } else {
             Spacer(Modifier.height(12.dp))
         }
+        TabSearchField(query, onChange = { query = it })
+        val tokens = searchTokens(query)
+        fun matches(vararg texts: String?) = tokens.all { token -> texts.any { it != null && foldText(it).contains(token) } }
+        val shown = manager.visibleTabs.filter { matches(it.displayTitle, it.url) }
+        val closed = if (private) emptyList() else manager.recentlyClosed.filter { matches(it.title, it.url) }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -84,13 +98,44 @@ fun TabSwitcher(manager: TabManager, chrome: ChromeState) {
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            items(manager.visibleTabs, key = { it.id }) { tab ->
+            items(shown, key = { it.id }) { tab ->
                 TabCard(
                     tab = tab,
                     selected = tab === manager.selectedTab,
                     onOpen = { manager.select(tab); chrome.overlay = Overlay.NONE },
                     onClose = { manager.close(tab) },
                 )
+            }
+            if (shown.isEmpty() && query.isNotBlank()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text("No open tab matches.", color = colors.textMuted, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
+                }
+            }
+            if (closed.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        "Recently closed", color = colors.textMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                items(closed.take(8), key = { "closed:${it.url}:${it.title}" }, span = { GridItemSpan(maxLineSpan) }) { c ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.solid)
+                            .clickable { manager.reopen(c); chrome.overlay = Overlay.NONE }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.History, null, tint = colors.textMuted, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(c.title, color = colors.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(c.url, color = colors.textFaint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
         Row(
@@ -128,6 +173,40 @@ fun TabSwitcher(manager: TabManager, chrome: ChromeState) {
             },
             dismissButton = { TextButton(onClick = { confirmCloseAll = false }) { Text("Cancel") } },
         )
+    }
+}
+
+/** Finds a tab among many by its title or address. */
+@Composable
+private fun TabSearchField(value: String, onChange: (String) -> Unit) {
+    val colors = Luma.colors
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.solid)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Search, null, tint = colors.textMuted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) Text("Search tabs", color = colors.textFaint, fontSize = 15.sp)
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = TextStyle(color = colors.text, fontSize = 15.sp),
+                cursorBrush = SolidColor(colors.accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (value.isNotEmpty()) {
+            IconButton(onClick = { onChange("") }, modifier = Modifier.size(24.dp)) {
+                Icon(Icons.Filled.Close, "Clear", tint = colors.textMuted, modifier = Modifier.size(16.dp))
+            }
+        }
     }
 }
 

@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.UUID
 
+/** A tab closed lately, to open again. */
+data class ClosedTab(val url: String, val title: String)
+
 /** Why a page couldn't be shown. */
 data class LoadError(val title: String, val message: String, val failedUrl: String, val canTryHttp: Boolean = false)
 

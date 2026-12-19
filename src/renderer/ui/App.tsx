@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { PaletteMode } from "@shared/shortcuts";
 import type { WindowState } from "@shared/types";
 import {
   BackIcon,
@@ -7,6 +8,7 @@ import {
   ForwardIcon,
   HomeIcon,
   MenuIcon,
+  PipIcon,
   PuzzleIcon,
   ReloadIcon,
   ShieldIcon,
@@ -19,6 +21,7 @@ import { useDocumentTheme } from "@theme/useTheme";
 import { AddressBar } from "./AddressBar";
 import { FindBar, PasswordBar, PromptBar } from "./Bars";
 import { BookmarkEditor, BookmarkFolderMenu, BookmarksBar } from "./Bookmarks";
+import { CommandPalette } from "./CommandPalette";
 import { ContentArea } from "./ContentArea";
 import { MoonDialog } from "./Dialog";
 import { useBrowserActions } from "./extension-actions";
@@ -61,11 +64,14 @@ function Browser({ state }: { state: WindowState }) {
     added?: boolean;
   } | null>(null);
   const [dropdown, setDropdown] = useState(false);
+  const [palette, setPalette] = useState<PaletteMode | null>(null);
   const [dragging, setDragging] = useState(false);
   /** The tab the find bar was opened for; switching tabs closes it, like Chrome. */
   const [findTab, setFindTab] = useState<number | null>(null);
   const findOpen = findTab === state.activeId;
-  const snapshots = useOverlay(popover !== null || dropdown || dragging || state.dialog !== null);
+  const snapshots = useOverlay(
+    popover !== null || dropdown || dragging || palette !== null || state.dialog !== null,
+  );
   const actions = useBrowserActions(!state.private);
   const content = useRef<HTMLDivElement>(null);
   const activeRef = useRef(state.activeId);
@@ -116,7 +122,14 @@ function Browser({ state }: { state: WindowState }) {
     () =>
       onUiEvent((event) => {
         if (event.type === "find") setFindTab(activeRef.current);
-        if (event.type === "closePopovers") setPopover(null);
+        if (event.type === "closePopovers") {
+          setPopover(null);
+          setPalette(null);
+        }
+        if (event.type === "palette") {
+          setPopover(null);
+          setPalette((open) => (open === event.mode ? null : event.mode));
+        }
         if (event.type === "showBookmark") {
           const star = document.querySelector("[data-bookmark-star]");
           if (star)
@@ -150,6 +163,10 @@ function Browser({ state }: { state: WindowState }) {
     setPopover((p) => (p?.kind === kind ? null : { kind, anchor }));
   };
   const closePopover = useCallback(() => setPopover(null), []);
+  const closePalette = useCallback(() => {
+    setPalette(null);
+    void ui.command({ type: "focusPage" });
+  }, []);
   const onDropdown = useCallback((open: boolean) => setDropdown(open), []);
   const shieldOn =
     state.protection.adblock && !state.protection.siteAllowed && !!state.protection.site;
@@ -259,6 +276,17 @@ function Browser({ state }: { state: WindowState }) {
           <span className="mb-shield-count">{tab.blocked > 99 ? "99+" : tab.blocked}</span>
         )}
       </button>
+      {tab?.audible && (
+        <button
+          type="button"
+          className="mb-icon-btn"
+          aria-label="Picture in picture"
+          title="Picture in picture: the video in a small window of its own"
+          onClick={() => void ui.command({ type: "pictureInPicture" })}
+        >
+          <PipIcon />
+        </button>
+      )}
       <button
         type="button"
         className="mb-icon-btn"
@@ -567,6 +595,9 @@ function Browser({ state }: { state: WindowState }) {
             )}
           </Popover>
         )}
+      {palette && !state.dialog && (
+        <CommandPalette key={palette} state={state} mode={palette} onClose={closePalette} />
+      )}
       {state.dialog && <MoonDialog key={state.dialog.id} dialog={state.dialog} />}
     </div>
   );
