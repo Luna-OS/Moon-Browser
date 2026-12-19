@@ -41,3 +41,15 @@ describe("readable typing", () => {
     ).toBe("rgb(0, 0, 0)");
   });
 });
+
+describe("the Android copy", () => {
+  it("is the same script as on the desktop", async () => {
+    const { readFileSync } = await import("node:fs");
+    const kotlin = readFileSync(
+      `${process.cwd()}/android/app/src/main/java/io/lunaos/luma/core/FieldContrast.kt`,
+      "utf8",
+    );
+    const copy = /const val SCRIPT = """([\s\S]*?)"""/.exec(kotlin)?.[1];
+    expect(copy).toBe(FIELD_CONTRAST_SCRIPT);
+  });
+});

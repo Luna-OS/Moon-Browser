@@ -733,7 +733,10 @@ export class MoonWindow {
     // assistant) while a page is in full screen: that ends, or the page
     // would stay over everything, tabs and toolbar included.
     if (this.htmlFullscreen && this.htmlFullscreen !== tab) this.endHtmlFullscreen();
-    for (const t of this.visibleTabs()) t.wake();
+    for (const t of this.visibleTabs()) {
+      t.wake();
+      t.pageInfoForShowing();
+    }
     if (tab.wc) this.browser.extensions.selectTab(tab.wc);
     this.refreshSidePanel();
     if (this.find && this.find.tabId !== tab.id) this.stopFind();

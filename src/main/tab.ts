@@ -469,11 +469,20 @@ export class Tab {
     this.changedQuietly();
   }
 
-  /** Whether the page is an article the reader view can show. */
+  /** The page whose article and language were last looked at. */
+  private pageInfoFor = "";
+
+  /** A tab comes to the front: its page is looked at if it wasn't yet. */
+  pageInfoForShowing(): void {
+    if (!this.loading && this.pageInfoFor !== this.url) void this.checkReaderable();
+  }
+
+  /** Whether the page is an article the reader view can show, and its language. */
   private async checkReaderable(): Promise<void> {
     const wc = this.wc;
     if (!wc || wc.isDestroyed() || !/^https?:/.test(this.url)) return;
     const url = this.url;
+    this.pageInfoFor = url;
     try {
       const result: unknown = await wc.executeJavaScriptInIsolatedWorld(READER_WORLD, [
         { code: readerableScript() },
@@ -694,7 +703,9 @@ export class Tab {
     wc.on("did-stop-loading", () => {
       this.loading = false;
       this.changedQuietly();
-      void this.checkReaderable();
+      // Only for a page on screen: a tab in the background is checked once
+      // it is shown (pageInfoForShowing), not while it loads unseen.
+      if (this.window.isVisible(this)) void this.checkReaderable();
     });
     wc.on("did-start-navigation", (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
