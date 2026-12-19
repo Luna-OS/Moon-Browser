@@ -779,4 +779,23 @@ export default `
 776|Przenieś do obszaru roboczego
 777|Główny
 778|Obszar roboczy {0}
+779|Synchronizacja
+780|Zakładki, lista czytelnicza i otwarte karty z Lumą na telefonie, gdy oba są w tej samej sieci Wi-Fi. Szyfrowanie end-to-end: bez serwera i konta.
+781|Synchronizuj z telefonem
+782|Ten komputer odpowiada tylko na żądania z sieci domowej, nigdy z internetu. Windows może raz zapytać, czy Luma może korzystać z sieci.
+783|Niedostępne tutaj
+784|System nie ma pęku kluczy do zaszyfrowanego przechowywania kluczy synchronizacji, więc Luma woli nie parować niż zostawić je bez ochrony.
+785|Sparuj telefon
+786|Otwórz Lumę na telefonie → Ustawienia → Synchronizacja → Sparuj z komputerem i zeskanuj kod. Działa raz, przez dwie minuty; potem ten komputer poprosi o potwierdzenie.
+787|Pokaż kod
+788|Kod parowania
+789|Ważny przez {0} s
+790|Nie można nasłuchiwać
+791|Inny program używa portu 47913. Zamknij go albo wyłącz i włącz synchronizację.
+792|Sparowano, jeszcze nie zsynchronizowano
+793|Ostatnia synchronizacja {0} · otwarte tam karty: {1}
+794|Synchronizować z „{0}”?
+795|Jego zakładki, lista czytelnicza i otwarte karty są wymieniane z tym komputerem, zaszyfrowane, gdy oba są w tej sieci.
+796|Z {0}
+797|Karty na {0}
 `;

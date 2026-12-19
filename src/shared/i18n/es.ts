@@ -779,4 +779,23 @@ export default `
 776|Mover al espacio
 777|Principal
 778|Espacio {0}
+779|Sincronizar
+780|Marcadores, lista de lectura y pestañas abiertas con Luma en tu móvil, siempre que ambos estén en la misma Wi-Fi. Cifrado de extremo a extremo: sin servidor ni cuenta.
+781|Sincronizar con tu móvil
+782|Este ordenador solo responde a solicitudes de tu red doméstica, nunca de internet. Windows puede preguntar una vez si Luma puede usar la red.
+783|No disponible aquí
+784|El sistema no tiene llavero para guardar cifradas las claves de sincronización, así que Luma no se empareja antes que dejarlas sin protección.
+785|Emparejar un móvil
+786|Abre Luma en tu móvil → Ajustes → Sincronizar → Emparejar con ordenador y escanea el código. Funciona una vez, durante dos minutos; luego este ordenador te pide confirmación.
+787|Mostrar código
+788|Código de emparejamiento
+789|Válido durante {0} s
+790|No se puede escuchar
+791|Otro programa usa el puerto 47913. Ciérralo o desactiva y activa la sincronización.
+792|Emparejado, aún sin sincronizar
+793|Última sincronización {0} · {1} pestañas abiertas allí
+794|¿Sincronizar con “{0}”?
+795|Sus marcadores, lista de lectura y pestañas abiertas se intercambian con este ordenador, cifrados, siempre que ambos estén en esta red.
+796|De {0}
+797|Pestañas en {0}
 `;

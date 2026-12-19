@@ -102,11 +102,27 @@ class BookmarkStore(file: File?, cipher: StoreCipher? = null) : JsonListStore<Bo
     fun isBookmarked(url: String) = items.any { it.url == url }
 
     fun toggle(title: String, url: String, now: Long = System.currentTimeMillis()) {
-        if (!items.removeAll { it.url == url }) items.add(0, Bookmark(title = title.ifBlank { url }, url = url, addedAt = now))
+        if (items.removeAll { it.url == url }) onRemoved?.invoke(url)
+        else items.add(0, Bookmark(title = title.ifBlank { url }, url = url, addedAt = now))
         changed()
     }
 
-    fun remove(id: String) { items.removeAll { it.id == id }; changed() }
+    fun remove(id: String) {
+        items.firstOrNull { it.id == id }?.let { onRemoved?.invoke(it.url) }
+        items.removeAll { it.id == id }
+        changed()
+    }
+
+    /** Told of every bookmark removed by hand (sync's tombstones). */
+    var onRemoved: ((String) -> Unit)? = null
+
+    /** The list as sync merged it: known addresses keep their id. */
+    fun replaceAll(list: List<Bookmark>) {
+        val ids = items.associate { it.url to it.id }
+        items.clear()
+        items.addAll(list.map { b -> ids[b.url]?.let { b.copy(id = it) } ?: b })
+        changed()
+    }
 
     fun rename(id: String, title: String) {
         val i = items.indexOfFirst { it.id == id }
@@ -221,9 +237,42 @@ class ReadingStore(file: File?, cipher: StoreCipher? = null) : JsonListStore<Rea
     }
 
     fun remove(id: String) {
+        items.firstOrNull { it.id == id }?.let { onRemoved?.invoke(it.url) }
         items.removeAll { it.id == id }
         changed()
     }
 
+    /** Told of every entry removed by hand (sync's tombstones). */
+    var onRemoved: ((String) -> Unit)? = null
+
+    /** The list as sync merged it: known addresses keep their id. */
+    fun replaceAll(list: List<ReadingItem>) {
+        val ids = items.associate { it.url to it.id }
+        items.clear()
+        items.addAll(list.map { r -> ids[r.url]?.let { r.copy(id = it) } ?: r })
+        changed()
+    }
+
     fun contains(url: String) = items.any { it.url == url }
+}
+
+/** A bookmark or reading list entry removed here, for sync (it doesn't come back). */
+@Serializable
+data class SyncTombstone(val kind: String, val url: String, val at: Long)
+
+class TombstoneStore(file: File?, cipher: StoreCipher? = null) : JsonListStore<SyncTombstone>(file, SyncTombstone.serializer(), cipher) {
+    fun add(kind: String, url: String, now: Long = System.currentTimeMillis()) {
+        items.add(SyncTombstone(kind, url, now))
+        while (items.size > 5000) items.removeAt(0)
+        changed()
+    }
+
+    fun of(kind: String) = items.filter { it.kind == kind }
+
+    /** The merged removals from the computer replace these. */
+    fun replaceAll(list: List<SyncTombstone>) {
+        items.clear()
+        items.addAll(list)
+        changed()
+    }
 }

@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -68,6 +69,7 @@ import io.lunaos.luma.browser.Workspace
 import io.lunaos.luma.core.Moon
 import io.lunaos.luma.data.foldText
 import io.lunaos.luma.data.searchTokens
+import io.lunaos.luma.sync.Sync
 
 /** All tabs as cards, with a Tabs / Private switch. */
 @Composable
@@ -131,6 +133,33 @@ fun TabSwitcher(manager: TabManager, chrome: ChromeState) {
             if (shown.isEmpty() && query.isNotBlank()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text("No open tab matches.", color = colors.textMuted, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
+                }
+            }
+            val remote = if (private) emptyList() else Sync.remoteTabs.filter { matches(it.title, it.url) }
+            if (remote.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        "Tabs on ${Sync.computer?.name ?: "your computer"}", color = colors.textMuted, fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                items(remote.take(30), key = { "remote:${it.url}" }, span = { GridItemSpan(maxLineSpan) }) { r ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.solid)
+                            .clickable { manager.newTab(url = r.url, private = false); chrome.overlay = Overlay.NONE }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Computer, null, tint = colors.textMuted, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(r.title.ifBlank { r.url }, color = colors.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(r.url, color = colors.textFaint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
             if (closed.isNotEmpty()) {

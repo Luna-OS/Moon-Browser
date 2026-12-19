@@ -779,4 +779,23 @@ export default `
 776|In Workspace verschieben
 777|Haupt
 778|Workspace {0}
+779|Sync
+780|Lesezeichen, Leseliste und offene Tabs mit Luma auf deinem Handy, immer wenn beide im selben WLAN sind. Ende-zu-Ende-verschlüsselt: kein Server, kein Konto.
+781|Mit deinem Handy synchronisieren
+782|Dieser Computer beantwortet Sync-Anfragen nur aus deinem Heimnetz, nie aus dem Internet. Windows fragt eventuell einmal, ob Luma das Netzwerk nutzen darf.
+783|Hier nicht verfügbar
+784|Das System hat keinen Schlüsselbund, um die Sync-Schlüssel verschlüsselt aufzubewahren. Deshalb koppelt Luma gar nicht, statt sie ungeschützt abzulegen.
+785|Handy koppeln
+786|Öffne Luma auf deinem Handy → Einstellungen → Sync → Mit Computer koppeln und scanne den Code. Er funktioniert einmal, zwei Minuten lang; danach fragt dieser Computer dich zur Bestätigung.
+787|Code zeigen
+788|Kopplungscode
+789|Gültig für {0} s
+790|Kann nicht lauschen
+791|Ein anderes Programm nutzt Port 47913. Schließe es oder schalte Sync aus und wieder ein.
+792|Gekoppelt, noch nicht synchronisiert
+793|Zuletzt synchronisiert {0} · {1} Tabs dort offen
+794|Mit „{0}“ synchronisieren?
+795|Seine Lesezeichen, Leseliste und offenen Tabs werden mit diesem Computer ausgetauscht, verschlüsselt, immer wenn beide in diesem Netz sind.
+796|Von {0}
+797|Tabs auf {0}
 `;

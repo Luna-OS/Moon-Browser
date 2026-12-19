@@ -34,6 +34,7 @@ import {
   SparkleIcon,
   SpeakerIcon,
   SplitIcon,
+  SyncIcon,
   StarIcon,
   TabIcon,
   TranslateIcon,
@@ -271,6 +272,20 @@ export function CommandPalette({
         userText: true,
         run: done({ type: "activate", tabId: t.id }),
       });
+    // Tabs open on a paired phone (sync), to open here.
+    for (const remote of state.remoteTabs) {
+      const tabs = paletteFilter(remote.tabs, query, (r) => [r.title, r.url]);
+      for (const r of tabs.slice(0, tabsOnly ? 20 : 8))
+        out.push({
+          key: `remote${remote.device}${r.url}`,
+          section: t("Tabs on {0}", remote.device),
+          title: r.title || r.url,
+          detail: r.url,
+          icon: <SyncIcon />,
+          userText: true,
+          run: done({ type: "openUrl", url: r.url, disposition: "foreground" }),
+        });
+    }
     const closed = paletteFilter(state.recentlyClosed, query, (c) => [c.title, c.url]);
     for (const c of closed.slice(0, tabsOnly ? 5 : 8))
       out.push({

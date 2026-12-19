@@ -27,9 +27,11 @@ import {
   SparkleIcon,
   TabIcon,
   TrashIcon,
+  SyncIcon,
   UpdateIcon,
 } from "@theme/icons";
 import { AiSettings } from "./AiSettings";
+import { SyncCard } from "./SyncCard";
 import { api, useLive, type SettingsInfo } from "./api";
 import { DnsSettings } from "./DnsSettings";
 import { Card, Row, Segmented, Toggle } from "./ui";
@@ -47,6 +49,7 @@ const SECTIONS: { id: string; label: string; icon: ReactNode }[] = [
   { id: "tabs", label: "Tabs & startup", icon: <TabIcon size={16} /> },
   { id: "downloads", label: "Downloads", icon: <DownloadIcon /> },
   { id: "system", label: "System", icon: <BoltIcon size={16} /> },
+  { id: "sync", label: "Sync", icon: <SyncIcon size={16} /> },
   { id: "updates", label: "Updates", icon: <UpdateIcon size={16} /> },
 ];
 
@@ -756,6 +759,8 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
             </Row>
           )}
         </Card>
+
+        <SyncCard settings={s} set={set} />
 
         <Card
           id="updates"

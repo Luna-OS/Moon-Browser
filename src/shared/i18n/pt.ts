@@ -779,4 +779,23 @@ export default `
 776|Mover para o espaço
 777|Principal
 778|Espaço {0}
+779|Sincronização
+780|Favoritos, lista de leitura e abas abertas com o Luma no telemóvel, sempre que ambos estão na mesma Wi-Fi. Cifrado ponta a ponta: sem servidor nem conta.
+781|Sincronizar com o telemóvel
+782|Este computador só responde a pedidos da rede de casa, nunca da internet. O Windows pode perguntar uma vez se o Luma pode usar a rede.
+783|Indisponível aqui
+784|O sistema não tem porta-chaves para guardar as chaves de sincronização cifradas, por isso o Luma prefere não emparelhar a deixá-las desprotegidas.
+785|Emparelhar um telemóvel
+786|Abra o Luma no telemóvel → Definições → Sincronização → Emparelhar com computador e leia o código. Funciona uma vez, durante dois minutos; depois este computador pede-lhe confirmação.
+787|Mostrar código
+788|Código de emparelhamento
+789|Válido durante {0} s
+790|Não é possível escutar
+791|Outro programa usa a porta 47913. Feche-o, ou desligue e ligue a sincronização.
+792|Emparelhado, ainda não sincronizado
+793|Última sincronização {0} · {1} abas abertas lá
+794|Sincronizar com “{0}”?
+795|Os favoritos, a lista de leitura e as abas abertas são trocados com este computador, cifrados, sempre que ambos estão nesta rede.
+796|De {0}
+797|Abas em {0}
 `;

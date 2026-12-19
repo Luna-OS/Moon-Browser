@@ -45,12 +45,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import io.lunaos.luma.browser.BrowserHost
 import io.lunaos.luma.browser.LinkMenu
 import io.lunaos.luma.browser.SitePrompt
 import io.lunaos.luma.browser.TabManager
 import io.lunaos.luma.core.FileChoice
 import io.lunaos.luma.data.ThemeChoice
+import io.lunaos.luma.sync.Sync
 import io.lunaos.luma.ui.BookmarksPage
 import io.lunaos.luma.ui.BrowserScreen
 import io.lunaos.luma.ui.ChromeState
@@ -61,6 +65,7 @@ import io.lunaos.luma.ui.ReaderScreen
 import io.lunaos.luma.ui.ReadingListPage
 import io.lunaos.luma.ui.SettingsPage
 import io.lunaos.luma.ui.TabSwitcher
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity(), BrowserHost {
     private lateinit var manager: TabManager
@@ -86,6 +91,43 @@ class MainActivity : ComponentActivity(), BrowserHost {
         pendingGrant = null
     }
 
+    /** The computer's sync QR code, scanned (Settings → Sync). */
+    private val syncScan = registerForActivityResult(ScanContract()) { result ->
+        val text = result.contents ?: return@registerForActivityResult
+        lifecycleScope.launch {
+            val error = Sync.pair(text)
+            if (error != null) Toast.makeText(this@MainActivity, error, Toast.LENGTH_LONG).show()
+            else {
+                Toast.makeText(this@MainActivity, "Paired. Syncing…", Toast.LENGTH_SHORT).show()
+                syncSoon(force = true)
+            }
+        }
+    }
+
+    private var lastSync = 0L
+
+    /** A sync when Luma comes to the front (at most once a minute), or now. */
+    private fun syncSoon(force: Boolean = false) {
+        if (Sync.computer == null) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastSync < 60_000) return
+        lastSync = now
+        lifecycleScope.launch {
+            val error = Sync.syncNow(manager)
+            if (force && error != null) Toast.makeText(this@MainActivity, error, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun scanSyncCode() {
+        syncScan.launch(
+            ScanOptions()
+                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setPrompt("Scan the code in Luma on your computer: Settings → Sync")
+                .setBeepEnabled(false)
+                .setOrientationLocked(false),
+        )
+    }
+
     private val defaultBrowserRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         refreshDefaultBrowser()
     }
@@ -98,6 +140,7 @@ class MainActivity : ComponentActivity(), BrowserHost {
         val app = LumaApp.instance
         manager = TabManager(this)
         manager.restoreSession()
+        Sync.load()
         refreshDefaultBrowser()
         val prefs = getSharedPreferences("state", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("askedDefaultBrowser", false)) {
@@ -123,6 +166,8 @@ class MainActivity : ComponentActivity(), BrowserHost {
                         Overlay.SETTINGS -> SettingsPage(
                             manager, isDefaultBrowser, ::makeDefaultBrowser,
                             onOpenUrl = { manager.newTab(url = it) },
+                            onPairSync = ::scanSyncCode,
+                            onSyncNow = { syncSoon(force = true) },
                         ) { chrome.overlay = Overlay.NONE }
                         Overlay.READING -> ReadingListPage(manager) { chrome.overlay = Overlay.NONE }
                         Overlay.READER -> chrome.article?.let { article ->
@@ -173,6 +218,7 @@ class MainActivity : ComponentActivity(), BrowserHost {
         super.onResume()
         refreshDefaultBrowser()
         manager.selectedTab?.webView?.onResume()
+        syncSoon()
     }
 
     override fun onStop() {

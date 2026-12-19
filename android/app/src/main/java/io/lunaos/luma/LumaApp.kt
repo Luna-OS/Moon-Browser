@@ -9,6 +9,7 @@ import io.lunaos.luma.data.KeystoreCipher
 import io.lunaos.luma.data.ReadingStore
 import io.lunaos.luma.data.SearchHistoryStore
 import io.lunaos.luma.data.StoreCipher
+import io.lunaos.luma.data.TombstoneStore
 import io.lunaos.luma.shield.Shield
 import java.io.File
 
@@ -23,6 +24,9 @@ class LumaApp : Application() {
     lateinit var searches: SearchHistoryStore
         private set
     lateinit var reading: ReadingStore
+        private set
+    /** Removals made here, for sync. */
+    lateinit var syncRemoved: TombstoneStore
         private set
     lateinit var shield: Shield
         private set
@@ -40,6 +44,9 @@ class LumaApp : Application() {
         history = HistoryStore(File(data, "history.json"), cipher)
         searches = SearchHistoryStore(File(data, "searches.json"), cipher)
         reading = ReadingStore(File(data, "reading.json"), cipher)
+        syncRemoved = TombstoneStore(File(data, "sync-removed.json"), cipher)
+        bookmarks.onRemoved = { syncRemoved.add("bookmark", it) }
+        reading.onRemoved = { syncRemoved.add("reading", it) }
         shield = Shield(this)
         shield.start(settings.annoyances)
     }
@@ -54,6 +61,7 @@ class LumaApp : Application() {
         history.flush()
         searches.flush()
         reading.flush()
+        syncRemoved.flush()
     }
 
     companion object {

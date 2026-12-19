@@ -779,4 +779,23 @@ export default `
 776|Naar werkruimte verplaatsen
 777|Hoofd
 778|Werkruimte {0}
+779|Synchroniseren
+780|Bladwijzers, leeslijst en open tabbladen met Luma op je telefoon, zodra beide op hetzelfde wifi zitten. End-to-end versleuteld: geen server, geen account.
+781|Synchroniseren met je telefoon
+782|Deze computer beantwoordt alleen verzoeken uit je thuisnetwerk, nooit van internet. Windows vraagt misschien één keer of Luma het netwerk mag gebruiken.
+783|Hier niet beschikbaar
+784|Het systeem heeft geen sleutelhanger om de synchronisatiesleutels versleuteld te bewaren, dus koppelt Luma liever niet dan ze onbeschermd te laten.
+785|Telefoon koppelen
+786|Open Luma op je telefoon → Instellingen → Synchroniseren → Koppelen met computer en scan de code. Hij werkt één keer, twee minuten lang; daarna vraagt deze computer je om te bevestigen.
+787|Code tonen
+788|Koppelcode
+789|{0} s geldig
+790|Kan niet luisteren
+791|Een ander programma gebruikt poort 47913. Sluit het, of zet synchroniseren uit en weer aan.
+792|Gekoppeld, nog niet gesynchroniseerd
+793|Laatst gesynchroniseerd {0} · {1} tabbladen daar open
+794|Synchroniseren met ‘{0}’?
+795|De bladwijzers, leeslijst en open tabbladen worden versleuteld uitgewisseld met deze computer, zodra beide in dit netwerk zijn.
+796|Van {0}
+797|Tabbladen op {0}
 `;

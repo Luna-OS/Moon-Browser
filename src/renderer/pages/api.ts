@@ -62,7 +62,18 @@ export interface NewTabInfo {
   suggestDefault: boolean;
 }
 
+export interface SyncStatus {
+  enabled: boolean;
+  canEncrypt: boolean;
+  listening: boolean;
+  devices: { id: string; name: string; pairedAt: number; lastSync: number; tabs: number }[];
+}
+
 export const api = {
+  syncStatus: () => m().invoke("sync.status") as Promise<SyncStatus>,
+  syncPair: () =>
+    m().invoke("sync.pair") as Promise<{ qr: string; text: string; expires: number } | null>,
+  syncRemove: (id: string) => m().invoke("sync.remove", id) as Promise<void>,
   readerArticle: () => m().invoke("reader.article") as Promise<ReaderArticle | null>,
   readingList: () => m().invoke("reading.list") as Promise<ReadingItem[]>,
   addToReadingList: () => m().invoke("reading.add") as Promise<void>,

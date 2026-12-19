@@ -779,4 +779,23 @@ export default `
 776|Çalışma alanına taşı
 777|Ana
 778|Çalışma alanı {0}
+779|Eşitleme
+780|Yer imleri, okuma listesi ve açık sekmeler telefonundaki Luma ile, ikisi aynı Wi-Fi'deyken. Uçtan uca şifreli: sunucu yok, hesap yok.
+781|Telefonunla eşitle
+782|Bu bilgisayar yalnızca ev ağından gelen istekleri yanıtlar, internetten asla. Windows bir kez Luma'nın ağı kullanıp kullanamayacağını sorabilir.
+783|Burada kullanılamaz
+784|Sistemde eşitleme anahtarlarını şifreli saklayacak bir anahtarlık yok; Luma onları korumasız bırakmaktansa hiç eşleştirmez.
+785|Telefon eşleştir
+786|Telefonunda Luma'yı aç → Ayarlar → Eşitleme → Bilgisayarla eşleştir ve kodu tara. Bir kez, iki dakika geçerlidir; ardından bu bilgisayar onay ister.
+787|Kodu göster
+788|Eşleştirme kodu
+789|{0} sn geçerli
+790|Dinlenemiyor
+791|Başka bir program 47913 numaralı bağlantı noktasını kullanıyor. Kapat ya da eşitlemeyi kapatıp yeniden aç.
+792|Eşleştirildi, henüz eşitlenmedi
+793|Son eşitleme {0} · orada {1} sekme açık
+794|“{0}” ile eşitlensin mi?
+795|Yer imleri, okuma listesi ve açık sekmeleri, ikisi bu ağdayken bu bilgisayarla şifreli olarak değiş tokuş edilir.
+796|{0} cihazından
+797|{0} üzerindeki sekmeler
 `;

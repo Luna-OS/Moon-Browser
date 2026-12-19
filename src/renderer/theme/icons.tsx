@@ -362,6 +362,12 @@ export const LayersIcon = ({ size = 15 }: P) => (
   </Svg>
 );
 
+export const SyncIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <path d="M4 12a8 8 0 0 1 13.6-5.7L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.6 5.7L4 15.5M4 20v-4.5h4.5" />
+  </Svg>
+);
+
 export const RestoreIcon = ({ size = 15 }: P) => (
   <Svg size={size}>
     <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />

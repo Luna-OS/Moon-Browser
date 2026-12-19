@@ -779,4 +779,23 @@ export default `
 776|Sposta nell'area di lavoro
 777|Principale
 778|Area di lavoro {0}
+779|Sincronizzazione
+780|Segnalibri, elenco di lettura e schede aperte con Luma sul telefono, ogni volta che entrambi sono sulla stessa Wi-Fi. Cifratura end-to-end: niente server, niente account.
+781|Sincronizza con il telefono
+782|Questo computer risponde solo a richieste dalla rete di casa, mai da internet. Windows potrebbe chiedere una volta se Luma può usare la rete.
+783|Non disponibile qui
+784|Il sistema non ha un portachiavi per conservare cifrate le chiavi di sincronizzazione, quindi Luma non si associa piuttosto che lasciarle senza protezione.
+785|Associa un telefono
+786|Apri Luma sul telefono → Impostazioni → Sincronizzazione → Associa al computer e scansiona il codice. Funziona una volta, per due minuti; poi questo computer ti chiede di confermare.
+787|Mostra codice
+788|Codice di associazione
+789|Valido per {0} s
+790|Impossibile ascoltare
+791|Un altro programma usa la porta 47913. Chiudilo, oppure disattiva e riattiva la sincronizzazione.
+792|Associato, non ancora sincronizzato
+793|Ultima sincronizzazione {0} · {1} schede aperte lì
+794|Sincronizzare con «{0}»?
+795|Segnalibri, elenco di lettura e schede aperte vengono scambiati con questo computer, cifrati, ogni volta che entrambi sono su questa rete.
+796|Da {0}
+797|Schede su {0}
 `;

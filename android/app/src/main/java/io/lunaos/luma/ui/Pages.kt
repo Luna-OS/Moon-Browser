@@ -59,6 +59,7 @@ import io.lunaos.luma.LumaApp
 import io.lunaos.luma.browser.TabManager
 import io.lunaos.luma.core.SearchEngines
 import io.lunaos.luma.data.ThemeChoice
+import io.lunaos.luma.sync.Sync
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
@@ -230,7 +231,15 @@ fun HistoryPage(manager: TabManager, onClose: () -> Unit) {
 }
 
 @Composable
-fun SettingsPage(manager: TabManager, isDefaultBrowser: Boolean, onMakeDefault: () -> Unit, onOpenUrl: (String) -> Unit, onClose: () -> Unit) {
+fun SettingsPage(
+    manager: TabManager,
+    isDefaultBrowser: Boolean,
+    onMakeDefault: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onPairSync: () -> Unit,
+    onSyncNow: () -> Unit,
+    onClose: () -> Unit,
+) {
     val app = LumaApp.instance
     val settings = app.settings
     val colors = Luma.colors
@@ -244,6 +253,22 @@ fun SettingsPage(manager: TabManager, isDefaultBrowser: Boolean, onMakeDefault: 
                     Note("Luma is your default browser. Links from other apps open here.")
                 } else {
                     ActionRow("Set Luma as default browser", "Links from other apps then open in Luma.", onMakeDefault)
+                }
+            }
+            Section("Sync") {
+                val pc = Sync.computer
+                if (pc == null) {
+                    Note("Bookmarks, reading list and open tabs with Luma on your computer, whenever both are in the same Wi-Fi. End-to-end encrypted: no server, no account.")
+                    if (Sync.canPair) {
+                        ActionRow("Pair with computer", "On the computer: Settings → Sync → Show code, then scan it here.", onPairSync)
+                    } else {
+                        Note("This phone can't keep the sync key encrypted, so Luma doesn't pair.")
+                    }
+                } else {
+                    val last = if (pc.lastSync > 0) DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(pc.lastSync)) else "not yet"
+                    Note("Paired with ${pc.name}. Last sync: $last.${Sync.lastError?.let { "\n$it" } ?: ""}")
+                    ActionRow(if (Sync.busy) "Syncing…" else "Sync now", null, onSyncNow)
+                    ActionRow("Unpair", "This phone forgets the computer and its key.") { Sync.unpair() }
                 }
             }
             Section("Appearance") {

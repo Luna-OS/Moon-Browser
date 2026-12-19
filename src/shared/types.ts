@@ -102,6 +102,8 @@ export interface Settings {
   youtubeLook: boolean;
   /** Light websites are shown dark (see src/main/force-dark.ts). */
   forceDark: boolean;
+  /** Sync with Luma for Android in the same Wi-Fi (src/main/sync.ts). */
+  syncEnabled: boolean;
   /** Translating a page was explained once and need not be asked again. */
   translateConfirmed: boolean;
   /** Sites (eTLD+1) left as they are with forceDark on. */
@@ -395,6 +397,8 @@ export interface WindowState {
   dialog: DialogInfo | null;
   /** Dark websites on (Settings → Appearance), and not off for the active page's site. */
   forceDark: { on: boolean; here: boolean };
+  /** Tabs open on paired devices (sync), for the palette. */
+  remoteTabs: { device: string; tabs: { url: string; title: string }[] }[];
   /** The window's workspaces with how many tabs each has (empty: none made yet). */
   workspaces: { id: string; name: string; color: GroupColor; tabs: number }[];
   activeWorkspace: string;

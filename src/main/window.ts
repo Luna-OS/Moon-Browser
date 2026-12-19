@@ -1618,6 +1618,7 @@ export class MoonWindow {
       groups: this.groups,
       dialog: this.dialogs.current(),
       recentlyClosed: this.isPrivate ? [] : this.browser.recentlyClosed(),
+      remoteTabs: this.isPrivate ? [] : this.browser.sync.remoteTabs(),
       workspaces: this.workspaces.map((w) => ({
         ...w,
         tabs:
