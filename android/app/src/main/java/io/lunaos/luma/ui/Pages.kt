@@ -134,6 +134,44 @@ fun BookmarksPage(manager: TabManager, onClose: () -> Unit) {
     }
 }
 
+/** Pages saved for later: unread first, or the ones read. */
+@Composable
+fun ReadingListPage(manager: TabManager, onClose: () -> Unit) {
+    val app = LumaApp.instance
+    val colors = Luma.colors
+    var showRead by remember { mutableStateOf(false) }
+    PageScaffold("Reading List", onClose) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            val unread = app.reading.items.count { it.readAt == 0L }
+            TextButton(onClick = { showRead = false }) {
+                Text(if (unread > 0) "Unread ($unread)" else "Unread", color = if (!showRead) colors.accent else colors.textMuted)
+            }
+            TextButton(onClick = { showRead = true }) {
+                Text("Read", color = if (showRead) colors.accent else colors.textMuted)
+            }
+        }
+        val list = app.reading.items.filter { (it.readAt != 0L) == showRead }
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (list.isEmpty()) {
+                item {
+                    EmptyNote(if (showRead) "Pages you open from the list show up here." else "Save a page from the menu and it waits for you here.")
+                }
+            }
+            items(list, key = { it.id }) { r ->
+                EntryRow(
+                    r.title, r.excerpt.ifBlank { r.url }, r.url,
+                    onOpen = {
+                        if (r.readAt == 0L) app.reading.setRead(r.id, true)
+                        open(manager, r.url)
+                        onClose()
+                    },
+                    onDelete = { app.reading.remove(r.id) },
+                )
+            }
+        }
+    }
+}
+
 private fun open(manager: TabManager, url: String) {
     val tab = manager.selectedTab
     if (tab != null && tab.isPristine) manager.load(tab, url) else manager.newTab(url = url)

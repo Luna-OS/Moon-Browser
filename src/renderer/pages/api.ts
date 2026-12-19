@@ -26,6 +26,8 @@ import type {
   HistoryEntry,
   ImportableProfile,
   ImportResult,
+  ReaderArticle,
+  ReadingItem,
   ResolvedTheme,
   Settings,
   SiteSettingsEntry,
@@ -61,6 +63,12 @@ export interface NewTabInfo {
 }
 
 export const api = {
+  readerArticle: () => m().invoke("reader.article") as Promise<ReaderArticle | null>,
+  readingList: () => m().invoke("reading.list") as Promise<ReadingItem[]>,
+  addToReadingList: () => m().invoke("reading.add") as Promise<void>,
+  updateReading: (id: string, patch: { read?: boolean }) =>
+    m().invoke("reading.update", id, patch) as Promise<void>,
+  removeReading: (id: string) => m().invoke("reading.remove", id) as Promise<void>,
   settings: () => m().invoke("settings.get") as Promise<SettingsInfo>,
   setSettings: (patch: Partial<Settings>) => m().invoke("settings.set", patch) as Promise<Settings>,
   engines: () => m().invoke("engines.list") as Promise<{ engines: SearchEngine[]; bangs: Bang[] }>,

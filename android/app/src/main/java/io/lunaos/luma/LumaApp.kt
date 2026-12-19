@@ -1,10 +1,12 @@
 package io.lunaos.luma
 
 import android.app.Application
+import android.widget.Toast
 import io.lunaos.luma.data.AppSettings
 import io.lunaos.luma.data.BookmarkStore
 import io.lunaos.luma.data.HistoryStore
 import io.lunaos.luma.data.KeystoreCipher
+import io.lunaos.luma.data.ReadingStore
 import io.lunaos.luma.data.SearchHistoryStore
 import io.lunaos.luma.data.StoreCipher
 import io.lunaos.luma.shield.Shield
@@ -19,6 +21,8 @@ class LumaApp : Application() {
     lateinit var history: HistoryStore
         private set
     lateinit var searches: SearchHistoryStore
+        private set
+    lateinit var reading: ReadingStore
         private set
     lateinit var shield: Shield
         private set
@@ -35,14 +39,21 @@ class LumaApp : Application() {
         bookmarks = BookmarkStore(File(data, "bookmarks.json"), cipher)
         history = HistoryStore(File(data, "history.json"), cipher)
         searches = SearchHistoryStore(File(data, "searches.json"), cipher)
+        reading = ReadingStore(File(data, "reading.json"), cipher)
         shield = Shield(this)
         shield.start(settings.annoyances)
+    }
+
+    /** A short message at the bottom of the screen. */
+    fun notifyUser(text: String) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     }
 
     fun flushStores() {
         bookmarks.flush()
         history.flush()
         searches.flush()
+        reading.flush()
     }
 
     companion object {

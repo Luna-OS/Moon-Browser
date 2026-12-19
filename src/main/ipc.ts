@@ -105,6 +105,8 @@ export function validateCommand(raw: unknown): UiCommand | null {
     case "aiReload":
     case "aiManage":
     case "pictureInPicture":
+    case "reader":
+    case "readingAdd":
       return { type: c.type } as UiCommand;
     case "palette":
       return c.mode === "all" || c.mode === "tabs" ? { type: "palette", mode: c.mode } : null;
@@ -636,6 +638,25 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
     "history.remove": (_tab, urls) => {
       if (Array.isArray(urls)) profile.removeHistory(urls.filter((u): u is string => isStr(u)));
       browser.notifyInternal("history");
+    },
+    "reader.article": (tab) => {
+      const article = browser.articles.get(tab.id) ?? null;
+      if (article && !tab.window.isPrivate) {
+        profile.markReadingRead(article.url);
+        browser.notifyInternal("reading");
+      }
+      return article;
+    },
+    "reading.list": () => profile.reading.get(),
+    "reading.add": (tab) => browser.addToReadingList(tab),
+    "reading.update": (_tab, id, patch) => {
+      if (!isStr(id, 64) || !isObj(patch)) return;
+      profile.updateReading(id, { read: typeof patch.read === "boolean" ? patch.read : undefined });
+      browser.notifyInternal("reading");
+    },
+    "reading.remove": (_tab, id) => {
+      if (isStr(id, 64)) profile.removeReading(id);
+      browser.notifyInternal("reading");
     },
     "bookmarks.list": () => profile.bookmarks.get(),
     "bookmarks.update": (_tab, id, patch) => {

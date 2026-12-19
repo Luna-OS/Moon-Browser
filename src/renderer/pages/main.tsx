@@ -13,6 +13,8 @@ import { DownloadsPage } from "./DownloadsPage";
 import { ExtensionsPage } from "./ExtensionsPage";
 import { HistoryPage } from "./HistoryPage";
 import { NewTabPage } from "./NewTabPage";
+import { ReaderPage } from "./ReaderPage";
+import { ReadingPage } from "./ReadingPage";
 import { SettingsPage } from "./SettingsPage";
 
 const TITLES: Record<InternalPage, string> = {
@@ -24,6 +26,8 @@ const TITLES: Record<InternalPage, string> = {
   extensions: "Extensions",
   about: "About Luma",
   ai: "Luma AI",
+  reader: "Reader view",
+  reading: "Reading list",
 };
 
 function Root({ page }: { page: InternalPage }) {
@@ -60,6 +64,12 @@ function Root({ page }: { page: InternalPage }) {
     case "about":
       body = <AboutPage />;
       break;
+    case "reading":
+      body = <ReadingPage />;
+      break;
+    case "reader":
+      // The article alone: no sky, no stars between the letters.
+      return <ReaderPage />;
     case "ai":
       // The chat fills the side panel: no moon behind it, and no page scroll.
       return (

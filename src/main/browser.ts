@@ -31,7 +31,13 @@ import { mergeSettings } from "@shared/settings";
 import { shortcutFor, type ShortcutCommand } from "@shared/shortcuts";
 import { protectionSiteOf } from "@shared/sites";
 import { isTikTok, isTikTokTheme, tiktokPrefs } from "@shared/tiktok";
-import type { ClearDataOptions, RecentlyClosed, ResolvedTheme, Settings } from "@shared/types";
+import type {
+  ClearDataOptions,
+  ReaderArticle,
+  RecentlyClosed,
+  ResolvedTheme,
+  Settings,
+} from "@shared/types";
 import { acceptLanguages, cleanUserAgent } from "@shared/useragent";
 import { Adblocker } from "./adblock";
 import { AiKeyStore } from "./ai/key";
@@ -43,6 +49,7 @@ import { Downloads } from "./downloads";
 import { Extensions } from "./extensions";
 import { Permissions } from "./permissions";
 import { profileCipher } from "./profile-cipher";
+import { readerUrl } from "./reader";
 import { Profile, type SavedTab } from "./profile";
 import { Importer } from "./importer";
 import { installPageDialogs } from "./page-dialogs";
@@ -99,6 +106,8 @@ export class Browser {
   /** The windows' AI assistant panels, by their page (webContents id). */
   private readonly panelsByContents = new Map<number, MoonWindow>();
   private closedTabs: ClosedTab[] = [];
+  /** The article each tab's reader view shows (kept only while Luma runs). */
+  readonly articles = new Map<number, ReaderArticle>();
   private nextClosedId = 1;
   private lastFocused: MoonWindow | null = null;
   private sessionTimer: NodeJS.Timeout | null = null;
@@ -447,6 +456,43 @@ export class Browser {
     if (this.closedTabs.length > 25) this.closedTabs.shift();
     // Every window's "Recently closed" lists it.
     for (const w of this.windows) if (w !== tab.window) w.update();
+  }
+
+  /**
+   * The reader view of a tab's page, or back to the page from it. Says
+   * where nothing article-like was found.
+   */
+  async toggleReader(tab: Tab): Promise<void> {
+    if (tab.url.startsWith("moon://reader/")) {
+      const article = this.articles.get(tab.id);
+      const back = tab.wc?.navigationHistory;
+      if (back?.canGoBack()) back.goBack();
+      else if (article) tab.load(article.url);
+      return;
+    }
+    const article = await tab.article();
+    if (!article) {
+      tab.window.notify("This page has no article to show in the reader view.");
+      return;
+    }
+    this.articles.set(tab.id, article);
+    tab.load(readerUrl(article.url));
+  }
+
+  /** Saves the tab's page (or the article of its reader view) to the reading list. */
+  async addToReadingList(tab: Tab): Promise<void> {
+    if (tab.window.isPrivate) return;
+    const shown = this.articles.get(tab.id);
+    const inReader = tab.url.startsWith("moon://reader/") && shown;
+    if (!inReader && !/^https?:/.test(tab.url)) return;
+    const article = inReader ? shown : tab.readerable ? await tab.article() : null;
+    this.profile.addReading({
+      url: inReader ? shown.url : tab.url,
+      title: article?.title || tab.title,
+      excerpt: article?.excerpt ?? "",
+    });
+    this.notifyInternal("reading");
+    tab.window.notify("Saved to your reading list.");
   }
 
   /** The last closed tabs, newest first, for menus and the palette. */

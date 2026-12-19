@@ -57,6 +57,8 @@ import io.lunaos.luma.ui.ChromeState
 import io.lunaos.luma.ui.HistoryPage
 import io.lunaos.luma.ui.LumaTheme
 import io.lunaos.luma.ui.Overlay
+import io.lunaos.luma.ui.ReaderScreen
+import io.lunaos.luma.ui.ReadingListPage
 import io.lunaos.luma.ui.SettingsPage
 import io.lunaos.luma.ui.TabSwitcher
 
@@ -122,6 +124,13 @@ class MainActivity : ComponentActivity(), BrowserHost {
                             manager, isDefaultBrowser, ::makeDefaultBrowser,
                             onOpenUrl = { manager.newTab(url = it) },
                         ) { chrome.overlay = Overlay.NONE }
+                        Overlay.READING -> ReadingListPage(manager) { chrome.overlay = Overlay.NONE }
+                        Overlay.READER -> chrome.article?.let { article ->
+                            ReaderScreen(manager, article, private = manager.isPrivateMode) {
+                                chrome.overlay = Overlay.NONE
+                                chrome.article = null
+                            }
+                        }
                         Overlay.NONE -> Unit
                     }
                     customView?.let { view ->

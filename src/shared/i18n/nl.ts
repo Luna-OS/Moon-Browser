@@ -712,4 +712,41 @@ export default `
 709|Tabbladen, opdrachten, geschiedenis en bladwijzers zoeken
 710|Tabblad sluiten
 711|Zoeken op pagina
+712|Leesweergave
+713|Leesweergave sluiten
+714|Leesweergave sluiten ({0})
+715|Leesweergave: alleen het artikel, rustig om te lezen ({0})
+716|Leeslijst
+717|Aan leeslijst toevoegen
+718|Deze pagina heeft geen artikel voor de leesweergave.
+719|Opgeslagen in je leeslijst.
+720|Kleinere tekst
+721|Grotere tekst
+722|Lettertype
+723|Serif
+724|Sans
+725|Kleuren
+726|Papier
+727|Breedte
+728|Smal
+729|Breed
+730|Voorlezen stoppen
+731|Voorlezen
+732|In je leeslijst
+733|Bewaren voor later
+734|min lezen
+735|Originele pagina openen
+736|Het artikel blijft niet bewaard na een herstart van Luma. Open de pagina opnieuw voor de leesweergave.
+737|Pagina openen
+738|Pagina's bewaard voor later. Alleen versleuteld op deze computer bewaard.
+739|Ongelezen
+740|Ongelezen ({0})
+741|Gelezen
+742|Niets te lezen
+743|Nog niets gelezen
+744|Bewaar een pagina via het Luma-menu, het opdrachtenpalet of de leesweergave en hij wacht hier op je.
+745|Pagina's die je vanuit de lijst opent, verschijnen hier.
+746|Als ongelezen markeren
+747|Als gelezen markeren
+748|Uit de leeslijst verwijderen
 `;

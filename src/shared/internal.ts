@@ -15,6 +15,8 @@ export const INTERNAL_PAGES = [
   "extensions",
   "about",
   "ai",
+  "reader",
+  "reading",
 ] as const;
 
 export type InternalPage = (typeof INTERNAL_PAGES)[number];
@@ -57,6 +59,7 @@ export const INTERNAL_ALIASES: Record<string, string> = {
   "about:newtab": NEWTAB_URL,
   "about:home": NEWTAB_URL,
   "about:moon": "moon://about/",
+  "about:reading": "moon://reading/",
   "chrome://settings": "moon://settings/",
   "chrome://history": "moon://history/",
   "chrome://bookmarks": "moon://bookmarks/",

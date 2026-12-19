@@ -6,6 +6,8 @@ import { internalPageOf } from "./internal";
  */
 export function displayUrl(url: string): string {
   if (!url || internalPageOf(url) === "newtab") return "";
+  const article = readerArticleUrl(url);
+  if (article) return displayUrl(article);
   try {
     const u = new URL(url);
     if (u.protocol === "https:" || u.protocol === "http:") {
@@ -27,5 +29,16 @@ export function shortHost(url: string): string {
     return u.hostname.replace(/^www\./, "");
   } catch {
     return url;
+  }
+}
+
+/** The article a reader view (moon://reader/#…) shows, or null for any other address. */
+export function readerArticleUrl(url: string): string | null {
+  if (!url.startsWith("moon://reader/#")) return null;
+  try {
+    const article = decodeURIComponent(url.slice("moon://reader/#".length));
+    return /^https?:\/\//i.test(article) ? article : null;
+  } catch {
+    return null;
   }
 }

@@ -712,4 +712,41 @@ export default `
 709|Rechercher onglets, commandes, historique et favoris
 710|Fermer l'onglet
 711|Rechercher dans la page
+712|Mode lecture
+713|Fermer le mode lecture
+714|Fermer le mode lecture ({0})
+715|Mode lecture : seulement l'article, pour lire au calme ({0})
+716|Liste de lecture
+717|Ajouter à la liste de lecture
+718|Cette page n'a pas d'article à afficher en mode lecture.
+719|Enregistré dans votre liste de lecture.
+720|Texte plus petit
+721|Texte plus grand
+722|Police
+723|Serif
+724|Sans
+725|Couleurs
+726|Papier
+727|Largeur
+728|Étroit
+729|Large
+730|Arrêter la lecture à voix haute
+731|Lire à voix haute
+732|Dans votre liste de lecture
+733|Enregistrer pour plus tard
+734|min de lecture
+735|Ouvrir la page d'origine
+736|L'article n'est pas conservé après un redémarrage de Luma. Rouvrez la page pour son mode lecture.
+737|Ouvrir la page
+738|Pages enregistrées pour plus tard. Conservées chiffrées sur cet ordinateur uniquement.
+739|Non lus
+740|Non lus ({0})
+741|Lus
+742|Rien à lire
+743|Rien de lu pour l'instant
+744|Enregistrez une page depuis le menu Luma, la palette de commandes ou le mode lecture : elle vous attendra ici.
+745|Les pages ouvertes depuis la liste apparaissent ici.
+746|Marquer comme non lu
+747|Marquer comme lu
+748|Retirer de la liste de lecture
 `;

@@ -246,6 +246,17 @@ const server = createServer((req, res) => {
     res.end(dnr);
     return;
   }
+  // An article for the reader view: long enough to count, with a script
+  // and a handler that must not reach moon://reader.
+  if (req.url === "/article") {
+    const para =
+      "<p>The full moon rises as the sun sets, and for a night the whole of its face is lit. People have watched it for thousands of years, and named each one: the wolf moon, the snow moon, the harvest moon.</p>";
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(
+      `<!doctype html><title>Moon notes</title><nav>Menu Home About</nav><article><h1>Moon notes</h1>${para.repeat(12)}<p onclick="steal()">Last words.</p><script>window.stolen = 1</script></article><footer>Footer links</footer>`,
+    );
+    return;
+  }
   if (req.url === "/shield-hop") {
     res.writeHead(302, { location: "/shield-popad?via=hop" });
     res.end();
@@ -1668,6 +1679,79 @@ try {
     await waitFor(() => palette.count().then((n) => n === 0), "closed by Escape");
     await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
   });
+
+  await check(
+    "the reader view shows an article alone, and it goes on the reading list",
+    async () => {
+      const readerPage = () =>
+        app.evaluate(({ webContents }) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getURL().startsWith("moon://reader/"))
+            ?.executeJavaScript(
+              `({ h1: document.querySelector("article h1")?.textContent, paras: document.querySelectorAll(".mb-reader-body p").length, unsafe: document.querySelectorAll(".mb-reader-body script, .mb-reader-body [onclick]").length, nav: document.body.innerText.includes("Footer links") })`,
+            ),
+        );
+      await ui.evaluate(
+        (url) => window.moonUI.command({ type: "openUrl", url, disposition: "foreground" }),
+        `${base}/article`,
+      );
+      const button = ui.locator('[aria-label="Reader view"]');
+      await waitFor(() => button.count().then((n) => n === 1), "the reader view button");
+      await button.click();
+      let article;
+      await waitFor(async () => (article = await readerPage())?.paras >= 12, "the article");
+      if (article.h1 !== "Moon notes") throw new Error(`title: ${article.h1}`);
+      if (article.unsafe !== 0) throw new Error("a script or handler reached the reader view");
+      if (article.nav) throw new Error("the page's footer came along");
+      // The address bar shows the article's address, not moon://reader.
+      const shown = await ui.locator('[aria-label="Address and search bar"]').inputValue();
+      if (!shown.includes("/article")) throw new Error(`address bar: ${shown}`);
+      await ui.evaluate(() => window.moonUI.command({ type: "readingAdd" }));
+      // reading.list isn't the reader page's: the call is refused.
+      const refused = await app.evaluate(async ({ webContents }) => {
+        const wc = webContents
+          .getAllWebContents()
+          .find((w) => w.getURL().startsWith("moon://reader/"));
+        return wc
+          .executeJavaScript("window.moon.invoke('reading.list').then(() => false, () => true)")
+          .catch(() => true);
+      });
+      if (!refused) throw new Error("the reader page may list the reading list");
+      await ui.evaluate(() =>
+        window.moonUI.command({
+          type: "openUrl",
+          url: "moon://reading/",
+          disposition: "foreground",
+        }),
+      );
+      await waitFor(
+        () =>
+          app.evaluate(({ webContents }) =>
+            webContents
+              .getAllWebContents()
+              .find((w) => w.getURL().startsWith("moon://reading/"))
+              ?.executeJavaScript("document.body.innerText.includes('Moon notes')"),
+          ),
+        "the article on the reading list",
+      );
+      await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+      // F9 again in the reader view: back to the page.
+      const front = ui.locator('[role="tab"][aria-selected="true"]', { hasText: "Moon notes" });
+      if ((await front.count()) === 0)
+        await ui.locator('[role="tab"]', { hasText: "Moon notes" }).first().click();
+      await waitFor(() => front.count().then((n) => n === 1), "the reader view's tab in front");
+      await press("F9");
+      await waitFor(
+        () =>
+          app.evaluate(({ webContents }) =>
+            webContents.getAllWebContents().some((w) => w.getURL().endsWith("/article")),
+          ),
+        "back on the page",
+      );
+      await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+    },
+  );
 
   await check("a bang opens its site in a new tab", async () => {
     // Record where new tabs start navigating: the bang's own address, before

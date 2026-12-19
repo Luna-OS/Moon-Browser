@@ -8,7 +8,7 @@ import {
 } from "react";
 import type { SuggestResult } from "@shared/api";
 import { isNewTabUrl } from "@shared/internal";
-import { displayUrl } from "@shared/display";
+import { displayUrl, readerArticleUrl } from "@shared/display";
 import type { Suggestion, TabInfo, WindowState } from "@shared/types";
 import { Favicon } from "@theme/Favicon";
 import {
@@ -19,6 +19,7 @@ import {
   LockIcon,
   MoonIcon,
   PuzzleIcon,
+  ReaderIcon,
   SearchIcon,
   StarIcon,
   TabIcon,
@@ -39,7 +40,8 @@ function blockedName(kind: string): string {
 /** The address as shown while editing: complete, nothing for the new tab page. */
 function editableUrl(tab: TabInfo | undefined): string {
   if (!tab || isNewTabUrl(tab.url)) return "";
-  return tab.url;
+  // In the reader view: the article's own address, to copy or share.
+  return readerArticleUrl(tab.url) ?? tab.url;
 }
 
 export function AddressBar({
@@ -49,8 +51,11 @@ export function AddressBar({
   site,
   onDropdownChange,
   onSiteInfo,
+  notice = null,
 }: {
   tab: TabInfo | undefined;
+  /** A short message in the bar for a few seconds ("Saved to your reading list."). */
+  notice?: string | null;
   engineName: string;
   bookmarked: boolean;
   /** The page's site and its permissions: the site icon opens them. */
@@ -323,6 +328,11 @@ export function AddressBar({
             onChange={(e) => onChange(e.target.value, (e.nativeEvent as InputEvent).inputType)}
             onKeyDown={onKeyDown}
           />
+          {notice && !edited && (
+            <div className="mb-omnibox-notice" role="status">
+              {notice}
+            </div>
+          )}
           {showSite && !edited && (
             <div className="mb-omnibox-display" aria-hidden="true">
               <span className="text-(--mb-text)">{host}</span>
@@ -330,6 +340,22 @@ export function AddressBar({
             </div>
           )}
         </div>
+        {tab && (tab.readerable || tab.reader) && !focused && (
+          <button
+            type="button"
+            className="mb-icon-btn h-7! w-7!"
+            aria-pressed={tab.reader}
+            aria-label={tab.reader ? "Close reader view" : "Reader view"}
+            title={
+              tab.reader
+                ? `Close reader view (${keys("reader")})`
+                : `Reader view: only the article, calm to read (${keys("reader")})`
+            }
+            onClick={() => void ui.command({ type: "reader" })}
+          >
+            <ReaderIcon />
+          </button>
+        )}
         {tab && tab.zoom !== 100 && !focused && (
           <button
             type="button"

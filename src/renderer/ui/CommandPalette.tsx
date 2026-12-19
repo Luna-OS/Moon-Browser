@@ -22,6 +22,8 @@ import {
   PipIcon,
   PrintIcon,
   PuzzleIcon,
+  ReaderIcon,
+  ReadingListIcon,
   ReloadIcon,
   RestoreIcon,
   SearchIcon,
@@ -84,6 +86,25 @@ const ACTIONS: Action[] = [
     also: "video pip float",
   },
   { label: "Find on page", icon: <FindIcon />, command: { type: "find" }, hint: "find" },
+  {
+    label: "Reader view",
+    icon: <ReaderIcon />,
+    command: { type: "reader" },
+    hint: "reader",
+    also: "read article",
+  },
+  {
+    label: "Add to reading list",
+    icon: <ReadingListIcon />,
+    command: { type: "readingAdd" },
+    also: "save later",
+  },
+  {
+    label: "Reading list",
+    icon: <ReadingListIcon />,
+    command: { type: "openUrl", url: "moon://reading/", disposition: "foreground" },
+    also: "saved later",
+  },
   {
     label: "Bookmark this page",
     icon: <StarIcon />,
@@ -229,7 +250,11 @@ export function CommandPalette({
     if (!tabsOnly) {
       const tab = state.tabs.find((t) => t.id === state.activeId);
       const actions = ACTIONS.filter(
-        (a) => !(state.private && a.command.type === "reopenClosedTab"),
+        (a) =>
+          !(
+            state.private &&
+            (a.command.type === "reopenClosedTab" || a.command.type === "readingAdd")
+          ),
       );
       if (tab?.audible)
         actions.unshift({

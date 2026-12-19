@@ -65,6 +65,7 @@ function Browser({ state }: { state: WindowState }) {
   } | null>(null);
   const [dropdown, setDropdown] = useState(false);
   const [palette, setPalette] = useState<PaletteMode | null>(null);
+  const [notice, setNotice] = useState<{ text: string; at: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   /** The tab the find bar was opened for; switching tabs closes it, like Chrome. */
   const [findTab, setFindTab] = useState<number | null>(null);
@@ -126,6 +127,7 @@ function Browser({ state }: { state: WindowState }) {
           setPopover(null);
           setPalette(null);
         }
+        if (event.type === "notice") setNotice({ text: event.text, at: Date.now() });
         if (event.type === "palette") {
           setPopover(null);
           setPalette((open) => (open === event.mode ? null : event.mode));
@@ -162,6 +164,12 @@ function Browser({ state }: { state: WindowState }) {
     const anchor = event.currentTarget.getBoundingClientRect();
     setPopover((p) => (p?.kind === kind ? null : { kind, anchor }));
   };
+  // A notice in the address bar fades after a few seconds.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const closePopover = useCallback(() => setPopover(null), []);
   const closePalette = useCallback(() => {
     setPalette(null);
@@ -240,6 +248,7 @@ function Browser({ state }: { state: WindowState }) {
         bookmarked={state.bookmarked}
         site={state.site}
         onDropdownChange={onDropdown}
+        notice={notice?.text ?? null}
         onSiteInfo={(anchor) =>
           setPopover((p) => (p?.kind === "site" ? null : { kind: "site", anchor }))
         }
