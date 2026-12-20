@@ -1889,7 +1889,9 @@ try {
       // Electron alone refuses passkeys; Luma answers. On Linux the stand-in
       // for Windows' API plays the system (macOS and Linux otherwise use
       // Luma's own passkeys, src/main/passkeys.test.ts).
-      if (!webauthnMock && process.platform !== "win32") return;
+      // Only with the stand-in: on real Windows, Windows Hello's own dialog
+    // would wait for a person.
+    if (!webauthnMock) return;
       const local = base.replace("127.0.0.1", "localhost");
       await press("T", [MOD]);
       await goTo(`${local}/second`);
