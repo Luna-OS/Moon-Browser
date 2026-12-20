@@ -853,4 +853,27 @@ export default `
 850|Accedere a {0}?
 851|accedere a {0} come {1}
 852|Eliminare la passkey per {0}? Ti servirà un altro modo per accedere.
+853|Codici a due fattori e passkey
+854|Sigillati con una passphrase che conosci solo tu, oltre al portachiavi del sistema. I codici QR di configurazione dei siti si aggiungono con un clic e i codici vengono compilati quando un sito li chiede.
+855|Non ancora configurato.
+856|Sbloccato.
+857|Bloccato.
+858|Bloccato
+859|Apri codici a due fattori
+860|Sigillati con la tua passphrase e il portachiavi del sistema. Si blocca dopo 5 minuti e quando lo schermo si blocca.
+861|Mostra codici
+862|Nascondi codici
+863|Cerca tra {0} account
+864|Cerca account a due fattori
+865|Nessun account corrisponde.
+866|Ancora nessun account. Attiva l'autenticazione a due fattori su un sito: Luma propone da sola di aggiungere il codice QR. Oppure importa l'esportazione di Google Authenticator (un'immagine del codice QR) o il file di esportazione di Proton Authenticator.
+867|Mostra il codice di {0}
+868|Codice di {0}
+869|Cerca nelle impostazioni
+870|Nessuna impostazione corrisponde.
+871|Quale codice a due fattori per {0}?
+872|Aggiungere questo account a due fattori a Luma?
+873|{0}: Luma conserva i codici cifrati e li compila qui quando il sito li chiede.
+874|Codici a due fattori per {0}
+875|Sblocca i codici a due fattori per {0}
 `;

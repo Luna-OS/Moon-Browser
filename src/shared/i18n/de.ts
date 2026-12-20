@@ -853,4 +853,27 @@ export default `
 850|Bei {0} anmelden?
 851|dich bei {0} als {1} anzumelden
 852|Passkey für {0} löschen? Dann brauchst du einen anderen Weg, dich dort anzumelden.
+853|Zwei-Faktor-Codes & Passkeys
+854|Versiegelt mit einer Passphrase, die nur du kennst, zusätzlich zum Schlüsselbund deines Systems. QR-Codes beim Einrichten auf Webseiten werden mit einem Klick hinzugefügt, und Codes werden eingetragen, wenn eine Seite danach fragt.
+855|Noch nicht eingerichtet.
+856|Entsperrt.
+857|Gesperrt.
+858|Gesperrt
+859|Zwei-Faktor-Codes öffnen
+860|Versiegelt mit deiner Passphrase und dem Schlüsselbund deines Systems. Sperrt sich nach 5 Minuten und wenn der Bildschirm gesperrt wird.
+861|Codes anzeigen
+862|Codes verdecken
+863|{0} Konten durchsuchen
+864|Zwei-Faktor-Konten durchsuchen
+865|Kein Konto gefunden.
+866|Noch keine Konten. Richte Zwei-Faktor-Authentifizierung auf einer Webseite ein: Luma bietet von selbst an, den QR-Code hinzuzufügen. Oder importiere den Export von Google Authenticator (ein Bild seines QR-Codes) oder die Exportdatei von Proton Authenticator.
+867|Code für {0} anzeigen
+868|Code für {0}
+869|Einstellungen durchsuchen
+870|Keine Einstellung gefunden.
+871|Welcher Zwei-Faktor-Code für {0}?
+872|Dieses Zwei-Faktor-Konto zu Luma hinzufügen?
+873|{0} – Luma bewahrt die Codes verschlüsselt auf und trägt sie hier ein, wenn die Seite danach fragt.
+874|Zwei-Faktor-Codes für {0}
+875|Zwei-Faktor-Codes für {0} entsperren
 `;

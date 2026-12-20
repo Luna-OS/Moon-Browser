@@ -266,20 +266,6 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "passwords.importCsv",
     "passwords.export",
     "otp.status",
-    "otp.create",
-    "otp.unlock",
-    "otp.lock",
-    "otp.list",
-    "otp.add",
-    "otp.importFile",
-    "otp.remove",
-    "otp.rename",
-    "otp.next",
-    "otp.copy",
-    "otp.changePassphrase",
-    "otp.erase",
-    "otp.passkeys",
-    "otp.removePasskey",
     // The API key is set and removed here too; the chat itself is the AI page's alone.
     "ai.keyStatus",
     "ai.setKey",
@@ -338,6 +324,24 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
   ],
   reader: [...COMMON, "reader.article", "reading.add", "reading.update"],
   reading: [...COMMON, "reading.list", "reading.update", "reading.remove"],
+  // The two-factor codes and passkeys: only their own page may touch them.
+  authenticator: [
+    "otp.status",
+    "otp.create",
+    "otp.unlock",
+    "otp.lock",
+    "otp.list",
+    "otp.add",
+    "otp.importFile",
+    "otp.remove",
+    "otp.rename",
+    "otp.next",
+    "otp.copy",
+    "otp.changePassphrase",
+    "otp.erase",
+    "otp.passkeys",
+    "otp.removePasskey",
+  ],
 };
 
 export const INTERNAL_CHANNEL = "moon:invoke";
@@ -386,6 +390,12 @@ export const TIKTOK_THEME_CHANNEL = "moon:tiktok-theme";
  * (method, requestId, options) → { native: true } | WebAuthnReply.
  */
 export const PAGE_WEBAUTHN_CHANNEL = "moon:page-webauthn";
+
+/**
+ * Two-factor codes in pages (src/preload/otp-fill.ts): (kind, value) with
+ * kind "code" | "scan" | "link" → the code to fill, or null.
+ */
+export const OTP_FILL_CHANNEL = "moon:otp-fill";
 
 /** The web preload tells of a sign-in: { username, password } (password "" for a name-only step). */
 export const PASSWORD_SUBMIT_CHANNEL = "moon:passwords-submit";

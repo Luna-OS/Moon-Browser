@@ -57,6 +57,7 @@ import { Profile, type SavedTab } from "./profile";
 import { Importer } from "./importer";
 import { installPageDialogs } from "./page-dialogs";
 import { installPageWebAuthn } from "./page-webauthn";
+import { installOtpFill } from "./otp-fill";
 import { PasswordManager } from "./passwords";
 import { Authenticator } from "./authenticator";
 import { LumaPasskeys } from "./passkeys";
@@ -258,6 +259,7 @@ export class Browser {
 
     installPageDialogs(this);
     installPageWebAuthn(this);
+    installOtpFill(this);
     this.passwords.listen();
     this.authenticator.listen();
     ipcMain.on(PAGE_GESTURE_CHANNEL, (event) =>

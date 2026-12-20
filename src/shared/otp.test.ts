@@ -138,3 +138,30 @@ describe("imports", () => {
     expect(importOtp("{not json").error).toMatch(/JSON/);
   });
 });
+
+describe("which site an account is for", () => {
+  it("matches the site it was set up on, or its issuer's name", async () => {
+    const { accountMatches, pageKeys } = await import("./otp");
+    expect(pageKeys("login.github.com")).toEqual({ site: "github.com", name: "github" });
+    expect(pageKeys("www.bbc.co.uk")).toEqual({ site: "bbc.co.uk", name: "bbc" });
+    expect(pageKeys("localhost")?.site).toBe("localhost");
+    expect(accountMatches({ issuer: "GitHub", site: "github.com" }, "github.com")).toBe(true);
+    expect(accountMatches({ issuer: "GitHub", site: "github.com" }, "evil.com")).toBe(false);
+    expect(accountMatches({ issuer: "GitHub" }, "github.com")).toBe(true);
+    expect(accountMatches({ issuer: "GitHub, Inc." }, "github.com")).toBe(true);
+    expect(accountMatches({ issuer: "Git" }, "github.com")).toBe(false);
+    expect(accountMatches({ issuer: "" }, "github.com")).toBe(false);
+    // An issuer's name on another site doesn't count when it was set up somewhere.
+    expect(accountMatches({ issuer: "github", site: "github.com" }, "github.evil.com")).toBe(false);
+  });
+});
+
+describe("no code for lookalikes", () => {
+  it("needs the exact name", async () => {
+    const { accountMatches } = await import("./otp");
+    expect(accountMatches({ issuer: "Microsoft" }, "micro.com")).toBe(false);
+    expect(accountMatches({ issuer: "Microsoft" }, "microsoft.com")).toBe(true);
+    expect(accountMatches({ issuer: "github.com" }, "github.com")).toBe(true);
+    expect(accountMatches({ issuer: "GitHub" }, "githubb.com")).toBe(false);
+  });
+});

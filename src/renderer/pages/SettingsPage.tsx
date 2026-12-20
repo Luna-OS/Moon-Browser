@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatNumber, timeAgo } from "@shared/format";
 import { isLanguageSetting, LANGUAGES } from "@shared/i18n";
 import { SLEEP_CHOICES } from "@shared/settings";
@@ -84,6 +84,34 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
   const [homePage, setHomePage] = useState(s.homePage);
   const [showBangs, setShowBangs] = useState(false);
   const [active, setActive] = useState(() => window.location.hash.slice(1) || "appearance");
+  const [query, setQuery] = useState("");
+  const [noMatch, setNoMatch] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
+
+  // Search: cards without the words are hidden, in the language shown
+  // (the page's text, translated), and within big cards the rows too.
+  useEffect(() => {
+    const root = content.current;
+    if (!root) return;
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const has = (el: Element) => {
+      const text = (el.textContent ?? "").toLowerCase();
+      return words.every((w) => text.includes(w));
+    };
+    let any = false;
+    for (const card of Array.from(root.querySelectorAll<HTMLElement>("section.mb-glass"))) {
+      const cardMatches = !words.length || has(card);
+      card.hidden = !cardMatches;
+      any ||= cardMatches;
+      // A card matching as a whole by its title shows all its rows.
+      const title = card.querySelector("header");
+      const byTitle = !words.length || (title !== null && has(title));
+      const body = card.querySelector(":scope > div");
+      for (const row of Array.from(body?.children ?? []) as HTMLElement[])
+        row.hidden = cardMatches && !byTitle ? !has(row) : false;
+    }
+    setNoMatch(!any);
+  }, [query]);
 
   useEffect(() => {
     void api.isDefaultBrowser().then(setIsDefault);
@@ -146,7 +174,25 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
         </a>
       </nav>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-6">
+      <div ref={content} className="flex min-w-0 flex-1 flex-col gap-6">
+        <div className="sticky top-3 z-20">
+          <input
+            className="mb-input w-full shadow-lg"
+            type="search"
+            placeholder="Search settings"
+            aria-label="Search settings"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQuery("");
+            }}
+          />
+          {noMatch && (
+            <p className="m-0 mt-2 text-sm text-(--mb-text-muted)" role="status">
+              No setting matches.
+            </p>
+          )}
+        </div>
         {/* Narrow windows have no sidebar: the title, and the sections as chips. */}
         <header className="flex flex-col gap-3 md:hidden">
           <div className="flex items-center gap-3">

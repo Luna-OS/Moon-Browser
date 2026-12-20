@@ -107,6 +107,24 @@ const PAGES = {
     <h1>Pages ask questions</h1><p>alert(), confirm() and prompt() answer here.</p></body>`,
 };
 
+// A site's two-factor setup: a QR code beside "authenticator app", and the
+// field for the first code; then its sign-in asking for a code.
+{
+  const QRCode = require("qrcode");
+  const qr = await QRCode.toDataURL(
+    "otpauth://totp/Moon%20Bank:luna@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Moon%20Bank",
+    { width: 240, margin: 2 },
+  );
+  PAGES["/2fa-setup"] =
+    `<!doctype html><title>2FA setup</title><body style="font:16px sans-serif;padding:2rem">
+    <h1>Turn on two-factor authentication</h1><p>Scan this QR code with your authenticator app.</p>
+    <img id="qr" src="${qr}" width="240" height="240" alt="QR code">
+    <p><label>Code <input id="otp" autocomplete="one-time-code" inputmode="numeric" maxlength="6"></label></p></body>`;
+  PAGES["/2fa-login"] =
+    `<!doctype html><title>2FA login</title><body style="font:16px sans-serif;padding:2rem">
+    <h1>Enter your code</h1><div id="boxes">${[0, 1, 2, 3, 4, 5].map((i) => `<input id="d${i}" maxlength="1" inputmode="numeric">`).join("")}</div></body>`;
+}
+
 /**
  * A small stand-in for Anthropic's Messages API (Luma is pointed at it with
  * MOON_AI_BASE_URL): it answers like a model that reads the page, clicks
@@ -1829,20 +1847,20 @@ try {
           ({ webContents }, js) =>
             webContents
               .getAllWebContents()
-              .find((w) => w.getURL().startsWith("moon://settings"))
+              .find((w) => w.getURL().startsWith("moon://authenticator"))
               .executeJavaScript(js),
           code,
         );
       await ui.evaluate(() =>
         window.moonUI.command({
           type: "openUrl",
-          url: "moon://settings/#two-factor",
+          url: "moon://authenticator/",
           disposition: "foreground",
         }),
       );
       await waitFor(
         async () => (await inSettings("window.moon !== undefined").catch(() => false)) === true,
-        "the settings page ready",
+        "the two-factor page ready",
       );
       const secret = "JBSWY3DPEHPK3PXP";
       const link = `otpauth://totp/Moonbank:luna@example.com?secret=${secret}&issuer=Moonbank`;
@@ -1856,9 +1874,23 @@ try {
       await waitFor(
         () =>
           inSettings(
-            "(() => { const t = document.querySelector('#two-factor')?.innerText ?? ''; return t.includes('Moonbank') && /\\d{3} \\d{3}/.test(t); })()",
+            "(() => { const t = document.querySelector('[aria-label=\"Two-factor codes\"]')?.innerText ?? ''; return t.includes('Moonbank') && t.includes('••• •••') && !/\\d{3} \\d{3}/.test(t); })()",
           ),
-        "the code in the card",
+        "the account with its code hidden",
+      );
+      // "Show codes" shows them.
+      await inSettings(
+        "[...document.querySelectorAll('button')].find((b) => b.textContent === 'Show codes').click()",
+      );
+      await waitFor(
+        () =>
+          inSettings(
+            "/\\d{3} \\d{3}/.test(document.querySelector('[aria-label=\"Two-factor codes\"]')?.innerText ?? '')",
+          ),
+        "the code shown",
+      );
+      await inSettings(
+        "[...document.querySelectorAll('button')].find((b) => b.textContent === 'Hide codes').click()",
       );
       const list = await inSettings("window.moon.invoke('otp.list')");
       if (JSON.stringify(list).includes(secret)) throw new Error("the secret reached the page");
@@ -1870,7 +1902,7 @@ try {
       if ((await inSettings("window.moon.invoke('otp.list')")).length)
         throw new Error("codes while locked");
       await waitFor(
-        () => inSettings("!document.querySelector('#two-factor')?.innerText.includes('Moonbank')"),
+        () => inSettings("!document.body.innerText.includes('Moonbank')"),
         "the codes hidden when locked",
       );
       if ((await inSettings("window.moon.invoke('otp.unlock', 'not the passphrase')")) === null)
@@ -1931,9 +1963,111 @@ try {
       if (!made.real || made.origin !== new URL(local).origin)
         throw new Error(`created ${JSON.stringify(made)}`);
       if (!made.sent.includes(";rp=v1:localhost|Moon test|")) throw new Error(`sent ${made.sent}`);
+      // A password manager's own passkeys (NordPass wraps the prototype) are
+      // asked first: Luma's mustn't hide them.
+      const fromExtension = await inPage(
+        "navigator.credentials.get({ publicKey: { challenge: new Uint8Array([42]) } }).then((c) => c.id, (e) => 'error:' + e.name)",
+      );
+      if (fromExtension !== "from-extension")
+        throw new Error(`the extension's passkey didn't answer: ${fromExtension}`);
       await press("W", [MOD]);
     },
   );
+
+  await check(
+    "a site's two-factor setup is added with one click, and its codes fill in",
+    async () => {
+      const local = base.replace("127.0.0.1", "localhost");
+      const inPage = (path, code) =>
+        app.evaluate(
+          ({ webContents }, [start, js]) =>
+            webContents
+              .getAllWebContents()
+              .find((w) => w.getURL().startsWith(start))
+              .executeJavaScript(js, true),
+          [`${local}${path}`, code],
+        );
+      await press("T", [MOD]);
+      await goTo(`${local}/2fa-setup`);
+      // Luma reads the QR code and asks; the vault (set up above) wants its passphrase.
+      const add = ui.locator(".mb-dialog button", { hasText: "Add" });
+      await waitFor(() => add.count().then((n) => n === 1), "the offer to add the account", 20_000);
+      const text = await ui.locator(".mb-dialog").innerText();
+      if (!text.includes("Moon Bank")) throw new Error(`the dialog says ${text}`);
+      await add.click();
+      const field = ui.locator(".mb-dialog input");
+      await waitFor(() => field.count().then((n) => n === 1), "the passphrase");
+      if ((await field.getAttribute("type")) !== "password")
+        throw new Error("the passphrase shows");
+      await field.fill("moon over the lake");
+      await field.press("Enter");
+      // The first code goes straight into the confirmation field.
+      await waitFor(
+        async () =>
+          /^\d{6}$/.test(await inPage("/2fa-setup", "document.querySelector('#otp').value")),
+        "the first code filled in",
+      );
+      await press("W", [MOD]);
+      // Signing in later: the code fills in by itself (one box per digit here).
+      await press("T", [MOD]);
+      await goTo(`${local}/2fa-login`);
+      await waitFor(
+        async () => (await tabs()).some((t) => t.url.startsWith(`${local}/2fa-login`)),
+        "the sign-in page",
+      );
+      await inPage("/2fa-login", "document.querySelector('#d0').focus()");
+      await waitFor(
+        async () =>
+          /^\d{6}$/.test(
+            await inPage(
+              "/2fa-login",
+              "[...document.querySelectorAll('#boxes input')].map((i) => i.value).join('')",
+            ),
+          ),
+        "the code in the boxes",
+      );
+      await press("W", [MOD]);
+    },
+  );
+
+  await check("settings can be searched", async () => {
+    await ui.evaluate(() =>
+      window.moonUI.command({
+        type: "openUrl",
+        url: "moon://settings/",
+        disposition: "foreground",
+      }),
+    );
+    const inSettings = (code) =>
+      app.evaluate(
+        ({ webContents }, js) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getURL().startsWith("moon://settings"))
+            .executeJavaScript(js),
+        code,
+      );
+    await waitFor(
+      async () =>
+        (await inSettings("!!document.querySelector('input[type=search]')").catch(() => false)) ===
+        true,
+      "the settings search",
+    );
+    const visible = () =>
+      inSettings(
+        "[...document.querySelectorAll('section.mb-glass')].filter((s) => !s.hidden).map((s) => s.id).join(',')",
+      );
+    const all = await visible();
+    await inSettings(`(() => {
+      const f = document.querySelector('input[type=search]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(f, 'two-factor');
+      f.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await waitFor(async () => (await visible()) !== all, "the search to filter");
+    const found = (await visible()).split(",");
+    if (!found.includes("two-factor") || found.length > 3)
+      throw new Error(`searching "two-factor" shows ${found}`);
+  });
 
   await check("sync pairs a phone by QR code, and only that phone gets in", async () => {
     // The phone, written apart from Luma's own code: the protocol as documented.

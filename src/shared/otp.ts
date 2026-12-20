@@ -1,3 +1,5 @@
+import { getDomain, getPublicSuffix } from "tldts";
+
 /**
  * Two-factor codes (TOTP, RFC 6238, and HOTP, RFC 4226): reading the
  * accounts other apps hand over — otpauth:// links (any authenticator's QR
@@ -380,3 +382,39 @@ const ENCRYPTED =
 /** The same account (so an import doesn't add it twice). */
 export const sameAccount = (a: OtpAccount, b: OtpAccount) =>
   a.secret === b.secret && a.type === b.type;
+
+// ── Which site an account belongs to ─────────────────────────────────────
+
+/** An issuer's name as it can be matched: "GitHub, Inc." → "githubinc". */
+export const issuerKey = (issuer: string) =>
+  issuer
+    .toLowerCase()
+    .normalize("NFKD")
+    // "GitHub, Inc." and "github.com" are both GitHub
+    .replace(/[,.]?\s*(inc|llc|ltd|gmbh|ag|corp|corporation|co)\.?$/i, "")
+    .replace(/\.(com|net|org|io|de|app)$/i, "")
+    .replace(/[^a-z0-9]/g, "");
+
+/**
+ * The keys a page's address matches accounts by: its site ("github.com")
+ * and the site's name ("github", from the issuer of an imported account).
+ */
+export function pageKeys(host: string): { site: string; name: string } | null {
+  const h = host.toLowerCase();
+  if (!h) return null;
+  // localhost and the like: the host itself.
+  const site = getDomain(h) ?? h;
+  const suffix = getPublicSuffix(site) ?? "";
+  const name = issuerKey(suffix ? site.slice(0, -(suffix.length + 1)) : site);
+  return { site, name };
+}
+
+/** Whether an account is for the page at `host`. */
+export function accountMatches(a: { issuer: string; site?: string }, host: string): boolean {
+  const keys = pageKeys(host);
+  if (!keys) return false;
+  if (a.site) return a.site === keys.site;
+  // Only the exact name: "micro.com" mustn't get Microsoft's code.
+  const issuer = issuerKey(a.issuer);
+  return !!issuer && issuer === keys.name;
+}

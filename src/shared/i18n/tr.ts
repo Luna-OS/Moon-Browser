@@ -853,4 +853,27 @@ export default `
 850|{0} sitesine giriş yapılsın mı?
 851|{0} sitesine {1} olarak giriş yapmak
 852|{0} için geçiş anahtarı silinsin mi? Oraya giriş için başka bir yola ihtiyacın olacak.
+853|İki adımlı kodlar ve geçiş anahtarları
+854|Yalnızca senin bildiğin bir parolayla, sistem anahtarlığına ek olarak mühürlenir. Sitelerin kurulum QR kodları tek tıkla eklenir ve bir site istediğinde kodlar doldurulur.
+855|Henüz kurulmadı.
+856|Kilidi açık.
+857|Kilitli.
+858|Kilitli
+859|İki adımlı kodları aç
+860|Parolanla ve sistem anahtarlığıyla mühürlenir. 5 dakika sonra ve ekran kilitlendiğinde kilitlenir.
+861|Kodları göster
+862|Kodları gizle
+863|{0} hesapta ara
+864|İki adımlı hesaplarda ara
+865|Eşleşen hesap yok.
+866|Henüz hesap yok. Bir sitede iki adımlı doğrulamayı kur: Luma QR kodunu eklemeyi kendisi önerir. Ya da Google Authenticator dışa aktarımını (QR kodunun resmi) veya Proton Authenticator dışa aktarma dosyasını içe aktar.
+867|{0} kodunu göster
+868|{0} kodu
+869|Ayarlarda ara
+870|Eşleşen ayar yok.
+871|{0} için hangi iki adımlı kod?
+872|Bu iki adımlı hesap Luma'ya eklensin mi?
+873|{0} — Luma kodlarını şifreli tutar ve site istediğinde burada doldurur.
+874|{0} için iki adımlı kodlar
+875|{0} için iki adımlı kodların kilidini aç
 `;
