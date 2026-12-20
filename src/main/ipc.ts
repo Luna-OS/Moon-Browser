@@ -702,6 +702,10 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
         ? browser.authenticator.changePassphrase(current, next)
         : "No passphrase",
     "otp.erase": () => browser.authenticator.erase(),
+    "otp.passkeys": () => browser.authenticator.listPasskeys(),
+    "otp.removePasskey": (_tab, id) => {
+      if (isStr(id, 200)) browser.authenticator.removePasskey(id);
+    },
     "sync.remove": (_tab, id) => {
       if (isStr(id, 64)) browser.sync.removeDevice(id);
     },

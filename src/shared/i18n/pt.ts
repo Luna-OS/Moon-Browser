@@ -839,4 +839,18 @@ export default `
 836|Esta exportação está criptografada com senha. Exporte novamente sem senha, importe e depois exclua o arquivo.
 837|Importar códigos de dois fatores
 838|Exportações e imagens de códigos QR
+839|Continuar
+840|Chaves de acesso
+841|Pós-quântico
+842|Chaves de acesso para {0}
+843|A Luma guarda as chaves de acesso criptografadas com uma frase-passe que só você conhece, junto com seus códigos de dois fatores. Escolha-a agora — pelo menos {0} caracteres. Ninguém pode recuperá-la.
+844|Desbloquear as chaves de acesso da Luma para {0}
+845|Criar uma chave de acesso para {0}?
+846|criar uma chave de acesso para {0}
+847|Nenhuma chave de acesso para {0}
+848|A Luma não tem uma chave de acesso para este site neste computador.
+849|Entrar em {0} com qual chave de acesso?
+850|Entrar em {0}?
+851|entrar em {0} como {1}
+852|Excluir a chave de acesso de {0}? Você precisará de outra forma de entrar lá.
 `;

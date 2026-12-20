@@ -235,7 +235,7 @@ export interface DialogInfo {
   list?: { label: string; items: string[] };
   notes?: string[];
   /** A text field (a page's window.prompt), with the value it starts with. */
-  input?: { value: string };
+  input?: { value: string; secret?: boolean };
   /** A checkbox under the text, e.g. "Don't let this page show more dialogs". */
   checkbox?: string;
   /** In the order shown; the answer is the chosen one's index. */

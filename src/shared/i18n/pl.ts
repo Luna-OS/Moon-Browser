@@ -839,4 +839,18 @@ export default `
 836|Ten eksport jest zaszyfrowany hasłem. Wyeksportuj ponownie bez hasła, zaimportuj, a potem usuń plik.
 837|Importuj kody dwuskładnikowe
 838|Eksporty i obrazy kodów QR
+839|Dalej
+840|Klucze dostępu
+841|Postkwantowy
+842|Klucze dostępu dla {0}
+843|Luma przechowuje klucze dostępu zaszyfrowane frazą hasła znaną tylko tobie, razem z kodami dwuskładnikowymi. Wybierz ją teraz — co najmniej {0} znaków. Nikt nie może jej odzyskać.
+844|Odblokuj klucze dostępu Luma dla {0}
+845|Utworzyć klucz dostępu dla {0}?
+846|utworzyć klucz dostępu dla {0}
+847|Brak klucza dostępu dla {0}
+848|Luma nie ma na tym komputerze klucza dostępu dla tej witryny.
+849|Którym kluczem dostępu zalogować się do {0}?
+850|Zalogować się do {0}?
+851|zalogować się do {0} jako {1}
+852|Usunąć klucz dostępu dla {0}? Będziesz potrzebować innego sposobu logowania.
 `;

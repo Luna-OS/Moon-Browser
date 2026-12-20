@@ -22,9 +22,11 @@ import { contextBridge, ipcRenderer } from "electron";
 import { completeChromeObject } from "@shared/chrome-object";
 import { PICK_ATTRIBUTE, PICK_EVENT } from "@shared/tiktok";
 import { installPasswords } from "./passwords";
+import { pageWebAuthn } from "./page-webauthn";
 import {
   PAGE_DIALOG_CHANNEL,
   PAGE_GESTURE_CHANNEL,
+  PAGE_WEBAUTHN_CHANNEL,
   PERMISSION_STATE_CHANNEL,
   TIKTOK_THEME_CHANNEL,
   type PageDialogKind,
@@ -156,6 +158,16 @@ if (isolated && typeof window !== "undefined")
   contextBridge.executeInMainWorld({ func: moonDialogs, args: [askBrowser] });
 
 if (isolated) installPasswords();
+
+// Passkeys: to Windows Hello, or Luma's own (src/main/page-webauthn.ts).
+if (isolated && typeof window !== "undefined")
+  contextBridge.executeInMainWorld({
+    func: pageWebAuthn,
+    args: [
+      (method: string, ...args: unknown[]) =>
+        ipcRenderer.invoke(PAGE_WEBAUTHN_CHANNEL, method, ...args) as Promise<unknown>,
+    ],
+  });
 
 /**
  * Input in an embedded frame doesn't reach the tab's own input events: the

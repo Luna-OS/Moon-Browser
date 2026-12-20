@@ -86,6 +86,11 @@ export const api = {
   otpChangePassphrase: (current: string, next: string) =>
     m().invoke("otp.changePassphrase", current, next) as Promise<string | null>,
   otpErase: () => m().invoke("otp.erase") as Promise<void>,
+  passkeys: () =>
+    m().invoke("otp.passkeys") as Promise<
+      { id: string; rpId: string; userName: string; alg: number; created: number; used: number }[]
+    >,
+  removePasskey: (id: string) => m().invoke("otp.removePasskey", id) as Promise<void>,
   syncStatus: () => m().invoke("sync.status") as Promise<SyncStatus>,
   syncPair: () =>
     m().invoke("sync.pair") as Promise<{ qr: string; text: string; expires: number } | null>,

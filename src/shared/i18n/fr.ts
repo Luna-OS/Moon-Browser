@@ -839,4 +839,18 @@ export default `
 836|Cet export est chiffré par un mot de passe. Exportez à nouveau sans mot de passe, importez-le, puis supprimez le fichier.
 837|Importer des codes à deux facteurs
 838|Exports et images de codes QR
+839|Continuer
+840|Clés d'accès
+841|Post-quantique
+842|Clés d'accès pour {0}
+843|Luma conserve les clés d'accès chiffrées par une phrase secrète que vous seul connaissez, avec vos codes à deux facteurs. Choisissez-la maintenant — au moins {0} caractères. Personne ne peut la récupérer.
+844|Déverrouiller les clés d'accès de Luma pour {0}
+845|Créer une clé d'accès pour {0} ?
+846|créer une clé d'accès pour {0}
+847|Aucune clé d'accès pour {0}
+848|Luma n'a pas de clé d'accès pour ce site sur cet ordinateur.
+849|Se connecter à {0} avec quelle clé d'accès ?
+850|Se connecter à {0} ?
+851|vous connecter à {0} en tant que {1}
+852|Supprimer la clé d'accès pour {0} ? Il vous faudra un autre moyen de vous y connecter.
 `;

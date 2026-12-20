@@ -1,0 +1,194 @@
+/**
+ * navigator.credentials for web pages. Electron's own WebAuthn refuses
+ * passkeys (discoverable credentials) on every system, so passkey requests
+ * go to the main process (src/main/page-webauthn.ts): Windows Hello on
+ * Windows, Luma's passkeys on macOS and Linux. A security key the main
+ * process leaves to Chromium ("native") still goes through Electron.
+ *
+ * Runs in the page's world (contextBridge.executeInMainWorld): everything
+ * it needs is inside the function. `call` is the bridge to the preload.
+ */
+export function pageWebAuthn(call: (method: string, ...args: unknown[]) => Promise<unknown>): void {
+  const credentials = globalThis.navigator?.credentials as CredentialsContainer | undefined;
+  if (!credentials || typeof PublicKeyCredential !== "function") return;
+  type Json = Record<string, unknown>;
+  const b64 = (value: unknown, what: string): string => {
+    let bytes: Uint8Array;
+    if (value instanceof ArrayBuffer) bytes = new Uint8Array(value);
+    else if (ArrayBuffer.isView(value))
+      bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+    else throw new TypeError(`${what} must be an ArrayBuffer or ArrayBufferView`);
+    let binary = "";
+    for (const b of bytes) binary += String.fromCharCode(b);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  };
+  const buffer = (value: string): ArrayBuffer => {
+    const s = value.replace(/-/g, "+").replace(/_/g, "/");
+    const binary = atob(s + "===".slice((s.length + 3) % 4));
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.buffer;
+  };
+  const descriptors = (list: unknown, what: string) =>
+    Array.isArray(list)
+      ? list.map((d: Json) => ({
+          type: d.type,
+          id: b64(d.id, `${what}.id`),
+          transports: d.transports,
+        }))
+      : undefined;
+  const creationJson = (pk: Json) => {
+    const rp = (pk.rp ?? {}) as Json;
+    const user = (pk.user ?? {}) as Json;
+    const sel = pk.authenticatorSelection as Json | undefined;
+    return {
+      rp: { id: rp.id, name: rp.name },
+      user: { id: b64(user.id, "user.id"), name: user.name, displayName: user.displayName },
+      challenge: b64(pk.challenge, "challenge"),
+      pubKeyCredParams: Array.isArray(pk.pubKeyCredParams)
+        ? pk.pubKeyCredParams.map((p: Json) => ({ type: p.type, alg: p.alg }))
+        : undefined,
+      timeout: pk.timeout,
+      excludeCredentials: descriptors(pk.excludeCredentials, "excludeCredentials"),
+      authenticatorSelection: sel && {
+        authenticatorAttachment: sel.authenticatorAttachment,
+        residentKey: sel.residentKey,
+        requireResidentKey: sel.requireResidentKey,
+        userVerification: sel.userVerification,
+      },
+      attestation: pk.attestation,
+    };
+  };
+  const requestJson = (pk: Json) => ({
+    rpId: pk.rpId,
+    challenge: b64(pk.challenge, "challenge"),
+    timeout: pk.timeout,
+    allowCredentials: descriptors(pk.allowCredentials, "allowCredentials"),
+    userVerification: pk.userVerification,
+  });
+  const own = (target: object, props: Json) => {
+    for (const [key, value] of Object.entries(props))
+      Object.defineProperty(target, key, { value, enumerable: true });
+    return target;
+  };
+  const credentialFrom = (kind: "create" | "get", c: Json) => {
+    const response =
+      kind === "create"
+        ? own(Object.create(AuthenticatorAttestationResponse.prototype) as object, {
+            clientDataJSON: buffer(c.clientDataJSON as string),
+            attestationObject: buffer(c.attestationObject as string),
+            getTransports: () => [...(c.transports as string[])],
+            getAuthenticatorData: () => buffer(c.authenticatorData as string),
+            getPublicKey: () => null,
+            getPublicKeyAlgorithm: () => c.publicKeyAlgorithm,
+          })
+        : own(Object.create(AuthenticatorAssertionResponse.prototype) as object, {
+            clientDataJSON: buffer(c.clientDataJSON as string),
+            authenticatorData: buffer(c.authenticatorData as string),
+            signature: buffer(c.signature as string),
+            userHandle: c.userHandle ? buffer(c.userHandle as string) : null,
+          });
+    const attachment = (c.attachment as string | undefined) ?? "platform";
+    return own(Object.create(PublicKeyCredential.prototype) as object, {
+      id: c.id,
+      rawId: buffer(c.id as string),
+      type: "public-key",
+      authenticatorAttachment: attachment,
+      response,
+      getClientExtensionResults: () => ({}),
+      toJSON: () => ({
+        id: c.id,
+        rawId: c.id,
+        type: "public-key",
+        authenticatorAttachment: attachment,
+        response:
+          kind === "create"
+            ? {
+                clientDataJSON: c.clientDataJSON,
+                attestationObject: c.attestationObject,
+                authenticatorData: c.authenticatorData,
+                transports: c.transports,
+                publicKeyAlgorithm: c.publicKeyAlgorithm,
+              }
+            : {
+                clientDataJSON: c.clientDataJSON,
+                authenticatorData: c.authenticatorData,
+                signature: c.signature,
+                userHandle: c.userHandle,
+              },
+        clientExtensionResults: {},
+      }),
+    });
+  };
+  const nativeCreate = credentials.create.bind(credentials);
+  const nativeGet = credentials.get.bind(credentials);
+  let requests = 0;
+  const run = async (
+    kind: "create" | "get",
+    options: CredentialCreationOptions | CredentialRequestOptions,
+  ) => {
+    // Autofill-style sign-in (mediation "conditional") isn't offered: it waits until aborted.
+    if ((options as { mediation?: string }).mediation === "conditional")
+      return new Promise<never>((_, reject) =>
+        options.signal?.addEventListener("abort", () =>
+          reject(new DOMException("The operation was aborted.", "AbortError")),
+        ),
+      );
+    const pk = options.publicKey as unknown as Json;
+    const payload = kind === "create" ? creationJson(pk) : requestJson(pk);
+    const signal = options.signal;
+    const aborted = () =>
+      signal?.reason instanceof Error
+        ? signal.reason
+        : new DOMException("The operation was aborted.", "AbortError");
+    if (signal?.aborted) throw aborted();
+    const requestId = `${Date.now()}-${++requests}`;
+    const onAbort = () => void call("cancel", requestId);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    try {
+      const reply = (await call(kind, requestId, payload)) as Json;
+      if (signal?.aborted) throw aborted();
+      if (reply.native)
+        return kind === "create"
+          ? nativeCreate(options as CredentialCreationOptions)
+          : nativeGet(options);
+      if (!reply.ok) {
+        const message = String(reply.message);
+        throw reply.name === "TypeError"
+          ? new TypeError(message)
+          : new DOMException(message, String(reply.name));
+      }
+      return credentialFrom(kind, reply.credential as Json);
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
+    }
+  };
+  Object.defineProperty(credentials, "create", {
+    value: function create(options?: CredentialCreationOptions) {
+      return options?.publicKey ? run("create", options) : nativeCreate(options);
+    },
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(credentials, "get", {
+    value: function get(options?: CredentialRequestOptions) {
+      return options?.publicKey ? run("get", options) : nativeGet(options);
+    },
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(PublicKeyCredential, "isUserVerifyingPlatformAuthenticatorAvailable", {
+    value: function isUserVerifyingPlatformAuthenticatorAvailable() {
+      return call("isAvailable").then(Boolean, () => false);
+    },
+    writable: true,
+    configurable: true,
+  });
+  Object.defineProperty(PublicKeyCredential, "isConditionalMediationAvailable", {
+    value: function isConditionalMediationAvailable() {
+      return Promise.resolve(false);
+    },
+    writable: true,
+    configurable: true,
+  });
+}

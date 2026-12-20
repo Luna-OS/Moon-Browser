@@ -23,6 +23,7 @@ import { clipboard, powerMonitor, safeStorage, type BrowserWindow } from "electr
 import {
   createCipheriv,
   createDecipheriv,
+  createHash,
   createHmac,
   randomBytes,
   randomUUID,
@@ -58,6 +59,12 @@ interface Stored {
   check: string;
   /** The accounts, sealed with the key. */
   data: string;
+  /**
+   * Hashes (SHA-256, hex) of the passkeys' credential IDs and sites, outside
+   * the passphrase's seal: so a sign-in can tell, while locked, whether
+   * it's one of Luma's passkeys or a security key, without asking.
+   */
+  index?: { ids: string[]; sites: string[] };
 }
 
 interface Account extends OtpAccount {
@@ -104,10 +111,40 @@ const derive = (passphrase: string, salt: Buffer, kdf: typeof KDF) =>
     ),
   );
 
+/** One of Luma's own passkeys (src/main/passkeys.ts), kept in the same vault. */
+export interface StoredPasskey {
+  /** The credential ID, base64url. */
+  id: string;
+  rpId: string;
+  /** The site's user handle, base64url. */
+  userId: string;
+  userName: string;
+  displayName: string;
+  /** COSE algorithm: -7 (ES256) or ML-DSA (-48, -49). */
+  alg: number;
+  /** The private key: PKCS #8 (ES256) or ML-DSA's secret key, base64. */
+  privateKey: string;
+  created: number;
+  used: number;
+}
+
+/** A passkey as Settings lists it: no key. */
+export interface PasskeySummary {
+  id: string;
+  rpId: string;
+  userName: string;
+  alg: number;
+  created: number;
+  used: number;
+}
+
 export class Authenticator {
   private readonly file: string;
   private key: Buffer | null = null;
   private accounts: Account[] = [];
+  private passkeys: StoredPasskey[] = [];
+  /** When the passphrase was last typed (it counts as the person's verification for a moment). */
+  private verifiedAt = 0;
   private lockTimer: NodeJS.Timeout | null = null;
   private failures = 0;
   private waitUntil = 0;
@@ -157,7 +194,8 @@ export class Authenticator {
     if (!this.key) return;
     const stored = this.read();
     if (!stored) return;
-    stored.data = seal(this.key, JSON.stringify(this.accounts));
+    stored.data = seal(this.key, this.payload());
+    stored.index = this.index();
     this.write(stored);
   }
 
@@ -191,6 +229,8 @@ export class Authenticator {
       data: seal(key, "[]"),
     });
     this.accounts = [];
+    this.passkeys = [];
+    this.verifiedAt = Date.now();
     this.unlocked(key);
     return null;
   }
@@ -215,8 +255,21 @@ export class Authenticator {
       return "Wrong passphrase.";
     }
     this.failures = 0;
-    const list = JSON.parse(open(key, stored.data)) as Account[];
+    const data = JSON.parse(open(key, stored.data)) as
+      Account[] | { accounts?: Account[]; passkeys?: StoredPasskey[] };
+    // Before passkeys, the vault held the accounts' list alone.
+    const list = Array.isArray(data) ? data : (data.accounts ?? []);
     this.accounts = list.filter((a) => a && typeof a.id === "string" && makeAccount(a));
+    this.passkeys = Array.isArray(data)
+      ? []
+      : (data.passkeys ?? []).filter(
+          (p) =>
+            p &&
+            typeof p.id === "string" &&
+            typeof p.rpId === "string" &&
+            typeof p.privateKey === "string",
+        );
+    this.verifiedAt = Date.now();
     this.unlocked(key);
     return null;
   }
@@ -233,10 +286,109 @@ export class Authenticator {
       salt: salt.toString("base64"),
       kdf: KDF,
       check: seal(key, CHECK),
-      data: seal(key, JSON.stringify(this.accounts)),
+      data: seal(key, this.payload()),
     });
     this.unlocked(key);
     return null;
+  }
+
+  private index(): { ids: string[]; sites: string[] } {
+    const h = (s: string) => createHash("sha256").update(s).digest("hex");
+    return {
+      ids: this.passkeys.map((p) => h(p.id)),
+      sites: [...new Set(this.passkeys.map((p) => h(p.rpId)))],
+    };
+  }
+
+  /** Whether a passkey of Luma's could answer (works while locked: hashes only). */
+  mayHavePasskey(rpId: string, credentialIds: string[]): boolean {
+    let index: Stored["index"];
+    try {
+      index = this.read()?.index;
+    } catch {
+      return false;
+    }
+    if (!index) return false;
+    const h = (s: string) => createHash("sha256").update(s).digest("hex");
+    if (credentialIds.length) return credentialIds.some((id) => index.ids.includes(h(id)));
+    return index.sites.includes(h(rpId));
+  }
+
+  private payload(): string {
+    return JSON.stringify({ accounts: this.accounts, passkeys: this.passkeys });
+  }
+
+  get isUnlocked(): boolean {
+    return !!this.key;
+  }
+
+  /** The passphrase was typed within the last `ms` (WebAuthn's user verification). */
+  verifiedWithin(ms: number): boolean {
+    return !!this.key && Date.now() - this.verifiedAt < ms;
+  }
+
+  /** Checks the passphrase without changing anything (to confirm a passkey). */
+  async verify(passphrase: string): Promise<boolean> {
+    if (!this.key) return (await this.unlock(passphrase)) === null;
+    if (this.status().wait > 0) return false;
+    const stored = this.read();
+    if (!stored) return false;
+    const key = await derive(passphrase, Buffer.from(stored.salt, "base64"), stored.kdf);
+    const ok = timingSafeEqual(key, this.key);
+    key.fill(0);
+    if (ok) {
+      this.failures = 0;
+      this.verifiedAt = Date.now();
+    } else if (++this.failures >= 3)
+      this.waitUntil = Date.now() + 2 ** Math.min(this.failures - 3, 10) * 5_000;
+    return ok;
+  }
+
+  // ── Passkeys ──
+
+  passkeysFor(rpId: string): StoredPasskey[] {
+    this.touch();
+    return this.passkeys.filter((p) => p.rpId === rpId);
+  }
+
+  addPasskey(p: StoredPasskey): void {
+    if (!this.key) throw new Error("locked");
+    // One passkey per account on a site, as platform authenticators keep it.
+    this.passkeys = this.passkeys.filter((x) => !(x.rpId === p.rpId && x.userId === p.userId));
+    this.passkeys.push(p);
+    this.save();
+    this.onChange();
+  }
+
+  usedPasskey(id: string): void {
+    const p = this.passkeys.find((x) => x.id === id);
+    if (!p) return;
+    p.used = Date.now();
+    this.save();
+  }
+
+  listPasskeys(): PasskeySummary[] {
+    if (!this.key) return [];
+    return this.passkeys
+      .map(({ id, rpId, userName, alg, created, used }) => ({
+        id,
+        rpId,
+        userName,
+        alg,
+        created,
+        used,
+      }))
+      .sort((a, b) => a.rpId.localeCompare(b.rpId) || a.userName.localeCompare(b.userName));
+  }
+
+  removePasskey(id: string): void {
+    if (!this.key) return;
+    const before = this.passkeys.length;
+    this.passkeys = this.passkeys.filter((p) => p.id !== id);
+    if (this.passkeys.length !== before) {
+      this.save();
+      this.onChange();
+    }
   }
 
   private unlocked(key: Buffer): void {
@@ -257,6 +409,8 @@ export class Authenticator {
     this.key.fill(0);
     this.key = null;
     this.accounts = [];
+    this.passkeys = [];
+    this.verifiedAt = 0;
     if (this.lockTimer) clearTimeout(this.lockTimer);
     this.lockTimer = null;
     this.onChange();
@@ -347,7 +501,10 @@ export class Authenticator {
     void clipboard.writeText(entry.code);
     if (this.clearTimer) clearTimeout(this.clearTimer);
     this.clearTimer = setTimeout(() => {
-      if (clipboard.readText() === entry.code) clipboard.clear();
+      // Only if it still holds the code (in this Electron, reading may be a promise).
+      void Promise.resolve(clipboard.readText()).then((text) => {
+        if (text === entry.code) void clipboard.clear();
+      });
     }, CLIPBOARD_CLEAR_MS);
     this.clearTimer.unref?.();
     return true;

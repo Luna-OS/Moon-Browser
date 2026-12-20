@@ -839,4 +839,18 @@ export default `
 836|Dieser Export ist mit einem Passwort verschlüsselt. Exportiere erneut ohne Passwort, importiere ihn und lösche danach die Datei.
 837|Zwei-Faktor-Codes importieren
 838|Exporte und QR-Code-Bilder
+839|Weiter
+840|Passkeys
+841|Post-Quanten
+842|Passkeys für {0}
+843|Luma bewahrt Passkeys verschlüsselt mit einer Passphrase auf, die nur du kennst – zusammen mit deinen Zwei-Faktor-Codes. Wähle sie jetzt, mindestens {0} Zeichen. Niemand kann sie wiederherstellen.
+844|Luma-Passkeys für {0} entsperren
+845|Passkey für {0} erstellen?
+846|einen Passkey für {0} zu erstellen
+847|Kein Passkey für {0}
+848|Luma hat auf diesem Computer keinen Passkey für diese Seite.
+849|Mit welchem Passkey bei {0} anmelden?
+850|Bei {0} anmelden?
+851|dich bei {0} als {1} anzumelden
+852|Passkey für {0} löschen? Dann brauchst du einen anderen Weg, dich dort anzumelden.
 `;

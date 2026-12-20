@@ -839,4 +839,18 @@ export default `
 836|Questa esportazione è cifrata con una password. Esporta di nuovo senza password, importala e poi elimina il file.
 837|Importa codici a due fattori
 838|Esportazioni e immagini di codici QR
+839|Continua
+840|Passkey
+841|Post-quantistico
+842|Passkey per {0}
+843|Luma conserva le passkey cifrate con una passphrase che conosci solo tu, insieme ai codici a due fattori. Sceglila ora: almeno {0} caratteri. Nessuno può recuperarla.
+844|Sblocca le passkey di Luma per {0}
+845|Creare una passkey per {0}?
+846|creare una passkey per {0}
+847|Nessuna passkey per {0}
+848|Luma non ha una passkey per questo sito su questo computer.
+849|Con quale passkey accedere a {0}?
+850|Accedere a {0}?
+851|accedere a {0} come {1}
+852|Eliminare la passkey per {0}? Ti servirà un altro modo per accedere.
 `;

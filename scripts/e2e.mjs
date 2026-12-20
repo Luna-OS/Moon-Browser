@@ -1883,6 +1883,56 @@ try {
     },
   );
 
+  await check(
+    "a site's passkey goes to the system's authenticator, for its own site only",
+    async () => {
+      // Electron alone refuses passkeys; Luma answers. On Linux the stand-in
+      // for Windows' API plays the system (macOS and Linux otherwise use
+      // Luma's own passkeys, src/main/passkeys.test.ts).
+      if (!webauthnMock && process.platform !== "win32") return;
+      const local = base.replace("127.0.0.1", "localhost");
+      await press("T", [MOD]);
+      await goTo(`${local}/second`);
+      await waitFor(
+        async () => (await tabs()).some((t) => t.url.startsWith(`${local}/second`)),
+        "the page on localhost",
+      );
+      const inPage = (code) =>
+        app.evaluate(
+          ({ webContents }, [start, js]) =>
+            webContents
+              .getAllWebContents()
+              .find((w) => w.getURL().startsWith(start))
+              .executeJavaScript(js, true),
+          [`${local}/second`, code],
+        );
+      const create = (rp) => `(async () => {
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const cred = await navigator.credentials.create({ publicKey: {
+          rp: { ${rp ? `id: "${rp}", ` : ""}name: "Moon test" },
+          user: { id: new Uint8Array([1, 2, 3]), name: "luna", displayName: "Luna" },
+          challenge, pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+          authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        } });
+        const text = (b) => new TextDecoder().decode(b);
+        return JSON.stringify({
+          real: cred instanceof PublicKeyCredential,
+          origin: JSON.parse(text(cred.response.clientDataJSON)).origin,
+          sent: text(cred.response.attestationObject),
+        });
+      } catch (e) { return "error:" + e.name; }
+    })()`;
+      const foreign = await inPage(create("evil.example"));
+      if (foreign !== "error:SecurityError") throw new Error(`another site's RP ID: ${foreign}`);
+      const made = JSON.parse(await inPage(create(null)));
+      if (!made.real || made.origin !== new URL(local).origin)
+        throw new Error(`created ${JSON.stringify(made)}`);
+      if (!made.sent.includes(";rp=v1:localhost|Moon test|")) throw new Error(`sent ${made.sent}`);
+      await press("W", [MOD]);
+    },
+  );
+
   await check("sync pairs a phone by QR code, and only that phone gets in", async () => {
     // The phone, written apart from Luma's own code: the protocol as documented.
     const settingsTab = () =>

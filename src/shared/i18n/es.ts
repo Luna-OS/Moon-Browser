@@ -839,4 +839,18 @@ export default `
 836|Esta exportación está cifrada con contraseña. Exporta de nuevo sin contraseña, impórtala y luego elimina el archivo.
 837|Importar códigos de dos factores
 838|Exportaciones e imágenes de códigos QR
+839|Continuar
+840|Llaves de acceso
+841|Poscuántico
+842|Llaves de acceso para {0}
+843|Luma guarda las llaves de acceso cifradas con una frase de contraseña que solo tú conoces, junto con tus códigos de dos factores. Elígela ahora: al menos {0} caracteres. Nadie puede recuperarla.
+844|Desbloquear las llaves de acceso de Luma para {0}
+845|¿Crear una llave de acceso para {0}?
+846|crear una llave de acceso para {0}
+847|No hay llave de acceso para {0}
+848|Luma no tiene una llave de acceso para este sitio en este ordenador.
+849|¿Con qué llave de acceso iniciar sesión en {0}?
+850|¿Iniciar sesión en {0}?
+851|iniciar sesión en {0} como {1}
+852|¿Eliminar la llave de acceso de {0}? Necesitarás otra forma de iniciar sesión allí.
 `;

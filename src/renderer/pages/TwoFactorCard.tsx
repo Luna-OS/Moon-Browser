@@ -125,6 +125,7 @@ export function TwoFactorCard() {
               file.
             </p>
           )}
+          <PasskeyList />
           <Manage />
         </>
       )}
@@ -372,5 +373,49 @@ function Manage() {
       </button>
       {note && <p className="m-0 w-full text-sm text-(--mb-text-muted)">{note}</p>}
     </form>
+  );
+}
+
+/** Luma's own passkeys (macOS, Linux; Windows keeps its own in Windows Hello). */
+function PasskeyList() {
+  const [list, reload] = useLive(api.passkeys, ["otp"]);
+  if (!list?.length) return null;
+  return (
+    <div className="border-t border-(--mb-border)">
+      <h3 className="m-0 px-5 pt-3 text-sm font-semibold">Passkeys</h3>
+      <ul className="m-0 list-none p-0" aria-label="Passkeys">
+        {list.map((p) => (
+          <li key={p.id} className="flex items-center gap-3 px-5 py-2 text-sm">
+            <div className="min-w-0 flex-1">
+              <div className="truncate">{p.rpId}</div>
+              <div className="truncate text-xs text-(--mb-text-muted)">{p.userName}</div>
+            </div>
+            {p.alg !== -7 && (
+              <span className="text-xs text-(--mb-success)" title="ML-DSA (FIPS 204)">
+                Post-quantum
+              </span>
+            )}
+            <button
+              type="button"
+              className="mb-btn mb-btn-ghost mb-btn-sm"
+              aria-label={`Delete ${p.rpId}`}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    t(
+                      "Delete the passkey for {0}? You then need another way to sign in there.",
+                      p.rpId,
+                    ),
+                  )
+                )
+                  void api.removePasskey(p.id).then(reload);
+              }}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

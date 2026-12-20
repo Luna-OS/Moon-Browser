@@ -839,4 +839,18 @@ export default `
 836|Bu dışa aktarım bir parolayla şifrelenmiş. Parolasız yeniden dışa aktar, içe aktar ve ardından dosyayı sil.
 837|İki adımlı kodları içe aktar
 838|Dışa aktarımlar ve QR kodu resimleri
+839|Devam
+840|Geçiş anahtarları
+841|Kuantum sonrası
+842|{0} için geçiş anahtarları
+843|Luma geçiş anahtarlarını, iki adımlı kodlarınla birlikte yalnızca senin bildiğin bir parolayla şifreli tutar. Şimdi seç — en az {0} karakter. Kimse onu kurtaramaz.
+844|{0} için Luma geçiş anahtarlarının kilidini aç
+845|{0} için geçiş anahtarı oluşturulsun mu?
+846|{0} için geçiş anahtarı oluşturmak
+847|{0} için geçiş anahtarı yok
+848|Luma'nın bu bilgisayarda bu site için geçiş anahtarı yok.
+849|{0} sitesine hangi geçiş anahtarıyla giriş yapılsın?
+850|{0} sitesine giriş yapılsın mı?
+851|{0} sitesine {1} olarak giriş yapmak
+852|{0} için geçiş anahtarı silinsin mi? Oraya giriş için başka bir yola ihtiyacın olacak.
 `;

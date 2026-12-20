@@ -839,4 +839,18 @@ export default `
 836|Deze export is versleuteld met een wachtwoord. Exporteer opnieuw zonder wachtwoord, importeer hem en verwijder daarna het bestand.
 837|Tweestapscodes importeren
 838|Exports en QR-codeafbeeldingen
+839|Doorgaan
+840|Toegangssleutels
+841|Post-kwantum
+842|Toegangssleutels voor {0}
+843|Luma bewaart toegangssleutels versleuteld met een wachtwoordzin die alleen jij kent, samen met je tweestapscodes. Kies hem nu — minstens {0} tekens. Niemand kan hem herstellen.
+844|Toegangssleutels van Luma ontgrendelen voor {0}
+845|Toegangssleutel maken voor {0}?
+846|een toegangssleutel te maken voor {0}
+847|Geen toegangssleutel voor {0}
+848|Luma heeft op deze computer geen toegangssleutel voor deze site.
+849|Met welke toegangssleutel inloggen bij {0}?
+850|Inloggen bij {0}?
+851|in te loggen bij {0} als {1}
+852|Toegangssleutel voor {0} verwijderen? Je hebt dan een andere manier nodig om daar in te loggen.
 `;

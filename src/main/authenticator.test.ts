@@ -14,7 +14,7 @@ vi.mock("electron", () => ({
   safeStorage: { isEncryptionAvailable: () => false },
   clipboard: {
     writeText: (t: string) => (clip = t),
-    readText: () => clip,
+    readText: () => Promise.resolve(clip),
     clear: () => (clip = ""),
   },
   powerMonitor: { on: () => undefined },
