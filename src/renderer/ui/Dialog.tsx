@@ -146,6 +146,8 @@ export function MoonDialog({ dialog }: { dialog: DialogInfo }) {
             <input
               ref={field}
               className="mb-dialog-input"
+              type={dialog.input.secret ? "password" : "text"}
+              autoComplete={dialog.input.secret ? "current-password" : "off"}
               aria-label={dialog.title}
               value={text}
               spellCheck={false}

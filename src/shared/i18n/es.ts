@@ -798,4 +798,59 @@ export default `
 795|Sus marcadores, lista de lectura y pestañas abiertas se intercambian con este ordenador, cifrados, siempre que ambos estén en esta red.
 796|De {0}
 797|Pestañas en {0}
+798|Códigos de dos factores
+799|Códigos para iniciar sesión con autenticación de dos factores, sellados con una frase de contraseña que solo tú conoces, además del llavero de tu sistema. Se bloquea tras 5 minutos y al bloquear la pantalla.
+800|Añadir con un enlace…
+801|Importar de un archivo o imagen QR…
+802|Bloquear
+803|Se añadieron {0} cuentas.
+804|Se añadieron {0} cuentas; {1} ya estaban.
+805|Copiado: se borrará del portapapeles en 30 segundos.
+806|Aún no hay cuentas. Añade una con su enlace o código QR de configuración, o importa la exportación de Google Authenticator (una imagen de su código QR) o el archivo de exportación de Proton Authenticator.
+807|quedan {0} segundos
+808|Siguiente código
+809|¿Eliminar la cuenta de dos factores {0}? Sin ella, puede que no puedas iniciar sesión allí.
+810|Eliminar {0}
+811|Enlace de configuración
+812|Frase de contraseña
+813|Repite la frase de contraseña
+814|Las dos frases de contraseña no coinciden.
+815|Elige una frase de contraseña para tus códigos de dos factores. Nadie puede recuperarla —ni Luma ni nadie—, así que guárdala en un lugar seguro.
+816|Configurar
+817|Desbloquear
+818|Demasiados intentos fallidos: espera {0} segundos.
+819|Cambiar frase de contraseña…
+820|Frase de contraseña actual
+821|Nueva frase de contraseña
+822|Cambiar
+823|¿Eliminar todos los códigos de dos factores? Sin ellos, puede que no puedas iniciar sesión en esas cuentas. No se puede deshacer.
+824|Eliminar todo…
+825|Frase de contraseña cambiada.
+826|Elige una frase de contraseña de al menos {0} caracteres.
+827|Ya hay códigos de dos factores.
+828|Frase de contraseña incorrecta.
+829|Aún no hay códigos de dos factores.
+830|Desbloquea primero los códigos de dos factores.
+831|No se encontró ningún código QR en esta imagen.
+832|Nada que importar.
+833|Este archivo no es un JSON legible.
+834|No se encontraron cuentas de dos factores en este archivo.
+835|No se encontró ninguna cuenta de dos factores: se esperaba un enlace otpauth://.
+836|Esta exportación está cifrada con contraseña. Exporta de nuevo sin contraseña, impórtala y luego elimina el archivo.
+837|Importar códigos de dos factores
+838|Exportaciones e imágenes de códigos QR
+839|Continuar
+840|Llaves de acceso
+841|Poscuántico
+842|Llaves de acceso para {0}
+843|Luma guarda las llaves de acceso cifradas con una frase de contraseña que solo tú conoces, junto con tus códigos de dos factores. Elígela ahora: al menos {0} caracteres. Nadie puede recuperarla.
+844|Desbloquear las llaves de acceso de Luma para {0}
+845|¿Crear una llave de acceso para {0}?
+846|crear una llave de acceso para {0}
+847|No hay llave de acceso para {0}
+848|Luma no tiene una llave de acceso para este sitio en este ordenador.
+849|¿Con qué llave de acceso iniciar sesión en {0}?
+850|¿Iniciar sesión en {0}?
+851|iniciar sesión en {0} como {1}
+852|¿Eliminar la llave de acceso de {0}? Necesitarás otra forma de iniciar sesión allí.
 `;

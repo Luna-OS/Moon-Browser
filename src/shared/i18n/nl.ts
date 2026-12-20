@@ -798,4 +798,59 @@ export default `
 795|De bladwijzers, leeslijst en open tabbladen worden versleuteld uitgewisseld met deze computer, zodra beide in dit netwerk zijn.
 796|Van {0}
 797|Tabbladen op {0}
+798|Tweestapscodes
+799|Codes om in te loggen met tweestapsverificatie, verzegeld met een wachtwoordzin die alleen jij kent — bovenop de sleutelhanger van je systeem. Vergrendelt zich na 5 minuten en wanneer het scherm vergrendelt.
+800|Toevoegen met een link…
+801|Importeren uit bestand of QR-afbeelding…
+802|Vergrendelen
+803|{0} accounts toegevoegd.
+804|{0} accounts toegevoegd; {1} waren er al.
+805|Gekopieerd — wordt over 30 seconden van het klembord gewist.
+806|Nog geen accounts. Voeg er een toe met de instellingslink of QR-code, of importeer de export van Google Authenticator (een afbeelding van de QR-code) of het exportbestand van Proton Authenticator.
+807|nog {0} seconden
+808|Volgende code
+809|Tweestapsaccount {0} verwijderen? Zonder dit kun je daar misschien niet meer inloggen.
+810|{0} verwijderen
+811|Instellingslink
+812|Wachtwoordzin
+813|Herhaal de wachtwoordzin
+814|De twee wachtwoordzinnen verschillen.
+815|Kies een wachtwoordzin voor je tweestapscodes. Niemand kan hem herstellen — Luma niet, niemand niet — dus bewaar hem op een veilige plek.
+816|Instellen
+817|Ontgrendelen
+818|Te veel foute pogingen — wacht {0} seconden.
+819|Wachtwoordzin wijzigen…
+820|Huidige wachtwoordzin
+821|Nieuwe wachtwoordzin
+822|Wijzigen
+823|Alle tweestapscodes verwijderen? Zonder ze kun je misschien niet meer inloggen op die accounts. Dit kan niet ongedaan worden gemaakt.
+824|Alles verwijderen…
+825|Wachtwoordzin gewijzigd.
+826|Kies een wachtwoordzin van minstens {0} tekens.
+827|Er zijn al tweestapscodes.
+828|Onjuiste wachtwoordzin.
+829|Er zijn nog geen tweestapscodes.
+830|Ontgrendel eerst de tweestapscodes.
+831|Geen QR-code gevonden in deze afbeelding.
+832|Niets om te importeren.
+833|Dit bestand is geen leesbare JSON.
+834|Geen tweestapsaccounts gevonden in dit bestand.
+835|Geen tweestapsaccount gevonden — er werd een otpauth://-link verwacht.
+836|Deze export is versleuteld met een wachtwoord. Exporteer opnieuw zonder wachtwoord, importeer hem en verwijder daarna het bestand.
+837|Tweestapscodes importeren
+838|Exports en QR-codeafbeeldingen
+839|Doorgaan
+840|Toegangssleutels
+841|Post-kwantum
+842|Toegangssleutels voor {0}
+843|Luma bewaart toegangssleutels versleuteld met een wachtwoordzin die alleen jij kent, samen met je tweestapscodes. Kies hem nu — minstens {0} tekens. Niemand kan hem herstellen.
+844|Toegangssleutels van Luma ontgrendelen voor {0}
+845|Toegangssleutel maken voor {0}?
+846|een toegangssleutel te maken voor {0}
+847|Geen toegangssleutel voor {0}
+848|Luma heeft op deze computer geen toegangssleutel voor deze site.
+849|Met welke toegangssleutel inloggen bij {0}?
+850|Inloggen bij {0}?
+851|in te loggen bij {0} als {1}
+852|Toegangssleutel voor {0} verwijderen? Je hebt dan een andere manier nodig om daar in te loggen.
 `;

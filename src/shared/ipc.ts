@@ -190,6 +190,21 @@ export type InternalMethod =
   | "passwords.remove"
   | "passwords.importCsv"
   | "passwords.export"
+  | "otp.status"
+  | "otp.create"
+  | "otp.unlock"
+  | "otp.lock"
+  | "otp.list"
+  | "otp.add"
+  | "otp.importFile"
+  | "otp.remove"
+  | "otp.rename"
+  | "otp.next"
+  | "otp.copy"
+  | "otp.changePassphrase"
+  | "otp.erase"
+  | "otp.passkeys"
+  | "otp.removePasskey"
   | "ai.keyStatus"
   | "ai.setKey"
   | "ai.removeKey"
@@ -250,6 +265,21 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "passwords.remove",
     "passwords.importCsv",
     "passwords.export",
+    "otp.status",
+    "otp.create",
+    "otp.unlock",
+    "otp.lock",
+    "otp.list",
+    "otp.add",
+    "otp.importFile",
+    "otp.remove",
+    "otp.rename",
+    "otp.next",
+    "otp.copy",
+    "otp.changePassphrase",
+    "otp.erase",
+    "otp.passkeys",
+    "otp.removePasskey",
     // The API key is set and removed here too; the chat itself is the AI page's alone.
     "ai.keyStatus",
     "ai.setKey",
@@ -351,12 +381,19 @@ export const PAGE_GESTURE_CHANNEL = "moon:page-gesture";
 /** MoonTok's switcher on a TikTok page picked a theme (the web preload sends it). */
 export const TIKTOK_THEME_CHANNEL = "moon:tiktok-theme";
 
+/**
+ * navigator.credentials of a web page (src/preload/page-webauthn.ts):
+ * (method, requestId, options) → { native: true } | WebAuthnReply.
+ */
+export const PAGE_WEBAUTHN_CHANNEL = "moon:page-webauthn";
+
 /** The web preload tells of a sign-in: { username, password } (password "" for a name-only step). */
 export const PASSWORD_SUBMIT_CHANNEL = "moon:passwords-submit";
 
 export type InternalEvent =
   | "settings"
   | "passwords"
+  | "otp"
   | "downloads"
   | "bookmarks"
   | "history"

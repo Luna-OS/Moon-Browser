@@ -40,6 +40,7 @@ import type { AboutInfo, ClearDataOptions, PermissionKind, Suggestion } from "@s
 import { SITE_KINDS } from "./permissions";
 import type { Browser } from "./browser";
 import { exportPasswordFile, importPasswordFile } from "./password-files";
+import { importOtpFile } from "./authenticator";
 import { defaultPdfApp } from "./default-browser";
 import { engineSettingsChanged } from "./engine-settings";
 import type { Tab } from "./tab";
@@ -672,6 +673,39 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
     },
     "sync.status": () => browser.sync.status(),
     "sync.pair": () => browser.sync.startPairing(),
+    // Two-factor codes: secrets stay in authenticator.ts, the page gets codes.
+    "otp.status": () => browser.authenticator.status(),
+    "otp.create": (_tab, pass) =>
+      isStr(pass, 1024) ? browser.authenticator.create(pass) : "No passphrase",
+    "otp.unlock": (_tab, pass) =>
+      isStr(pass, 1024) ? browser.authenticator.unlock(pass) : "No passphrase",
+    "otp.lock": () => browser.authenticator.lock(),
+    "otp.list": () => browser.authenticator.list(),
+    "otp.add": (_tab, text) =>
+      isStr(text, 1_000_000)
+        ? browser.authenticator.add(text)
+        : { added: 0, found: 0, error: "Nothing to import." },
+    "otp.importFile": (tab) => importOtpFile(tab.window.win, browser.authenticator),
+    "otp.remove": (_tab, id) => {
+      if (isStr(id, 64)) browser.authenticator.remove(id);
+    },
+    "otp.rename": (_tab, id, issuer, account) => {
+      if (isStr(id, 64) && isStr(issuer, 200) && isStr(account, 200))
+        browser.authenticator.rename(id, issuer, account);
+    },
+    "otp.next": (_tab, id) => {
+      if (isStr(id, 64)) browser.authenticator.next(id);
+    },
+    "otp.copy": (_tab, id) => (isStr(id, 64) ? browser.authenticator.copy(id) : false),
+    "otp.changePassphrase": (_tab, current, next) =>
+      isStr(current, 1024) && isStr(next, 1024)
+        ? browser.authenticator.changePassphrase(current, next)
+        : "No passphrase",
+    "otp.erase": () => browser.authenticator.erase(),
+    "otp.passkeys": () => browser.authenticator.listPasskeys(),
+    "otp.removePasskey": (_tab, id) => {
+      if (isStr(id, 200)) browser.authenticator.removePasskey(id);
+    },
     "sync.remove": (_tab, id) => {
       if (isStr(id, 64)) browser.sync.removeDevice(id);
     },

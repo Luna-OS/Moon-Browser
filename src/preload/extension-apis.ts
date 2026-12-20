@@ -695,8 +695,8 @@ if (process.contextIsolated && inExtension()) {
     for (const listener of listeners.get(name) ?? []) listener(...args);
   });
   const bridge = {
-    // MOON_WEBAUTHN_LIBRARY: the end-to-end test's stand-in (extension-webauthn.ts).
-    webauthn: process.platform === "win32" || !!process.env.MOON_WEBAUTHN_LIBRARY,
+    // Windows Hello on Windows, Luma's own passkeys elsewhere (passkeys.ts).
+    webauthn: true,
     // Errors as Chrome words them, without Electron's "Error invoking remote method …".
     call: (name: string, ...args: unknown[]) =>
       ipcRenderer.invoke(CALL, name, ...args).catch((err: unknown) => {

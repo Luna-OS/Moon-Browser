@@ -241,6 +241,7 @@ fun SettingsPage(
     onPasswords: () -> Unit,
     onImportPasswords: () -> Unit,
     onImportBookmarks: () -> Unit,
+    onTwoFactor: () -> Unit,
     onClose: () -> Unit,
 ) {
     val app = LumaApp.instance
@@ -266,6 +267,15 @@ fun SettingsPage(
                     ToggleRow("Offer to save passwords", "After you sign in. Never in private tabs.", settings.savePasswords, settings::updateSavePasswords)
                     ActionRow("Saved passwords (${store.items.size})", "Unlock with your fingerprint, face or screen lock to see them.", onPasswords)
                 }
+            }
+            Section("Two-factor codes") {
+                val vault = io.lunaos.luma.data.OtpVault
+                vault.broken?.let { Note(it) }
+                ActionRow(
+                    "Two-factor codes",
+                    "Sign-in codes for your accounts, all in one place. Locked with your fingerprint, face or screen lock; Android keeps the key in its secure hardware. Removing the screen lock deletes them, so keep the sites' backup codes.",
+                    onTwoFactor,
+                )
             }
             Section("Import from Chrome") {
                 Note("Chrome on Android keeps its data to itself, but it can export your passwords. History can't be taken over.")
@@ -492,5 +502,106 @@ fun PasswordsPage(onClose: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Two-factor codes: shown after unlocking (MainActivity.openTwoFactor), the
+ * screen protected from screenshots and recordings while open. The actions
+ * that add accounts come from the activity (camera, files).
+ */
+@Composable
+fun TwoFactorPage(
+    onScan: () -> Unit,
+    onImportFile: () -> Unit,
+    onAdd: (String) -> Unit,
+    onSave: (List<io.lunaos.luma.core.OtpAccount>) -> Unit,
+    onClose: () -> Unit,
+) {
+    val accounts = io.lunaos.luma.data.OtpVault.accounts ?: return
+    val colors = Luma.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1000 - now % 1000)
+        }
+    }
+    var pasting by remember { mutableStateOf(false) }
+    var link by remember { mutableStateOf("") }
+    var deleting by remember { mutableStateOf<io.lunaos.luma.core.OtpAccount?>(null) }
+    var shownHotp by remember { mutableStateOf(mapOf<String, String>()) }
+    PageScaffold("Two-factor codes", onClose) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            ActionRow("Scan a QR code", "A site's setup code, or Google Authenticator's export (Transfer accounts → Export) shown on another phone.", onScan)
+            ActionRow("Import a file or picture", "Proton Authenticator or Aegis export (JSON, without password), or a picture of a QR code.", onImportFile)
+            ActionRow("Paste a link", "otpauth://… or otpauth-migration://…") { pasting = true }
+        }
+        HorizontalDivider(color = colors.border.copy(alpha = 0.5f))
+        val sorted = accounts.sortedWith(compareBy({ it.issuer.ifEmpty { it.account }.lowercase() }, { it.account.lowercase() }))
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (sorted.isEmpty()) item { EmptyNote("No two-factor accounts yet.") }
+            items(sorted, key = { it.id }) { a ->
+                val code = if (a.type == "totp") io.lunaos.luma.core.Otp.totp(a, now) else shownHotp[a.id] ?: ""
+                val left = a.period - ((now / 1000) % a.period).toInt()
+                Row(
+                    Modifier.fillMaxWidth().clickable(enabled = code.isNotEmpty()) {
+                        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                        val clip = android.content.ClipData.newPlainText("Code", code)
+                        clip.description.extras = android.os.PersistableBundle().apply {
+                            putBoolean("android.content.extra.IS_SENSITIVE", true)
+                        }
+                        clipboard.setPrimaryClip(clip)
+                        // Gone again in 30 seconds, unless something else was copied since.
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                            val now2 = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                            if (now2 == code) clipboard.clearPrimaryClip()
+                        }, 30_000)
+                        android.widget.Toast.makeText(context, "Code copied", android.widget.Toast.LENGTH_SHORT).show()
+                    }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(a.issuer.ifEmpty { a.account }, color = colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (a.issuer.isNotEmpty()) Text(a.account, color = colors.textFaint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val half = (a.digits + 1) / 2
+                        Text(
+                            if (code.isEmpty()) "––– –––" else code.substring(0, half) + " " + code.substring(half),
+                            color = colors.accent, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    if (a.type == "totp") {
+                        Text("${left}s", color = if (left <= 5) colors.danger else colors.textMuted, fontSize = 13.sp, modifier = Modifier.width(36.dp))
+                    } else {
+                        TextButton(onClick = {
+                            val c = io.lunaos.luma.core.Otp.hotp(io.lunaos.luma.core.Otp.base32Decode(a.secret)!!, a.counter, a.algorithm, a.digits)
+                            onSave(accounts.map { if (it.id == a.id) it.copy(counter = it.counter + 1) else it })
+                            shownHotp = shownHotp + (a.id to c)
+                        }) { Text("Next", color = colors.accent) }
+                    }
+                    IconButton(onClick = { deleting = a }) { Icon(Icons.Filled.Delete, "Delete", tint = colors.textMuted) }
+                }
+                HorizontalDivider(color = colors.border.copy(alpha = 0.3f))
+            }
+        }
+    }
+    if (pasting) {
+        AlertDialog(
+            onDismissRequest = { pasting = false },
+            title = { Text("Paste a link") },
+            text = { OutlinedTextField(value = link, onValueChange = { link = it }, placeholder = { Text("otpauth://…") }) },
+            confirmButton = { TextButton(onClick = { onAdd(link); link = ""; pasting = false }) { Text("Add") } },
+            dismissButton = { TextButton(onClick = { pasting = false }) { Text("Cancel") } },
+        )
+    }
+    deleting?.let { a ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete ${a.issuer.ifEmpty { a.account }}?") },
+            text = { Text("Without it, you may not be able to sign in there.") },
+            confirmButton = { TextButton(onClick = { onSave(accounts.filter { it.id != a.id }); deleting = null }) { Text("Delete", color = colors.danger) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        )
     }
 }

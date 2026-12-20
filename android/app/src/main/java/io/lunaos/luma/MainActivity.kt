@@ -68,6 +68,10 @@ import io.lunaos.luma.ui.HistoryPage
 import io.lunaos.luma.ui.LumaTheme
 import io.lunaos.luma.ui.Overlay
 import io.lunaos.luma.ui.PasswordsPage
+import io.lunaos.luma.ui.TwoFactorPage
+import io.lunaos.luma.core.Otp
+import io.lunaos.luma.core.OtpAccount
+import io.lunaos.luma.data.OtpVault
 import io.lunaos.luma.ui.ReaderScreen
 import io.lunaos.luma.ui.ReadingListPage
 import io.lunaos.luma.ui.SettingsPage
@@ -116,6 +120,112 @@ class MainActivity : FragmentActivity(), BrowserHost {
                 .setAllowedAuthenticators(allowed)
                 .build(),
         )
+    }
+
+    /**
+     * Fingerprint, face or screen lock — every time: it is what unlocks the
+     * two-factor codes' key (OtpVault), not just a gate in front of it.
+     */
+    private fun authenticate(title: String, then: () -> Unit) {
+        val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        } else {
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        }
+        if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) {
+            Toast.makeText(this, "Set a screen lock on this phone first: it is what keeps the codes locked.", Toast.LENGTH_LONG).show()
+            return
+        }
+        BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = then()
+        }).authenticate(
+            BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(allowed).build(),
+        )
+    }
+
+    private fun openTwoFactor() = authenticate("Two-factor codes") {
+        when (val r = OtpVault.open()) {
+            OtpVault.Result.Ok -> chrome.overlay = Overlay.TWO_FACTOR
+            OtpVault.Result.NeedsUnlock -> Toast.makeText(this, "Unlock didn't reach the key. Try again.", Toast.LENGTH_LONG).show()
+            is OtpVault.Result.Failed -> Toast.makeText(this, r.message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun saveOtp(list: List<OtpAccount>) {
+        when (val r = OtpVault.save(list)) {
+            OtpVault.Result.Ok -> Unit
+            // The few unlocked minutes are over: once more, then save.
+            OtpVault.Result.NeedsUnlock -> authenticate("Save two-factor codes") {
+                (OtpVault.save(list) as? OtpVault.Result.Failed)?.let { Toast.makeText(this, it.message, Toast.LENGTH_LONG).show() }
+            }
+            is OtpVault.Result.Failed -> Toast.makeText(this, r.message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun addOtp(text: String) {
+        val current = OtpVault.accounts ?: return
+        val imported = Otp.import(text)
+        val fresh = imported.accounts.filter { a -> current.none { it.secret == a.secret && it.type == a.type } }
+        if (fresh.isNotEmpty()) saveOtp(current + fresh)
+        val message = when {
+            imported.accounts.isEmpty() -> imported.error ?: "Nothing found."
+            fresh.size == imported.accounts.size -> "Added ${fresh.size} accounts."
+            else -> "Added ${fresh.size} accounts; ${imported.accounts.size - fresh.size} were here already."
+        }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    /** True while the camera or the file picker is open for the codes: leaving then doesn't lock. */
+    private var pickingOtp = false
+
+    private val otpScan = registerForActivityResult(ScanContract()) { result ->
+        pickingOtp = false
+        result.contents?.let(::addOtp)
+    }
+
+    fun scanOtpCode() {
+        pickingOtp = true
+        otpScan.launch(
+            ScanOptions()
+                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setPrompt("Scan a site's setup code, or Google Authenticator's export")
+                .setBeepEnabled(false)
+                .setOrientationLocked(false),
+        )
+    }
+
+    private val otpFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        pickingOtp = false
+        if (uri == null) return@registerForActivityResult
+        val type = contentResolver.getType(uri) ?: ""
+        val text = runCatching {
+            if (type.startsWith("image/")) qrTextOf(uri)
+            else contentResolver.openInputStream(uri)?.use { it.readBytes().take(16 * 1024 * 1024).toByteArray().toString(Charsets.UTF_8) }
+        }.getOrNull()
+        if (text == null) Toast.makeText(this, if (type.startsWith("image/")) "No QR code found in this picture." else "This file can't be read.", Toast.LENGTH_LONG).show()
+        else addOtp(text)
+    }
+
+    fun importOtpFile() {
+        pickingOtp = true
+        otpFile.launch(arrayOf("application/json", "text/plain", "image/*", "application/octet-stream"))
+    }
+
+    /** The text of the QR code in a picture, or null. */
+    private fun qrTextOf(uri: Uri): String? {
+        val bitmap = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return null
+        // Large photos: scaled down, a QR code stays readable.
+        val scale = maxOf(1, maxOf(bitmap.width, bitmap.height) / 1600)
+        val b = if (scale > 1) android.graphics.Bitmap.createScaledBitmap(bitmap, bitmap.width / scale, bitmap.height / scale, true) else bitmap
+        val pixels = IntArray(b.width * b.height)
+        b.getPixels(pixels, 0, b.width, 0, 0, b.width, b.height)
+        val source = com.google.zxing.RGBLuminanceSource(b.width, b.height, pixels)
+        return runCatching {
+            com.google.zxing.qrcode.QRCodeReader().decode(
+                com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source)),
+                mapOf(com.google.zxing.DecodeHintType.TRY_HARDER to true),
+            ).text
+        }.getOrNull()
     }
 
     /** Chrome's exported passwords (CSV), into the encrypted store. */
@@ -223,6 +333,16 @@ class MainActivity : FragmentActivity(), BrowserHost {
         setContent {
             val settings = app.settings
             LaunchedEffect(settings.theme) { applyNightMode(settings.theme) }
+            // Two-factor codes: no screenshots or screen recordings while shown,
+            // and locked again as soon as the page closes.
+            LaunchedEffect(chrome.overlay) {
+                if (chrome.overlay == Overlay.TWO_FACTOR) {
+                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    OtpVault.lock()
+                }
+            }
             LumaTheme(settings.theme) {
                 Box(Modifier.fillMaxSize()) {
                     BackHandler(enabled = chrome.overlay == Overlay.NONE) { onBack() }
@@ -238,10 +358,17 @@ class MainActivity : FragmentActivity(), BrowserHost {
                             onPasswords = { unlock { chrome.overlay = Overlay.PASSWORDS } },
                             onImportPasswords = ::importPasswords,
                             onImportBookmarks = ::importBookmarks,
+                            onTwoFactor = ::openTwoFactor,
                             onSyncNow = { syncSoon(force = true) },
                         ) { chrome.overlay = Overlay.NONE }
                         Overlay.READING -> ReadingListPage(manager) { chrome.overlay = Overlay.NONE }
                         Overlay.PASSWORDS -> PasswordsPage { chrome.overlay = Overlay.SETTINGS }
+                        Overlay.TWO_FACTOR -> TwoFactorPage(
+                            onScan = ::scanOtpCode,
+                            onImportFile = ::importOtpFile,
+                            onAdd = ::addOtp,
+                            onSave = ::saveOtp,
+                        ) { chrome.overlay = Overlay.SETTINGS }
                         Overlay.READER -> chrome.article?.let { article ->
                             ReaderScreen(manager, article, private = manager.isPrivateMode) {
                                 chrome.overlay = Overlay.NONE
@@ -310,6 +437,11 @@ class MainActivity : FragmentActivity(), BrowserHost {
 
     override fun onStop() {
         super.onStop()
+        // Leaving Luma locks the two-factor codes (not for its own camera or file picker).
+        if (!pickingOtp) {
+            OtpVault.lock()
+            if (chrome.overlay == Overlay.TWO_FACTOR) chrome.overlay = Overlay.SETTINGS
+        }
         manager.saveSession()
         LumaApp.instance.flushStores()
     }

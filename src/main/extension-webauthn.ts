@@ -21,7 +21,9 @@ import {
   tryInTurn,
   WebAuthnError,
 } from "@shared/webauthn";
+import { pageRpId } from "@shared/passkeys";
 import type { Browser } from "./browser";
+import type { Ask } from "./passkeys";
 // Loaded when first needed, and only where it's used: koffi's native part
 // ships with the Windows build only.
 import type { Cancelable, OptionsLayout, WindowsWebAuthn } from "./webauthn-win";
@@ -78,7 +80,9 @@ export class ExtensionWebAuthn {
 
   async isAvailable(): Promise<boolean> {
     try {
-      return (await this.api())?.isPlatformAuthenticatorAvailable() ?? false;
+      const api = await this.api();
+      // Without Windows' API, Luma's own passkeys are the platform authenticator.
+      return api ? api.isPlatformAuthenticatorAvailable() : true;
     } catch {
       return false;
     }
@@ -167,14 +171,22 @@ export class ExtensionWebAuthn {
     return ` (${describeRequest(options)}; ${system})`;
   }
 
+  /**
+   * A request from an extension's page — or, with `page`, from a web page
+   * (page-webauthn.ts): then `extensionId` only keys the request, the
+   * origin is the page's own and the relying party must be its site.
+   */
   async request(
     extensionId: string,
     sender: WebContents,
     kind: "create" | "get",
     requestId: unknown,
     options: unknown,
+    page?: { origin: string },
   ): Promise<WebAuthnReply> {
     const api = await this.api();
+    // Without the system's API (macOS, Linux): Luma's own passkeys.
+    if (!api) return this.withLumaPasskeys(extensionId, sender, kind, options, page);
     const gone = () => this.cancel(extensionId, requestId);
     const own = this.hwnd(sender);
     let log: AttemptLog[] = [];
@@ -185,8 +197,18 @@ export class ExtensionWebAuthn {
           `Windows' WebAuthn API isn't available${this.loadError ? `: ${this.loadError}` : "."}`,
         );
       if (typeof requestId !== "string") throw new WebAuthnError("TypeError", "Bad request");
-      const origin = `chrome-extension://${extensionId}`;
+      const origin = page?.origin ?? `chrome-extension://${extensionId}`;
       const hasHostAccess = (url: string) => this.hostAccess(extensionId, url);
+      const rpIdFor = (asked: unknown) => {
+        if (!page) return extensionRpId(extensionId, asked, hasHostAccess);
+        const rpId = pageRpId(page.origin, asked);
+        if (!rpId)
+          throw new WebAuthnError(
+            "SecurityError",
+            "The relying party ID is not a registrable domain suffix of, nor equal to the current domain.",
+          );
+        return rpId;
+      };
       const track = (c: Cancelable) => this.inFlight.set(`${extensionId} ${requestId}`, c);
       // The page going away (its pop-up closed) ends the system dialog too.
       sender.once("destroyed", gone);
@@ -195,7 +217,7 @@ export class ExtensionWebAuthn {
         const outcome = await tryInTurn(this.attempts(api, own, this.browserHwnd(sender)), run);
         log = outcome.log;
         if (!outcome.ok) throw outcome.error;
-        if (log.length > 1)
+        if (log.length > 1 && !page)
           this.browser.extensions.recordError(
             extensionId,
             `Windows Hello (navigator.credentials.${kind}) worked on try ${log.length}: ${tries(log)}${this.context(api, options)}`,
@@ -205,7 +227,7 @@ export class ExtensionWebAuthn {
       if (kind === "create") {
         const req = parseCreationOptions(options);
         const clientData = clientDataJSON("webauthn.create", req.challenge, origin);
-        const rpId = extensionRpId(extensionId, req.rpId, hasHostAccess);
+        const rpId = rpIdFor(req.rpId);
         const result = await inTurn((a) =>
           api.makeCredential(
             {
@@ -242,7 +264,7 @@ export class ExtensionWebAuthn {
       }
       const req = parseRequestOptions(options);
       const clientData = clientDataJSON("webauthn.get", req.challenge, origin);
-      const rpId = extensionRpId(extensionId, req.rpId, hasHostAccess);
+      const rpId = rpIdFor(req.rpId);
       const result = await inTurn((a) =>
         api.getAssertion(
           {
@@ -279,14 +301,74 @@ export class ExtensionWebAuthn {
       // The page only learns the DOMException's name; the extension's
       // errors on moon://extensions say what happened (as Chrome's console).
       const tried = log.length ? ` Tried ${tries(log)}.` : ` (window ${hex(own)})`;
-      this.browser.extensions.recordError(
-        extensionId,
-        `Windows Hello (navigator.credentials.${kind}) failed: ${reply.name}: ${reply.message}${tried}${this.context(api, options)}`,
-      );
+      if (page)
+        console.warn(
+          `[moon] Windows Hello for ${page.origin}: ${reply.name}: ${reply.message}${tried}`,
+        );
+      else
+        this.browser.extensions.recordError(
+          extensionId,
+          `Windows Hello (navigator.credentials.${kind}) failed: ${reply.name}: ${reply.message}${tried}${this.context(api, options)}`,
+        );
       return reply;
     } finally {
       if (!sender.isDestroyed()) sender.off("destroyed", gone);
       if (typeof requestId === "string") this.inFlight.delete(`${extensionId} ${requestId}`);
+    }
+  }
+
+  /** macOS and Linux: Luma's passkeys answer (passkeys.ts), asking in a Luma dialog. */
+  private async withLumaPasskeys(
+    extensionId: string,
+    sender: WebContents,
+    kind: "create" | "get",
+    options: unknown,
+    page?: { origin: string },
+  ): Promise<WebAuthnReply> {
+    try {
+      const origin = page?.origin ?? `chrome-extension://${extensionId}`;
+      const rpIdFor = (asked: unknown) => {
+        if (!page)
+          return extensionRpId(extensionId, asked, (url) => this.hostAccess(extensionId, url));
+        const rpId = pageRpId(page.origin, asked);
+        if (!rpId)
+          throw new WebAuthnError(
+            "SecurityError",
+            "The relying party ID is not a registrable domain suffix of, nor equal to the current domain.",
+          );
+        return rpId;
+      };
+      const win = this.browser.tabFor(sender.id)?.window ?? this.browser.focusedWindow();
+      if (!win) throw new WebAuthnError("NotAllowedError", "No window to ask in.");
+      const tab = this.browser.tabFor(sender.id);
+      if (tab) win.command({ type: "activate", tabId: tab.id });
+      const gone = new AbortController();
+      const abort = () => gone.abort();
+      sender.once("destroyed", abort);
+      const ask: Ask = (spec) => win.askFull(spec, gone.signal);
+      try {
+        const passkeys = this.browser.passkeys;
+        if (kind === "create") {
+          const req = parseCreationOptions(options);
+          const rpId = rpIdFor(req.rpId);
+          const clientData = clientDataJSON("webauthn.create", req.challenge, origin);
+          return { ok: true, credential: await passkeys.create(req, rpId, clientData, ask) };
+        }
+        const req = parseRequestOptions(options);
+        const rpId = rpIdFor(req.rpId);
+        const clientData = clientDataJSON("webauthn.get", req.challenge, origin);
+        return { ok: true, credential: await passkeys.get(req, rpId, clientData, ask) };
+      } finally {
+        if (!sender.isDestroyed()) sender.off("destroyed", abort);
+      }
+    } catch (err) {
+      return err instanceof WebAuthnError
+        ? { ok: false, name: err.domName, message: err.message }
+        : {
+            ok: false,
+            name: "NotAllowedError",
+            message: `The operation failed: ${err instanceof Error ? err.message : String(err)}`,
+          };
     }
   }
 }

@@ -798,4 +798,59 @@ export default `
 795|Jego zakładki, lista czytelnicza i otwarte karty są wymieniane z tym komputerem, zaszyfrowane, gdy oba są w tej sieci.
 796|Z {0}
 797|Karty na {0}
+798|Kody dwuskładnikowe
+799|Kody do logowania z uwierzytelnianiem dwuskładnikowym, zabezpieczone frazą hasła znaną tylko tobie — dodatkowo do pęku kluczy systemu. Blokują się po 5 minutach i po zablokowaniu ekranu.
+800|Dodaj za pomocą linku…
+801|Importuj z pliku lub obrazu QR…
+802|Zablokuj
+803|Dodano konta: {0}.
+804|Dodano konta: {0}; {1} już były.
+805|Skopiowano — zostanie usunięte ze schowka za 30 sekund.
+806|Brak kont. Dodaj konto za pomocą linku lub kodu QR konfiguracji albo zaimportuj eksport z Google Authenticator (obraz jego kodu QR) lub plik eksportu Proton Authenticator.
+807|zostało {0} s
+808|Następny kod
+809|Usunąć konto dwuskładnikowe {0}? Bez niego możesz nie móc się tam zalogować.
+810|Usuń {0}
+811|Link konfiguracji
+812|Fraza hasła
+813|Powtórz frazę hasła
+814|Frazy hasła się różnią.
+815|Wybierz frazę hasła dla kodów dwuskładnikowych. Nikt nie może jej odzyskać — ani Luma, ani nikt inny — więc przechowuj ją bezpiecznie.
+816|Skonfiguruj
+817|Odblokuj
+818|Zbyt wiele błędnych prób — poczekaj {0} s.
+819|Zmień frazę hasła…
+820|Obecna fraza hasła
+821|Nowa fraza hasła
+822|Zmień
+823|Usunąć wszystkie kody dwuskładnikowe? Bez nich możesz nie móc zalogować się do tych kont. Tego nie można cofnąć.
+824|Usuń wszystko…
+825|Fraza hasła zmieniona.
+826|Wybierz frazę hasła o długości co najmniej {0} znaków.
+827|Kody dwuskładnikowe już istnieją.
+828|Nieprawidłowa fraza hasła.
+829|Nie ma jeszcze kodów dwuskładnikowych.
+830|Najpierw odblokuj kody dwuskładnikowe.
+831|Nie znaleziono kodu QR na tym obrazie.
+832|Nic do zaimportowania.
+833|Ten plik nie jest czytelnym JSON-em.
+834|W tym pliku nie znaleziono kont dwuskładnikowych.
+835|Nie znaleziono konta dwuskładnikowego — oczekiwano linku otpauth://.
+836|Ten eksport jest zaszyfrowany hasłem. Wyeksportuj ponownie bez hasła, zaimportuj, a potem usuń plik.
+837|Importuj kody dwuskładnikowe
+838|Eksporty i obrazy kodów QR
+839|Dalej
+840|Klucze dostępu
+841|Postkwantowy
+842|Klucze dostępu dla {0}
+843|Luma przechowuje klucze dostępu zaszyfrowane frazą hasła znaną tylko tobie, razem z kodami dwuskładnikowymi. Wybierz ją teraz — co najmniej {0} znaków. Nikt nie może jej odzyskać.
+844|Odblokuj klucze dostępu Luma dla {0}
+845|Utworzyć klucz dostępu dla {0}?
+846|utworzyć klucz dostępu dla {0}
+847|Brak klucza dostępu dla {0}
+848|Luma nie ma na tym komputerze klucza dostępu dla tej witryny.
+849|Którym kluczem dostępu zalogować się do {0}?
+850|Zalogować się do {0}?
+851|zalogować się do {0} jako {1}
+852|Usunąć klucz dostępu dla {0}? Będziesz potrzebować innego sposobu logowania.
 `;

@@ -46,6 +46,7 @@ class LumaApp : Application() {
         instance = this
         settings = AppSettings(this)
         val data = File(filesDir, "data")
+        io.lunaos.luma.data.OtpVault.init(data)
         cipher = runCatching { KeystoreCipher() }.getOrNull()
         bookmarks = BookmarkStore(File(data, "bookmarks.json"), cipher)
         history = HistoryStore(File(data, "history.json"), cipher)

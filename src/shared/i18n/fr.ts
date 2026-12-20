@@ -798,4 +798,59 @@ export default `
 795|Ses favoris, sa liste de lecture et ses onglets ouverts sont échangés avec cet ordinateur, chiffrés, dès que les deux sont sur ce réseau.
 796|De {0}
 797|Onglets sur {0}
+798|Codes à deux facteurs
+799|Codes pour se connecter avec l'authentification à deux facteurs, scellés par une phrase secrète que vous seul connaissez — en plus du trousseau de votre système. Se verrouille après 5 minutes et quand l'écran se verrouille.
+800|Ajouter avec un lien…
+801|Importer depuis un fichier ou une image QR…
+802|Verrouiller
+803|{0} comptes ajoutés.
+804|{0} comptes ajoutés ; {1} étaient déjà là.
+805|Copié — effacé du presse-papiers dans 30 secondes.
+806|Aucun compte pour l'instant. Ajoutez-en un avec son lien ou code QR de configuration, ou importez l'export de Google Authenticator (une image de son code QR) ou le fichier d'export de Proton Authenticator.
+807|{0} secondes restantes
+808|Code suivant
+809|Supprimer le compte à deux facteurs {0} ? Sans lui, vous ne pourrez peut-être plus vous y connecter.
+810|Supprimer {0}
+811|Lien de configuration
+812|Phrase secrète
+813|Répétez la phrase secrète
+814|Les deux phrases secrètes diffèrent.
+815|Choisissez une phrase secrète pour vos codes à deux facteurs. Personne ne peut la récupérer — ni Luma ni personne —, conservez-la donc en lieu sûr.
+816|Configurer
+817|Déverrouiller
+818|Trop de tentatives erronées — patientez {0} secondes.
+819|Changer la phrase secrète…
+820|Phrase secrète actuelle
+821|Nouvelle phrase secrète
+822|Modifier
+823|Supprimer tous les codes à deux facteurs ? Sans eux, vous ne pourrez peut-être plus vous connecter à ces comptes. Action irréversible.
+824|Tout supprimer…
+825|Phrase secrète modifiée.
+826|Choisissez une phrase secrète d'au moins {0} caractères.
+827|Des codes à deux facteurs existent déjà.
+828|Phrase secrète incorrecte.
+829|Il n'y a pas encore de codes à deux facteurs.
+830|Déverrouillez d'abord les codes à deux facteurs.
+831|Aucun code QR trouvé dans cette image.
+832|Rien à importer.
+833|Ce fichier n'est pas un JSON lisible.
+834|Aucun compte à deux facteurs trouvé dans ce fichier.
+835|Aucun compte à deux facteurs trouvé — un lien otpauth:// était attendu.
+836|Cet export est chiffré par un mot de passe. Exportez à nouveau sans mot de passe, importez-le, puis supprimez le fichier.
+837|Importer des codes à deux facteurs
+838|Exports et images de codes QR
+839|Continuer
+840|Clés d'accès
+841|Post-quantique
+842|Clés d'accès pour {0}
+843|Luma conserve les clés d'accès chiffrées par une phrase secrète que vous seul connaissez, avec vos codes à deux facteurs. Choisissez-la maintenant — au moins {0} caractères. Personne ne peut la récupérer.
+844|Déverrouiller les clés d'accès de Luma pour {0}
+845|Créer une clé d'accès pour {0} ?
+846|créer une clé d'accès pour {0}
+847|Aucune clé d'accès pour {0}
+848|Luma n'a pas de clé d'accès pour ce site sur cet ordinateur.
+849|Se connecter à {0} avec quelle clé d'accès ?
+850|Se connecter à {0} ?
+851|vous connecter à {0} en tant que {1}
+852|Supprimer la clé d'accès pour {0} ? Il vous faudra un autre moyen de vous y connecter.
 `;
