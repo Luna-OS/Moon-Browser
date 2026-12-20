@@ -1821,6 +1821,68 @@ try {
     await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
   });
 
+  await check(
+    "two-factor codes stay sealed with the passphrase, and show only unlocked",
+    async () => {
+      const inSettings = (code) =>
+        app.evaluate(
+          ({ webContents }, js) =>
+            webContents
+              .getAllWebContents()
+              .find((w) => w.getURL().startsWith("moon://settings"))
+              .executeJavaScript(js),
+          code,
+        );
+      await ui.evaluate(() =>
+        window.moonUI.command({
+          type: "openUrl",
+          url: "moon://settings/#two-factor",
+          disposition: "foreground",
+        }),
+      );
+      await waitFor(
+        async () => (await inSettings("window.moon !== undefined").catch(() => false)) === true,
+        "the settings page ready",
+      );
+      const secret = "JBSWY3DPEHPK3PXP";
+      const link = `otpauth://totp/Moonbank:luna@example.com?secret=${secret}&issuer=Moonbank`;
+      if ((await inSettings("window.moon.invoke('otp.create', 'short')")) === null)
+        throw new Error("a short passphrase was taken");
+      const made = await inSettings("window.moon.invoke('otp.create', 'moon over the lake')");
+      if (made !== null) throw new Error(`setting up failed: ${made}`);
+      const added = await inSettings(`window.moon.invoke('otp.add', ${JSON.stringify(link)})`);
+      if (added.added !== 1) throw new Error(`not added: ${JSON.stringify(added)}`);
+      // The card lists it with a six-digit code, and the secret never reaches the page.
+      await waitFor(
+        () =>
+          inSettings(
+            "(() => { const t = document.querySelector('#two-factor')?.innerText ?? ''; return t.includes('Moonbank') && /\\d{3} \\d{3}/.test(t); })()",
+          ),
+        "the code in the card",
+      );
+      const list = await inSettings("window.moon.invoke('otp.list')");
+      if (JSON.stringify(list).includes(secret)) throw new Error("the secret reached the page");
+      const onDisk = await readFile(join(profile, "authenticator.bin"), "latin1");
+      if (onDisk.includes(secret) || onDisk.includes("Moonbank"))
+        throw new Error("the secret is readable on disk");
+      // Locked: no codes; a wrong passphrase doesn't open it, the right one does.
+      await inSettings("window.moon.invoke('otp.lock')");
+      if ((await inSettings("window.moon.invoke('otp.list')")).length)
+        throw new Error("codes while locked");
+      await waitFor(
+        () => inSettings("!document.querySelector('#two-factor')?.innerText.includes('Moonbank')"),
+        "the codes hidden when locked",
+      );
+      if ((await inSettings("window.moon.invoke('otp.unlock', 'not the passphrase')")) === null)
+        throw new Error("a wrong passphrase unlocked");
+      if ((await inSettings("window.moon.invoke('otp.unlock', 'moon over the lake')")) !== null)
+        throw new Error("the passphrase didn't unlock");
+      if ((await inSettings("window.moon.invoke('otp.list')")).length !== 1)
+        throw new Error("the account is gone after unlocking");
+      await inSettings("window.moon.invoke('otp.lock')");
+    },
+  );
+
   await check("sync pairs a phone by QR code, and only that phone gets in", async () => {
     // The phone, written apart from Luma's own code: the protocol as documented.
     const settingsTab = () =>

@@ -798,4 +798,45 @@ export default `
 795|Yer imleri, okuma listesi ve açık sekmeleri, ikisi bu ağdayken bu bilgisayarla şifreli olarak değiş tokuş edilir.
 796|{0} cihazından
 797|{0} üzerindeki sekmeler
+798|İki adımlı kodlar
+799|İki adımlı doğrulamayla oturum açmak için kodlar; sistem anahtarlığına ek olarak yalnızca senin bildiğin bir parolayla mühürlenir. 5 dakika sonra ve ekran kilitlendiğinde kendini kilitler.
+800|Bağlantıyla ekle…
+801|Dosyadan veya QR resminden içe aktar…
+802|Kilitle
+803|{0} hesap eklendi.
+804|{0} hesap eklendi; {1} tanesi zaten vardı.
+805|Kopyalandı — 30 saniye sonra panodan silinecek.
+806|Henüz hesap yok. Kurulum bağlantısı veya QR koduyla bir hesap ekle ya da Google Authenticator dışa aktarımını (QR kodunun resmi) veya Proton Authenticator dışa aktarma dosyasını içe aktar.
+807|{0} saniye kaldı
+808|Sonraki kod
+809|{0} iki adımlı hesabı silinsin mi? Onsuz orada oturum açamayabilirsin.
+810|{0} öğesini sil
+811|Kurulum bağlantısı
+812|Parola
+813|Parolayı tekrarla
+814|İki parola farklı.
+815|İki adımlı kodların için bir parola seç. Kimse onu kurtaramaz — ne Luma ne de başkası — bu yüzden güvenli bir yerde sakla.
+816|Kur
+817|Kilidi aç
+818|Çok fazla yanlış deneme — {0} saniye bekle.
+819|Parolayı değiştir…
+820|Mevcut parola
+821|Yeni parola
+822|Değiştir
+823|Tüm iki adımlı kodlar silinsin mi? Onlar olmadan bu hesaplara giriş yapamayabilirsin. Bu geri alınamaz.
+824|Tümünü sil…
+825|Parola değiştirildi.
+826|En az {0} karakterlik bir parola seç.
+827|Zaten iki adımlı kodlar var.
+828|Yanlış parola.
+829|Henüz iki adımlı kod yok.
+830|Önce iki adımlı kodların kilidini aç.
+831|Bu resimde QR kodu bulunamadı.
+832|İçe aktarılacak bir şey yok.
+833|Bu dosya okunabilir bir JSON değil.
+834|Bu dosyada iki adımlı hesap bulunamadı.
+835|İki adımlı hesap bulunamadı — otpauth:// bağlantısı bekleniyordu.
+836|Bu dışa aktarım bir parolayla şifrelenmiş. Parolasız yeniden dışa aktar, içe aktar ve ardından dosyayı sil.
+837|İki adımlı kodları içe aktar
+838|Dışa aktarımlar ve QR kodu resimleri
 `;

@@ -14,6 +14,7 @@ import type {
 } from "@shared/ai";
 import type { Bang } from "@shared/bangs";
 import type { LoginSummary, PasswordStatus } from "@shared/passwords";
+import type { OtpEntry, OtpStatus } from "@shared/otp";
 import type { SearchEngine } from "@shared/engines";
 import type { Disposition, InternalEvent } from "@shared/ipc";
 import type {
@@ -69,7 +70,22 @@ export interface SyncStatus {
   devices: { id: string; name: string; pairedAt: number; lastSync: number; tabs: number }[];
 }
 
+type OtpAdded = { added: number; found: number; error?: string };
+
 export const api = {
+  otpStatus: () => m().invoke("otp.status") as Promise<OtpStatus>,
+  otpCreate: (pass: string) => m().invoke("otp.create", pass) as Promise<string | null>,
+  otpUnlock: (pass: string) => m().invoke("otp.unlock", pass) as Promise<string | null>,
+  otpLock: () => m().invoke("otp.lock") as Promise<void>,
+  otpList: () => m().invoke("otp.list") as Promise<OtpEntry[]>,
+  otpAdd: (text: string) => m().invoke("otp.add", text) as Promise<OtpAdded>,
+  otpImportFile: () => m().invoke("otp.importFile") as Promise<OtpAdded | null>,
+  otpRemove: (id: string) => m().invoke("otp.remove", id) as Promise<void>,
+  otpNext: (id: string) => m().invoke("otp.next", id) as Promise<void>,
+  otpCopy: (id: string) => m().invoke("otp.copy", id) as Promise<boolean>,
+  otpChangePassphrase: (current: string, next: string) =>
+    m().invoke("otp.changePassphrase", current, next) as Promise<string | null>,
+  otpErase: () => m().invoke("otp.erase") as Promise<void>,
   syncStatus: () => m().invoke("sync.status") as Promise<SyncStatus>,
   syncPair: () =>
     m().invoke("sync.pair") as Promise<{ qr: string; text: string; expires: number } | null>,

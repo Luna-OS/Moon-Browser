@@ -798,4 +798,45 @@ export default `
 795|Seine Lesezeichen, Leseliste und offenen Tabs werden mit diesem Computer ausgetauscht, verschlüsselt, immer wenn beide in diesem Netz sind.
 796|Von {0}
 797|Tabs auf {0}
+798|Zwei-Faktor-Codes
+799|Codes für die Anmeldung mit Zwei-Faktor-Authentifizierung, versiegelt mit einer Passphrase, die nur du kennst – zusätzlich zum Schlüsselbund deines Systems. Sperrt sich nach 5 Minuten und wenn der Bildschirm gesperrt wird.
+800|Mit Link hinzufügen …
+801|Aus Datei oder QR-Bild importieren …
+802|Sperren
+803|{0} Konten hinzugefügt.
+804|{0} Konten hinzugefügt; {1} waren schon da.
+805|Kopiert – wird in 30 Sekunden aus der Zwischenablage gelöscht.
+806|Noch keine Konten. Füge eins mit seinem Einrichtungslink oder QR-Code hinzu, oder importiere den Export von Google Authenticator (ein Bild seines QR-Codes) oder die Exportdatei von Proton Authenticator.
+807|noch {0} Sekunden
+808|Nächster Code
+809|Zwei-Faktor-Konto {0} löschen? Ohne es kannst du dich dort eventuell nicht mehr anmelden.
+810|{0} löschen
+811|Einrichtungslink
+812|Passphrase
+813|Passphrase wiederholen
+814|Die beiden Passphrasen sind verschieden.
+815|Wähle eine Passphrase für deine Zwei-Faktor-Codes. Niemand kann sie wiederherstellen – weder Luma noch sonst jemand –, also bewahre sie sicher auf.
+816|Einrichten
+817|Entsperren
+818|Zu viele falsche Versuche – warte {0} Sekunden.
+819|Passphrase ändern …
+820|Aktuelle Passphrase
+821|Neue Passphrase
+822|Ändern
+823|Alle Zwei-Faktor-Codes löschen? Ohne sie kannst du dich bei diesen Konten eventuell nicht mehr anmelden. Das lässt sich nicht rückgängig machen.
+824|Alle löschen …
+825|Passphrase geändert.
+826|Wähle eine Passphrase mit mindestens {0} Zeichen.
+827|Es gibt bereits Zwei-Faktor-Codes.
+828|Falsche Passphrase.
+829|Es gibt noch keine Zwei-Faktor-Codes.
+830|Entsperre zuerst die Zwei-Faktor-Codes.
+831|Kein QR-Code in diesem Bild gefunden.
+832|Nichts zu importieren.
+833|Diese Datei ist kein lesbares JSON.
+834|Keine Zwei-Faktor-Konten in dieser Datei gefunden.
+835|Kein Zwei-Faktor-Konto gefunden – erwartet wurde ein otpauth://-Link.
+836|Dieser Export ist mit einem Passwort verschlüsselt. Exportiere erneut ohne Passwort, importiere ihn und lösche danach die Datei.
+837|Zwei-Faktor-Codes importieren
+838|Exporte und QR-Code-Bilder
 `;

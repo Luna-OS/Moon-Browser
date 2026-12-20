@@ -798,4 +798,45 @@ export default `
 795|Os favoritos, a lista de leitura e as abas abertas são trocados com este computador, cifrados, sempre que ambos estão nesta rede.
 796|De {0}
 797|Abas em {0}
+798|Códigos de dois fatores
+799|Códigos para entrar com autenticação de dois fatores, selados com uma frase-passe que só você conhece — além do chaveiro do seu sistema. Bloqueia-se após 5 minutos e quando a tela é bloqueada.
+800|Adicionar com um link…
+801|Importar de um arquivo ou imagem QR…
+802|Bloquear
+803|{0} contas adicionadas.
+804|{0} contas adicionadas; {1} já estavam aqui.
+805|Copiado — será apagado da área de transferência em 30 segundos.
+806|Nenhuma conta ainda. Adicione uma com o link ou código QR de configuração, ou importe a exportação do Google Authenticator (uma imagem do código QR) ou o arquivo de exportação do Proton Authenticator.
+807|faltam {0} segundos
+808|Próximo código
+809|Excluir a conta de dois fatores {0}? Sem ela, talvez você não consiga entrar lá.
+810|Excluir {0}
+811|Link de configuração
+812|Frase-passe
+813|Repita a frase-passe
+814|As duas frases-passe são diferentes.
+815|Escolha uma frase-passe para seus códigos de dois fatores. Ninguém pode recuperá-la — nem a Luma, nem ninguém —, então guarde-a em local seguro.
+816|Configurar
+817|Desbloquear
+818|Muitas tentativas erradas — aguarde {0} segundos.
+819|Alterar frase-passe…
+820|Frase-passe atual
+821|Nova frase-passe
+822|Alterar
+823|Excluir todos os códigos de dois fatores? Sem eles, talvez você não consiga entrar nessas contas. Não é possível desfazer.
+824|Excluir tudo…
+825|Frase-passe alterada.
+826|Escolha uma frase-passe com pelo menos {0} caracteres.
+827|Já existem códigos de dois fatores.
+828|Frase-passe incorreta.
+829|Ainda não há códigos de dois fatores.
+830|Desbloqueie primeiro os códigos de dois fatores.
+831|Nenhum código QR encontrado nesta imagem.
+832|Nada para importar.
+833|Este arquivo não é um JSON legível.
+834|Nenhuma conta de dois fatores encontrada neste arquivo.
+835|Nenhuma conta de dois fatores encontrada — esperava-se um link otpauth://.
+836|Esta exportação está criptografada com senha. Exporte novamente sem senha, importe e depois exclua o arquivo.
+837|Importar códigos de dois fatores
+838|Exportações e imagens de códigos QR
 `;

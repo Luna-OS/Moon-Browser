@@ -57,6 +57,7 @@ import { Profile, type SavedTab } from "./profile";
 import { Importer } from "./importer";
 import { installPageDialogs } from "./page-dialogs";
 import { PasswordManager } from "./passwords";
+import { Authenticator } from "./authenticator";
 import { TabGhost } from "./tab-ghost";
 import { handleInternalProtocol } from "./protocol";
 import { applySpellcheck, configureBrowsingSession } from "./sessions";
@@ -90,6 +91,8 @@ export class Browser {
   readonly aiKey = new AiKeyStore();
   readonly tabGhost = new TabGhost(() => this.uiSession);
   readonly passwords = new PasswordManager(this);
+  /** Settings → Two-factor codes (authenticator.ts). */
+  readonly authenticator = new Authenticator(() => this.notifyInternal("otp"));
   /** Settings → Luma AI → "Let Claude use Luma". */
   readonly mcp = new McpServer(this);
   readonly windows = new Set<MoonWindow>();
@@ -251,6 +254,7 @@ export class Browser {
 
     installPageDialogs(this);
     this.passwords.listen();
+    this.authenticator.listen();
     ipcMain.on(PAGE_GESTURE_CHANNEL, (event) =>
       this.tabFor(event.sender.id)?.markGesture(event.senderFrame?.origin ?? null),
     );

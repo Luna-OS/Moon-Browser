@@ -798,4 +798,45 @@ export default `
 795|Segnalibri, elenco di lettura e schede aperte vengono scambiati con questo computer, cifrati, ogni volta che entrambi sono su questa rete.
 796|Da {0}
 797|Schede su {0}
+798|Codici a due fattori
+799|Codici per accedere con l'autenticazione a due fattori, sigillati con una passphrase che conosci solo tu, oltre al portachiavi del sistema. Si blocca dopo 5 minuti e quando lo schermo si blocca.
+800|Aggiungi con un link…
+801|Importa da file o immagine QR…
+802|Blocca
+803|Aggiunti {0} account.
+804|Aggiunti {0} account; {1} erano già presenti.
+805|Copiato: verrà cancellato dagli appunti tra 30 secondi.
+806|Ancora nessun account. Aggiungine uno con il suo link o codice QR di configurazione, oppure importa l'esportazione di Google Authenticator (un'immagine del suo codice QR) o il file di esportazione di Proton Authenticator.
+807|{0} secondi rimanenti
+808|Codice successivo
+809|Eliminare l'account a due fattori {0}? Senza di esso potresti non riuscire più ad accedere.
+810|Elimina {0}
+811|Link di configurazione
+812|Passphrase
+813|Ripeti la passphrase
+814|Le due passphrase sono diverse.
+815|Scegli una passphrase per i tuoi codici a due fattori. Nessuno può recuperarla, né Luma né altri, quindi conservala in un luogo sicuro.
+816|Configura
+817|Sblocca
+818|Troppi tentativi errati: attendi {0} secondi.
+819|Cambia passphrase…
+820|Passphrase attuale
+821|Nuova passphrase
+822|Cambia
+823|Eliminare tutti i codici a due fattori? Senza di essi potresti non riuscire ad accedere a quegli account. Non si può annullare.
+824|Elimina tutto…
+825|Passphrase cambiata.
+826|Scegli una passphrase di almeno {0} caratteri.
+827|Ci sono già codici a due fattori.
+828|Passphrase errata.
+829|Non ci sono ancora codici a due fattori.
+830|Sblocca prima i codici a due fattori.
+831|Nessun codice QR trovato in questa immagine.
+832|Niente da importare.
+833|Questo file non è un JSON leggibile.
+834|Nessun account a due fattori trovato in questo file.
+835|Nessun account a due fattori trovato: era atteso un link otpauth://.
+836|Questa esportazione è cifrata con una password. Esporta di nuovo senza password, importala e poi elimina il file.
+837|Importa codici a due fattori
+838|Esportazioni e immagini di codici QR
 `;

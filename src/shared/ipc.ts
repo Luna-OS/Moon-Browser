@@ -190,6 +190,19 @@ export type InternalMethod =
   | "passwords.remove"
   | "passwords.importCsv"
   | "passwords.export"
+  | "otp.status"
+  | "otp.create"
+  | "otp.unlock"
+  | "otp.lock"
+  | "otp.list"
+  | "otp.add"
+  | "otp.importFile"
+  | "otp.remove"
+  | "otp.rename"
+  | "otp.next"
+  | "otp.copy"
+  | "otp.changePassphrase"
+  | "otp.erase"
   | "ai.keyStatus"
   | "ai.setKey"
   | "ai.removeKey"
@@ -250,6 +263,19 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "passwords.remove",
     "passwords.importCsv",
     "passwords.export",
+    "otp.status",
+    "otp.create",
+    "otp.unlock",
+    "otp.lock",
+    "otp.list",
+    "otp.add",
+    "otp.importFile",
+    "otp.remove",
+    "otp.rename",
+    "otp.next",
+    "otp.copy",
+    "otp.changePassphrase",
+    "otp.erase",
     // The API key is set and removed here too; the chat itself is the AI page's alone.
     "ai.keyStatus",
     "ai.setKey",
@@ -357,6 +383,7 @@ export const PASSWORD_SUBMIT_CHANNEL = "moon:passwords-submit";
 export type InternalEvent =
   | "settings"
   | "passwords"
+  | "otp"
   | "downloads"
   | "bookmarks"
   | "history"

@@ -106,7 +106,7 @@ import io.lunaos.luma.browser.Tab
 import io.lunaos.luma.browser.TabManager
 
 /** The screens over the browser. */
-enum class Overlay { NONE, TABS, BOOKMARKS, HISTORY, SETTINGS, READER, READING, PASSWORDS }
+enum class Overlay { NONE, TABS, BOOKMARKS, HISTORY, SETTINGS, READER, READING, PASSWORDS, TWO_FACTOR }
 
 /** Transient state of the browser chrome. */
 class ChromeState {

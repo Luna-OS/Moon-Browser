@@ -32,6 +32,7 @@ import {
 } from "@theme/icons";
 import { AiSettings } from "./AiSettings";
 import { SyncCard } from "./SyncCard";
+import { TwoFactorCard } from "./TwoFactorCard";
 import { api, useLive, type SettingsInfo } from "./api";
 import { DnsSettings } from "./DnsSettings";
 import { Card, Row, Segmented, Toggle } from "./ui";
@@ -459,6 +460,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
 
         <AiSettings settings={s} platform={info.platform} set={set} />
         <PasswordsCard enabled={s.savePasswords} onEnabled={(v) => set({ savePasswords: v })} />
+        <TwoFactorCard />
         <ImportCard />
 
         <Card id="privacy" title="Privacy & Luma Shield">
