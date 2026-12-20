@@ -91,14 +91,15 @@ export class LumaPasskeys {
    * Opens the vault if needed: sets it up (the passphrase asked twice) or
    * unlocks it. False when the person cancels.
    */
-  private async open(ask: Ask, site: string): Promise<boolean> {
+  async open(ask: Ask, site: string, what: "passkeys" | "codes" = "passkeys"): Promise<boolean> {
     if (this.vault.isUnlocked) return true;
     if (!this.vault.status().exists) {
       for (;;) {
         const first = await ask({
           tone: "calm",
           glyph: "page",
-          title: t("Passkeys for {0}", site),
+          title:
+            what === "codes" ? t("Two-factor codes for {0}", site) : t("Passkeys for {0}", site),
           message: t(
             "Luma keeps passkeys encrypted with a passphrase only you know, together with your two-factor codes. Choose it now — at least {0} characters. Nobody can recover it.",
             MIN_PASSPHRASE,
@@ -130,7 +131,13 @@ export class LumaPasskeys {
         if (!err) return true;
       }
     }
-    return this.askPassphrase(ask, t("Unlock Luma's passkeys for {0}", site), null);
+    return this.askPassphrase(
+      ask,
+      what === "codes"
+        ? t("Unlock the two-factor codes for {0}", site)
+        : t("Unlock Luma's passkeys for {0}", site),
+      null,
+    );
   }
 
   /** Asks for the passphrase until it is right (or the person cancels). */

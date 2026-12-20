@@ -107,6 +107,24 @@ const PAGES = {
     <h1>Pages ask questions</h1><p>alert(), confirm() and prompt() answer here.</p></body>`,
 };
 
+// A site's two-factor setup: a QR code beside "authenticator app", and the
+// field for the first code; then its sign-in asking for a code.
+{
+  const QRCode = require("qrcode");
+  const qr = await QRCode.toDataURL(
+    "otpauth://totp/Moon%20Bank:luna@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Moon%20Bank",
+    { width: 240, margin: 2 },
+  );
+  PAGES["/2fa-setup"] =
+    `<!doctype html><title>2FA setup</title><body style="font:16px sans-serif;padding:2rem">
+    <h1>Turn on two-factor authentication</h1><p>Scan this QR code with your authenticator app.</p>
+    <img id="qr" src="${qr}" width="240" height="240" alt="QR code">
+    <p><label>Code <input id="otp" autocomplete="one-time-code" inputmode="numeric" maxlength="6"></label></p></body>`;
+  PAGES["/2fa-login"] =
+    `<!doctype html><title>2FA login</title><body style="font:16px sans-serif;padding:2rem">
+    <h1>Enter your code</h1><div id="boxes">${[0, 1, 2, 3, 4, 5].map((i) => `<input id="d${i}" maxlength="1" inputmode="numeric">`).join("")}</div></body>`;
+}
+
 /**
  * A small stand-in for Anthropic's Messages API (Luma is pointed at it with
  * MOON_AI_BASE_URL): it answers like a model that reads the page, clicks
@@ -1938,6 +1956,62 @@ try {
       );
       if (fromExtension !== "from-extension")
         throw new Error(`the extension's passkey didn't answer: ${fromExtension}`);
+      await press("W", [MOD]);
+    },
+  );
+
+  await check(
+    "a site's two-factor setup is added with one click, and its codes fill in",
+    async () => {
+      const local = base.replace("127.0.0.1", "localhost");
+      const inPage = (path, code) =>
+        app.evaluate(
+          ({ webContents }, [start, js]) =>
+            webContents
+              .getAllWebContents()
+              .find((w) => w.getURL().startsWith(start))
+              .executeJavaScript(js, true),
+          [`${local}${path}`, code],
+        );
+      await press("T", [MOD]);
+      await goTo(`${local}/2fa-setup`);
+      // Luma reads the QR code and asks; the vault (set up above) wants its passphrase.
+      const add = ui.locator(".mb-dialog button", { hasText: "Add" });
+      await waitFor(() => add.count().then((n) => n === 1), "the offer to add the account", 20_000);
+      const text = await ui.locator(".mb-dialog").innerText();
+      if (!text.includes("Moon Bank")) throw new Error(`the dialog says ${text}`);
+      await add.click();
+      const field = ui.locator(".mb-dialog input");
+      await waitFor(() => field.count().then((n) => n === 1), "the passphrase");
+      if ((await field.getAttribute("type")) !== "password")
+        throw new Error("the passphrase shows");
+      await field.fill("moon over the lake");
+      await field.press("Enter");
+      // The first code goes straight into the confirmation field.
+      await waitFor(
+        async () =>
+          /^\d{6}$/.test(await inPage("/2fa-setup", "document.querySelector('#otp').value")),
+        "the first code filled in",
+      );
+      await press("W", [MOD]);
+      // Signing in later: the code fills in by itself (one box per digit here).
+      await press("T", [MOD]);
+      await goTo(`${local}/2fa-login`);
+      await waitFor(
+        async () => (await tabs()).some((t) => t.url.startsWith(`${local}/2fa-login`)),
+        "the sign-in page",
+      );
+      await inPage("/2fa-login", "document.querySelector('#d0').focus()");
+      await waitFor(
+        async () =>
+          /^\d{6}$/.test(
+            await inPage(
+              "/2fa-login",
+              "[...document.querySelectorAll('#boxes input')].map((i) => i.value).join('')",
+            ),
+          ),
+        "the code in the boxes",
+      );
       await press("W", [MOD]);
     },
   );

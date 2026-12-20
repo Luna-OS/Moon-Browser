@@ -387,6 +387,12 @@ export const TIKTOK_THEME_CHANNEL = "moon:tiktok-theme";
  */
 export const PAGE_WEBAUTHN_CHANNEL = "moon:page-webauthn";
 
+/**
+ * Two-factor codes in pages (src/preload/otp-fill.ts): (kind, value) with
+ * kind "code" | "scan" | "link" → the code to fill, or null.
+ */
+export const OTP_FILL_CHANNEL = "moon:otp-fill";
+
 /** The web preload tells of a sign-in: { username, password } (password "" for a name-only step). */
 export const PASSWORD_SUBMIT_CHANNEL = "moon:passwords-submit";
 

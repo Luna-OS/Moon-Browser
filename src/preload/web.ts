@@ -22,6 +22,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import { completeChromeObject } from "@shared/chrome-object";
 import { PICK_ATTRIBUTE, PICK_EVENT } from "@shared/tiktok";
 import { installPasswords } from "./passwords";
+import { installOtpFill } from "./otp-fill";
 import { pageWebAuthn } from "./page-webauthn";
 import {
   PAGE_DIALOG_CHANNEL,
@@ -158,6 +159,7 @@ if (isolated && typeof window !== "undefined")
   contextBridge.executeInMainWorld({ func: moonDialogs, args: [askBrowser] });
 
 if (isolated) installPasswords();
+if (isolated) installOtpFill();
 
 // Passkeys: to Windows Hello, or Luma's own (src/main/page-webauthn.ts).
 if (isolated && typeof window !== "undefined")

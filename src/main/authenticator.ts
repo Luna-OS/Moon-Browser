@@ -33,6 +33,9 @@ import {
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import {
+  accountMatches,
+  issuerKey,
+  pageKeys,
   base32Decode,
   importOtp,
   makeAccount,
@@ -64,7 +67,7 @@ interface Stored {
    * the passphrase's seal: so a sign-in can tell, while locked, whether
    * it's one of Luma's passkeys or a security key, without asking.
    */
-  index?: { ids: string[]; sites: string[] };
+  index?: { ids: string[]; sites: string[]; otp?: string[] };
 }
 
 interface Account extends OtpAccount {
@@ -72,6 +75,8 @@ interface Account extends OtpAccount {
   added: number;
   /** HOTP: the last code shown (until the next is asked for). */
   shown?: string;
+  /** The site it was set up on in Luma ("github.com"), for filling its codes there. */
+  site?: string;
 }
 
 /** The code for `counter` (RFC 4226), `digits` long. */
@@ -292,12 +297,52 @@ export class Authenticator {
     return null;
   }
 
-  private index(): { ids: string[]; sites: string[] } {
+  private index(): NonNullable<Stored["index"]> {
     const h = (s: string) => createHash("sha256").update(s).digest("hex");
+    const otp = new Set<string>();
+    for (const a of this.accounts) {
+      if (a.site) otp.add(h(`site:${a.site}`));
+      const name = issuerKey(a.issuer);
+      if (name) otp.add(h(`name:${name}`));
+    }
     return {
       ids: this.passkeys.map((p) => h(p.id)),
       sites: [...new Set(this.passkeys.map((p) => h(p.rpId)))],
+      otp: [...otp],
     };
+  }
+
+  /**
+   * Whether an account may be for the page at `host` (works while locked:
+   * hashes only, so a sign-in page doesn't ask for the passphrase in vain).
+   */
+  mayHaveCode(host: string): boolean {
+    const keys = pageKeys(host);
+    if (!keys) return false;
+    let index: Stored["index"];
+    try {
+      index = this.read()?.index;
+    } catch {
+      return false;
+    }
+    // Written before the index knew the codes: maybe.
+    if (!index?.otp) return !!index || this.status().exists;
+    const h = (s: string) => createHash("sha256").update(s).digest("hex");
+    return [h(`site:${keys.site}`), h(`name:${keys.name}`), h(`name:${issuerKey(keys.site)}`)].some(
+      (k) => index.otp!.includes(k),
+    );
+  }
+
+  /** The accounts for the page at `host`, with their codes (unlocked only). */
+  codesFor(host: string, now = Date.now()): OtpEntry[] {
+    if (!this.key) return [];
+    const ids = new Set(this.accounts.filter((a) => accountMatches(a, host)).map((a) => a.id));
+    return this.list(now).filter((e) => ids.has(e.id));
+  }
+
+  /** Whether an account with this secret is kept already. */
+  hasAccount(a: OtpAccount): boolean {
+    return this.accounts.some((b) => sameAccount(a, b));
   }
 
   /** Whether a passkey of Luma's could answer (works while locked: hashes only). */
@@ -446,13 +491,23 @@ export class Authenticator {
   }
 
   /** Adds the accounts found in pasted, scanned or picked text. */
-  add(input: string): { added: number; found: number; error?: string } {
+  add(
+    input: string,
+    site?: string,
+  ): { added: number; found: number; error?: string; ids?: string[] } {
     if (!this.key) return { added: 0, found: 0, error: "Unlock the two-factor codes first." };
     const { accounts, error } = importOtp(input);
     let added = 0;
+    const ids: string[] = [];
     for (const a of accounts) {
-      if (this.accounts.some((b) => sameAccount(a, b))) continue;
-      this.accounts.push({ ...a, id: randomUUID(), added: Date.now() });
+      const known = this.accounts.find((b) => sameAccount(a, b));
+      if (known) {
+        ids.push(known.id);
+        continue;
+      }
+      const id = randomUUID();
+      this.accounts.push({ ...a, id, added: Date.now(), ...(site ? { site } : {}) });
+      ids.push(id);
       added++;
     }
     if (added) {
@@ -460,7 +515,7 @@ export class Authenticator {
       this.onChange();
     }
     this.touch();
-    return { added, found: accounts.length, ...(error ? { error } : {}) };
+    return { added, found: accounts.length, ids, ...(error ? { error } : {}) };
   }
 
   rename(id: string, issuer: string, account: string): void {
