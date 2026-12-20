@@ -1931,6 +1931,13 @@ try {
       if (!made.real || made.origin !== new URL(local).origin)
         throw new Error(`created ${JSON.stringify(made)}`);
       if (!made.sent.includes(";rp=v1:localhost|Moon test|")) throw new Error(`sent ${made.sent}`);
+      // A password manager's own passkeys (NordPass wraps the prototype) are
+      // asked first: Luma's mustn't hide them.
+      const fromExtension = await inPage(
+        "navigator.credentials.get({ publicKey: { challenge: new Uint8Array([42]) } }).then((c) => c.id, (e) => 'error:' + e.name)",
+      );
+      if (fromExtension !== "from-extension")
+        throw new Error(`the extension's passkey didn't answer: ${fromExtension}`);
       await press("W", [MOD]);
     },
   );

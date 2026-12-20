@@ -36,6 +36,13 @@
       "matches": ["http://127.0.0.1/*"],
       "js": ["content.js"],
       "run_at": "document_end"
+    },
+    {
+      "matches": ["http://localhost/*"],
+      "js": ["passkeys-main.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
     }
   ],
   "side_panel": {

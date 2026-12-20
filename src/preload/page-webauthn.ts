@@ -120,8 +120,24 @@ export function pageWebAuthn(call: (method: string, ...args: unknown[]) => Promi
       }),
     });
   };
-  const nativeCreate = credentials.create.bind(credentials);
-  const nativeGet = credentials.get.bind(credentials);
+  // On the prototype, where password managers' extensions (NordPass,
+  // Bitwarden, 1Password …) put their own: they run after this and wrap it,
+  // so they are asked first and fall back to Luma. An own property on
+  // navigator.credentials would hide theirs.
+  const proto = CredentialsContainer.prototype;
+  type Create = (
+    this: CredentialsContainer,
+    o?: CredentialCreationOptions,
+  ) => Promise<Credential | null>;
+  type Get = (
+    this: CredentialsContainer,
+    o?: CredentialRequestOptions,
+  ) => Promise<Credential | null>;
+  const originalCreate = Object.getOwnPropertyDescriptor(proto, "create")?.value as Create;
+  const originalGet = Object.getOwnPropertyDescriptor(proto, "get")?.value as Get;
+  const nativeCreate = (options?: CredentialCreationOptions) =>
+    originalCreate.call(credentials, options);
+  const nativeGet = (options?: CredentialRequestOptions) => originalGet.call(credentials, options);
   let requests = 0;
   const run = async (
     kind: "create" | "get",
@@ -163,14 +179,14 @@ export function pageWebAuthn(call: (method: string, ...args: unknown[]) => Promi
       signal?.removeEventListener("abort", onAbort);
     }
   };
-  Object.defineProperty(credentials, "create", {
+  Object.defineProperty(proto, "create", {
     value: function create(options?: CredentialCreationOptions) {
       return options?.publicKey ? run("create", options) : nativeCreate(options);
     },
     writable: true,
     configurable: true,
   });
-  Object.defineProperty(credentials, "get", {
+  Object.defineProperty(proto, "get", {
     value: function get(options?: CredentialRequestOptions) {
       return options?.publicKey ? run("get", options) : nativeGet(options);
     },
