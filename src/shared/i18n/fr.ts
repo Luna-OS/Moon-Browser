@@ -853,4 +853,27 @@ export default `
 850|Se connecter à {0} ?
 851|vous connecter à {0} en tant que {1}
 852|Supprimer la clé d'accès pour {0} ? Il vous faudra un autre moyen de vous y connecter.
+853|Codes à deux facteurs et clés d'accès
+854|Scellés par une phrase secrète que vous seul connaissez, en plus du trousseau du système. Les codes QR de configuration des sites s'ajoutent en un clic et les codes se remplissent quand un site les demande.
+855|Pas encore configuré.
+856|Déverrouillé.
+857|Verrouillé.
+858|Verrouillé
+859|Ouvrir les codes à deux facteurs
+860|Scellés par votre phrase secrète et le trousseau du système. Se verrouille après 5 minutes et quand l'écran se verrouille.
+861|Afficher les codes
+862|Masquer les codes
+863|Rechercher parmi {0} comptes
+864|Rechercher des comptes à deux facteurs
+865|Aucun compte ne correspond.
+866|Aucun compte pour l'instant. Activez l'authentification à deux facteurs sur un site : Luma propose d'elle-même d'ajouter son code QR. Ou importez l'export de Google Authenticator (une image de son code QR) ou le fichier d'export de Proton Authenticator.
+867|Afficher le code de {0}
+868|Code de {0}
+869|Rechercher dans les paramètres
+870|Aucun paramètre ne correspond.
+871|Quel code à deux facteurs pour {0} ?
+872|Ajouter ce compte à deux facteurs à Luma ?
+873|{0} — Luma conserve ses codes chiffrés et les remplit ici quand le site les demande.
+874|Codes à deux facteurs pour {0}
+875|Déverrouiller les codes à deux facteurs pour {0}
 `;

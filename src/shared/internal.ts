@@ -17,6 +17,7 @@ export const INTERNAL_PAGES = [
   "ai",
   "reader",
   "reading",
+  "authenticator",
 ] as const;
 
 export type InternalPage = (typeof INTERNAL_PAGES)[number];

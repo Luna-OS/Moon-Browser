@@ -853,4 +853,27 @@ export default `
 850|¿Iniciar sesión en {0}?
 851|iniciar sesión en {0} como {1}
 852|¿Eliminar la llave de acceso de {0}? Necesitarás otra forma de iniciar sesión allí.
+853|Códigos de dos factores y llaves de acceso
+854|Sellados con una frase de contraseña que solo tú conoces, además del llavero del sistema. Los códigos QR de configuración de los sitios se añaden con un clic y los códigos se rellenan cuando un sitio los pide.
+855|Aún no configurado.
+856|Desbloqueado.
+857|Bloqueado.
+858|Bloqueado
+859|Abrir códigos de dos factores
+860|Sellados con tu frase de contraseña y el llavero del sistema. Se bloquea tras 5 minutos y al bloquear la pantalla.
+861|Mostrar códigos
+862|Ocultar códigos
+863|Buscar en {0} cuentas
+864|Buscar cuentas de dos factores
+865|Ninguna cuenta coincide.
+866|Aún no hay cuentas. Activa la autenticación de dos factores en un sitio: Luma ofrece añadir su código QR por sí sola. O importa la exportación de Google Authenticator (una imagen de su código QR) o el archivo de exportación de Proton Authenticator.
+867|Mostrar el código de {0}
+868|Código de {0}
+869|Buscar en la configuración
+870|Ningún ajuste coincide.
+871|¿Qué código de dos factores para {0}?
+872|¿Añadir esta cuenta de dos factores a Luma?
+873|{0}: Luma guarda sus códigos cifrados y los rellena aquí cuando el sitio los pide.
+874|Códigos de dos factores para {0}
+875|Desbloquear los códigos de dos factores para {0}
 `;

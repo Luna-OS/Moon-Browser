@@ -275,6 +275,17 @@ export function MainMenu({ state, onClose }: { state: WindowState; onClose: () =
         label="Reading list"
         onClick={act({ type: "openUrl", url: "moon://reading/", disposition: "foreground" })}
       />
+      {!state.private && (
+        <Item
+          icon={<LockIcon />}
+          label="Two-factor codes"
+          onClick={act({
+            type: "openUrl",
+            url: "moon://authenticator/",
+            disposition: "foreground",
+          })}
+        />
+      )}
       {!state.private && tab && /^https?:|^moon:\/\/reader\//.test(tab.url) && (
         <Item
           icon={<ReadingListIcon />}

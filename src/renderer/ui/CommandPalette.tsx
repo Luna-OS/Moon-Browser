@@ -26,6 +26,7 @@ import {
   PrintIcon,
   PuzzleIcon,
   ReaderIcon,
+  LockIcon,
   ReadingListIcon,
   ReloadIcon,
   RestoreIcon,
@@ -140,6 +141,12 @@ const ACTIONS: Action[] = [
     icon: <ReadingListIcon />,
     command: { type: "openUrl", url: "moon://reading/", disposition: "foreground" },
     also: "saved later",
+  },
+  {
+    label: "Two-factor codes",
+    icon: <LockIcon />,
+    command: { type: "openUrl", url: "moon://authenticator/", disposition: "foreground" },
+    also: "2fa otp authenticator totp passkeys",
   },
   {
     label: "Bookmark this page",

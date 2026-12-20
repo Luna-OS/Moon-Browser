@@ -14,6 +14,7 @@ import { ExtensionsPage } from "./ExtensionsPage";
 import { HistoryPage } from "./HistoryPage";
 import { NewTabPage } from "./NewTabPage";
 import { ReaderPage } from "./ReaderPage";
+import { AuthenticatorPage } from "./AuthenticatorPage";
 import { ReadingPage } from "./ReadingPage";
 import { SettingsPage } from "./SettingsPage";
 
@@ -28,6 +29,7 @@ const TITLES: Record<InternalPage, string> = {
   ai: "Luma AI",
   reader: "Reader view",
   reading: "Reading list",
+  authenticator: "Two-factor codes",
 };
 
 function Root({ page }: { page: InternalPage }) {
@@ -66,6 +68,9 @@ function Root({ page }: { page: InternalPage }) {
       break;
     case "reading":
       body = <ReadingPage />;
+      break;
+    case "authenticator":
+      body = <AuthenticatorPage />;
       break;
     case "reader":
       // The article alone: no sky, no stars between the letters.

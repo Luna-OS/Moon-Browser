@@ -853,4 +853,27 @@ export default `
 850|Zalogować się do {0}?
 851|zalogować się do {0} jako {1}
 852|Usunąć klucz dostępu dla {0}? Będziesz potrzebować innego sposobu logowania.
+853|Kody dwuskładnikowe i klucze dostępu
+854|Zabezpieczone frazą hasła znaną tylko tobie, dodatkowo do pęku kluczy systemu. Kody QR konfiguracji ze stron dodasz jednym kliknięciem, a kody wpisują się, gdy strona o nie prosi.
+855|Jeszcze nie skonfigurowano.
+856|Odblokowane.
+857|Zablokowane.
+858|Zablokowane
+859|Otwórz kody dwuskładnikowe
+860|Zabezpieczone twoją frazą hasła i pękiem kluczy systemu. Blokuje się po 5 minutach i po zablokowaniu ekranu.
+861|Pokaż kody
+862|Ukryj kody
+863|Szukaj w {0} kontach
+864|Szukaj kont dwuskładnikowych
+865|Brak pasujących kont.
+866|Brak kont. Włącz uwierzytelnianie dwuskładnikowe na stronie: Luma sama zaproponuje dodanie kodu QR. Albo zaimportuj eksport z Google Authenticator (obraz kodu QR) lub plik eksportu Proton Authenticator.
+867|Pokaż kod dla {0}
+868|Kod dla {0}
+869|Szukaj w ustawieniach
+870|Brak pasujących ustawień.
+871|Który kod dwuskładnikowy dla {0}?
+872|Dodać to konto dwuskładnikowe do Luma?
+873|{0} — Luma przechowuje kody zaszyfrowane i wpisuje je tutaj, gdy strona o nie prosi.
+874|Kody dwuskładnikowe dla {0}
+875|Odblokuj kody dwuskładnikowe dla {0}
 `;

@@ -853,4 +853,27 @@ export default `
 850|Inloggen bij {0}?
 851|in te loggen bij {0} als {1}
 852|Toegangssleutel voor {0} verwijderen? Je hebt dan een andere manier nodig om daar in te loggen.
+853|Tweestapscodes en toegangssleutels
+854|Verzegeld met een wachtwoordzin die alleen jij kent, bovenop de sleutelhanger van je systeem. QR-codes bij het instellen op sites voeg je met één klik toe, en codes worden ingevuld wanneer een site erom vraagt.
+855|Nog niet ingesteld.
+856|Ontgrendeld.
+857|Vergrendeld.
+858|Vergrendeld
+859|Tweestapscodes openen
+860|Verzegeld met je wachtwoordzin en de sleutelhanger van je systeem. Vergrendelt na 5 minuten en wanneer het scherm vergrendelt.
+861|Codes tonen
+862|Codes verbergen
+863|Zoek in {0} accounts
+864|Tweestapsaccounts zoeken
+865|Geen account gevonden.
+866|Nog geen accounts. Stel tweestapsverificatie in op een site: Luma biedt zelf aan de QR-code toe te voegen. Of importeer de export van Google Authenticator (een afbeelding van de QR-code) of het exportbestand van Proton Authenticator.
+867|Code voor {0} tonen
+868|Code voor {0}
+869|Instellingen doorzoeken
+870|Geen instelling gevonden.
+871|Welke tweestapscode voor {0}?
+872|Dit tweestapsaccount aan Luma toevoegen?
+873|{0} — Luma bewaart de codes versleuteld en vult ze hier in wanneer de site erom vraagt.
+874|Tweestapscodes voor {0}
+875|Tweestapscodes ontgrendelen voor {0}
 `;

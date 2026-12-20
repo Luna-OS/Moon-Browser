@@ -1,200 +1,39 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { t } from "@shared/i18n";
-import type { OtpEntry } from "@shared/otp";
 import { api, useLive } from "./api";
 import { Card } from "./ui";
 
 /**
- * Settings → Two-factor codes. The page only ever sees codes: the secrets
- * stay in the main process (src/main/authenticator.ts), sealed with the
- * passphrase.
+ * Settings → Two-factor codes: where they are (their own tab,
+ * moon://authenticator), and the parts that page shares with it. The pages
+ * only ever see codes: the secrets stay in the main process
+ * (src/main/authenticator.ts), sealed with the passphrase.
  */
 export function TwoFactorCard() {
-  const [status, reload] = useLive(api.otpStatus, ["otp"]);
-  const [entries, setEntries] = useState<OtpEntry[]>([]);
-  const [message, setMessage] = useState<{ text: string; warn: boolean } | null>(null);
-  const [adding, setAdding] = useState(false);
-
-  // The codes change every 30 seconds: asked for every second while shown.
-  const unlocked = !!status?.unlocked;
-  useEffect(() => {
-    if (!unlocked) return;
-    let alive = true;
-    const load = () =>
-      void api.otpList().then((list) => {
-        if (alive) setEntries(list);
-      });
-    load();
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") load();
-    }, 1000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [unlocked]);
-  const shown = unlocked ? entries : [];
-
-  const added = (r: { added: number; found: number; error?: string } | null) => {
-    if (!r) return;
-    if (r.error && !r.added) setMessage({ text: r.error, warn: true });
-    else
-      setMessage({
-        text:
-          r.added === r.found
-            ? `Added ${r.added} accounts.`
-            : `Added ${r.added} accounts; ${r.found - r.added} were here already.`,
-        warn: false,
-      });
-    setAdding(false);
-  };
-
-  const description =
-    "Codes for signing in with two-factor authentication, sealed with a passphrase only you know — on top of your system's keyring. Locks itself after 5 minutes, and when the screen locks.";
-
-  if (!status)
-    return (
-      <Card id="two-factor" title="Two-factor codes" description={description}>
-        {null}
-      </Card>
-    );
-
+  const [status] = useLive(api.otpStatus, ["otp"]);
   return (
-    <Card id="two-factor" title="Two-factor codes" description={description}>
-      {!status.exists ? (
-        <CreateForm onDone={reload} />
-      ) : !status.unlocked ? (
-        <UnlockForm wait={status.wait} onDone={reload} />
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-2 border-b border-(--mb-border) px-5 py-3.5">
-            <button
-              type="button"
-              className="mb-btn mb-btn-ghost"
-              onClick={() => setAdding((a) => !a)}
-            >
-              Add with a link…
-            </button>
-            <button
-              type="button"
-              className="mb-btn mb-btn-ghost"
-              onClick={() => void api.otpImportFile().then(added)}
-            >
-              Import from a file or QR picture…
-            </button>
-            <span className="flex-1" />
-            <button
-              type="button"
-              className="mb-btn mb-btn-ghost"
-              onClick={() => void api.otpLock()}
-            >
-              Lock
-            </button>
-          </div>
-          {adding && <AddForm onAdded={added} />}
-          {message && (
-            <p
-              className={`m-0 border-b border-(--mb-border) px-5 py-3 text-sm ${message.warn ? "text-(--mb-warning)" : "text-(--mb-success)"}`}
-              role="status"
-            >
-              {message.text}
-            </p>
-          )}
-          {shown.length ? (
-            <ul
-              className="m-0 max-h-[28rem] list-none overflow-auto p-0"
-              aria-label="Two-factor codes"
-            >
-              {shown.map((e) => (
-                <CodeRow
-                  key={e.id}
-                  entry={e}
-                  onCopied={() =>
-                    setMessage({
-                      text: "Copied — cleared from the clipboard in 30 seconds.",
-                      warn: false,
-                    })
-                  }
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="m-0 px-5 py-3.5 text-xs text-(--mb-text-muted)">
-              No accounts yet. Add one with its setup link or QR code, or import Google
-              Authenticator's export (a picture of its QR code) or Proton Authenticator's export
-              file.
-            </p>
-          )}
-          <PasskeyList />
-          <Manage />
-        </>
-      )}
+    <Card
+      id="two-factor"
+      title="Two-factor codes & passkeys"
+      description="Sealed with a passphrase only you know, on top of your system's keyring. Sites' setup QR codes are added in one click, and codes fill in when a site asks."
+    >
+      <div className="flex flex-wrap items-center gap-2 px-5 py-3.5">
+        <span className="flex-1 text-sm text-(--mb-text-muted)">
+          {!status?.exists ? "Not set up yet." : status.unlocked ? "Unlocked." : "Locked."}
+        </span>
+        <button
+          type="button"
+          className="mb-btn"
+          onClick={() => void api.openUrl("moon://authenticator/", "foreground")}
+        >
+          Open two-factor codes
+        </button>
+      </div>
     </Card>
   );
 }
 
-function CodeRow({ entry: e, onCopied }: { entry: OtpEntry; onCopied: () => void }) {
-  const half = e.digits / 2;
-  const code = e.code
-    ? `${e.code.slice(0, Math.ceil(half))} ${e.code.slice(Math.ceil(half))}`
-    : "––– –––";
-  return (
-    <li className="flex items-center gap-3 border-b border-(--mb-border) px-5 py-2.5 text-sm last:border-b-0">
-      <div className="min-w-0 flex-1">
-        <div className="truncate">{e.issuer || e.account}</div>
-        {e.issuer && <div className="truncate text-xs text-(--mb-text-muted)">{e.account}</div>}
-      </div>
-      <code className="text-lg tracking-wider tabular-nums" translate="no">
-        {code}
-      </code>
-      {e.type === "totp" ? (
-        <span
-          className="w-8 text-right text-xs text-(--mb-text-muted) tabular-nums"
-          aria-label={`${e.remaining} seconds left`}
-          translate="no"
-        >
-          {e.remaining}s
-        </span>
-      ) : (
-        <button
-          type="button"
-          className="mb-btn mb-btn-ghost mb-btn-sm"
-          onClick={() => void api.otpNext(e.id)}
-        >
-          Next code
-        </button>
-      )}
-      <button
-        type="button"
-        className="mb-btn mb-btn-ghost mb-btn-sm"
-        disabled={!e.code}
-        onClick={() => void api.otpCopy(e.id).then((ok) => ok && onCopied())}
-      >
-        Copy
-      </button>
-      <button
-        type="button"
-        className="mb-btn mb-btn-ghost mb-btn-sm"
-        aria-label={`Delete ${e.issuer || e.account}`}
-        onClick={() => {
-          if (
-            window.confirm(
-              t(
-                "Delete the two-factor account {0}? Without it, you may not be able to sign in there.",
-                e.issuer || e.account,
-              ),
-            )
-          )
-            void api.otpRemove(e.id);
-        }}
-      >
-        Delete
-      </button>
-    </li>
-  );
-}
-
-function AddForm({
+export function AddForm({
   onAdded,
 }: {
   onAdded: (r: { added: number; found: number; error?: string }) => void;
@@ -257,7 +96,7 @@ function PassphraseField({
   );
 }
 
-function CreateForm({ onDone }: { onDone: () => void }) {
+export function CreateForm({ onDone }: { onDone: () => void }) {
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [error, setError] = useState("");
@@ -290,7 +129,7 @@ function CreateForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function UnlockForm({ wait, onDone }: { wait: number; onDone: () => void }) {
+export function UnlockForm({ wait, onDone }: { wait: number; onDone: () => void }) {
   const [pass, setPass] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -319,7 +158,7 @@ function UnlockForm({ wait, onDone }: { wait: number; onDone: () => void }) {
   );
 }
 
-function Manage() {
+export function Manage() {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -377,7 +216,7 @@ function Manage() {
 }
 
 /** Luma's own passkeys (macOS, Linux; Windows keeps its own in Windows Hello). */
-function PasskeyList() {
+export function PasskeyList() {
   const [list, reload] = useLive(api.passkeys, ["otp"]);
   if (!list?.length) return null;
   return (
