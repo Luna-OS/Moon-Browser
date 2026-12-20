@@ -1890,8 +1890,8 @@ try {
       // for Windows' API plays the system (macOS and Linux otherwise use
       // Luma's own passkeys, src/main/passkeys.test.ts).
       // Only with the stand-in: on real Windows, Windows Hello's own dialog
-    // would wait for a person.
-    if (!webauthnMock) return;
+      // would wait for a person.
+      if (!webauthnMock) return;
       const local = base.replace("127.0.0.1", "localhost");
       await press("T", [MOD]);
       await goTo(`${local}/second`);
