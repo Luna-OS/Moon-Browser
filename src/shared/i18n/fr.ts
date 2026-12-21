@@ -876,4 +876,17 @@ export default `
 873|{0} — Luma conserve ses codes chiffrés et les remplit ici quand le site les demande.
 874|Codes à deux facteurs pour {0}
 875|Déverrouiller les codes à deux facteurs pour {0}
+876|Sauvegarde
+877|Une sauvegarde est chiffrée avec votre phrase secrète : gardez-la en lieu sûr — sur un autre disque ou une clé USB — pour qu'un ordinateur perdu ne vous coupe pas de vos comptes.
+878|Enregistrer une sauvegarde chiffrée…
+879|Restaurer depuis une sauvegarde…
+880|Sauvegarde enregistrée. Elle ne s'ouvre qu'avec votre phrase secrète.
+881|{0} comptes et {1} clés d'accès restaurés.
+882|Phrase secrète de la sauvegarde
+883|Choisir la sauvegarde…
+884|Enregistrer une sauvegarde chiffrée
+885|Sauvegarde Luma
+886|Restaurer depuis une sauvegarde
+887|Ce n'est pas une sauvegarde Luma.
+888|Phrase secrète incorrecte pour cette sauvegarde.
 `;

@@ -91,6 +91,11 @@ export const api = {
       { id: string; rpId: string; userName: string; alg: number; created: number; used: number }[]
     >,
   removePasskey: (id: string) => m().invoke("otp.removePasskey", id) as Promise<void>,
+  otpSaveBackup: () => m().invoke("otp.saveBackup") as Promise<boolean>,
+  otpRestoreBackup: (pass: string) =>
+    m().invoke("otp.restoreBackup", pass) as Promise<
+      { accounts: number; passkeys: number } | { error: string } | null
+    >,
   syncStatus: () => m().invoke("sync.status") as Promise<SyncStatus>,
   syncPair: () =>
     m().invoke("sync.pair") as Promise<{ qr: string; text: string; expires: number } | null>,

@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { t } from "@shared/i18n";
 import type { OtpEntry } from "@shared/otp";
 import { api, useLive } from "./api";
-import { AddForm, CreateForm, Manage, PasskeyList, UnlockForm } from "./TwoFactorCard";
+import { AddForm, Backup, CreateForm, Manage, PasskeyList, UnlockForm } from "./TwoFactorCard";
 import { Card, PageShell } from "./ui";
 
 const HIDE_KEY = "luma.otp.hideCodes";
@@ -200,6 +200,9 @@ export function AuthenticatorPage() {
           )}
           <Card>
             <PasskeyList />
+          </Card>
+          <Card title="Backup">
+            <Backup />
           </Card>
           <Card title="Passphrase">
             <Manage />

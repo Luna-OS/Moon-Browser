@@ -876,4 +876,17 @@ export default `
 873|{0} – Luma bewahrt die Codes verschlüsselt auf und trägt sie hier ein, wenn die Seite danach fragt.
 874|Zwei-Faktor-Codes für {0}
 875|Zwei-Faktor-Codes für {0} entsperren
+876|Backup
+877|Ein Backup ist mit deiner Passphrase verschlüsselt: Bewahre es sicher auf – auf einer anderen Festplatte oder einem USB-Stick –, damit dich ein verlorener Computer nicht aus deinen Konten aussperrt.
+878|Verschlüsseltes Backup speichern …
+879|Aus einem Backup wiederherstellen …
+880|Backup gespeichert. Es öffnet sich nur mit deiner Passphrase.
+881|{0} Konten und {1} Passkeys wiederhergestellt.
+882|Passphrase des Backups
+883|Backup auswählen …
+884|Verschlüsseltes Backup speichern
+885|Luma-Backup
+886|Aus einem Backup wiederherstellen
+887|Das ist kein Luma-Backup.
+888|Falsche Passphrase für dieses Backup.
 `;

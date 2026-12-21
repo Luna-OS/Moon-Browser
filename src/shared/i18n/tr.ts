@@ -876,4 +876,17 @@ export default `
 873|{0} — Luma kodlarını şifreli tutar ve site istediğinde burada doldurur.
 874|{0} için iki adımlı kodlar
 875|{0} için iki adımlı kodların kilidini aç
+876|Yedek
+877|Yedek parolanla şifrelenir: güvenli bir yerde sakla — başka bir diskte veya USB bellekte — böylece kaybolan bir bilgisayar seni hesaplarının dışında bırakmaz.
+878|Şifreli yedek kaydet…
+879|Yedekten geri yükle…
+880|Yedek kaydedildi. Yalnızca parolanla açılır.
+881|{0} hesap ve {1} geçiş anahtarı geri yüklendi.
+882|Yedeğin parolası
+883|Yedeği seç…
+884|Şifreli yedek kaydet
+885|Luma yedeği
+886|Yedekten geri yükle
+887|Bu bir Luma yedeği değil.
+888|Bu yedek için yanlış parola.
 `;

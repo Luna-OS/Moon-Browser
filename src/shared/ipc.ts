@@ -205,6 +205,8 @@ export type InternalMethod =
   | "otp.erase"
   | "otp.passkeys"
   | "otp.removePasskey"
+  | "otp.saveBackup"
+  | "otp.restoreBackup"
   | "ai.keyStatus"
   | "ai.setKey"
   | "ai.removeKey"
@@ -341,6 +343,8 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "otp.erase",
     "otp.passkeys",
     "otp.removePasskey",
+    "otp.saveBackup",
+    "otp.restoreBackup",
   ],
 };
 

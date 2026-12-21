@@ -52,6 +52,7 @@ const KDF = { N: 2 ** 17, r: 8, p: 1 } as const;
 const IDLE_LOCK_MS = 5 * 60_000;
 const CLIPBOARD_CLEAR_MS = 30_000;
 const CHECK = "luma-authenticator-v1";
+const BACKUP_FORMAT = "luma-two-factor-backup";
 
 interface Stored {
   version: 1;
@@ -283,6 +284,104 @@ export class Authenticator {
     // sign-in pages without an account stop asking for the passphrase.
     if (!stored.index?.otp && this.keyring() && this.accounts.length) this.save();
     return null;
+  }
+
+  /**
+   * An encrypted backup: the accounts and passkeys sealed exactly as in the
+   * vault — AES-256-GCM under the passphrase's scrypt key — but without the
+   * keyring's layer, so the file opens on another computer, and only with
+   * the passphrase. Unlocked only.
+   */
+  backup(): string | null {
+    if (!this.key) return null;
+    const stored = this.read();
+    if (!stored) return null;
+    return JSON.stringify(
+      {
+        format: BACKUP_FORMAT,
+        version: 1,
+        created: new Date().toISOString(),
+        salt: stored.salt,
+        kdf: stored.kdf,
+        check: stored.check,
+        data: seal(this.key, this.payload()),
+      },
+      null,
+      1,
+    );
+  }
+
+  /**
+   * Restores a backup's accounts and passkeys into this (unlocked) vault,
+   * with the passphrase it was made under. Returns what came in, or an error.
+   */
+  async restore(
+    text: string,
+    passphrase: string,
+  ): Promise<{ accounts: number; passkeys: number } | { error: string }> {
+    if (!this.key) return { error: "Unlock the two-factor codes first." };
+    let b: Partial<Stored> & { format?: unknown };
+    try {
+      b = JSON.parse(text) as typeof b;
+    } catch {
+      return { error: "This isn't a Luma backup." };
+    }
+    if (
+      b.format !== BACKUP_FORMAT ||
+      typeof b.salt !== "string" ||
+      typeof b.check !== "string" ||
+      typeof b.data !== "string"
+    )
+      return { error: "This isn't a Luma backup." };
+    const kdf =
+      b.kdf && b.kdf.N >= 2 ** 14 && b.kdf.N <= 2 ** 20 && b.kdf.r === 8 && b.kdf.p === 1
+        ? b.kdf
+        : null;
+    if (!kdf) return { error: "This isn't a Luma backup." };
+    const wait = this.status().wait;
+    if (wait > 0) return { error: `Too many wrong tries — wait ${wait} seconds.` };
+    const key = await derive(passphrase, Buffer.from(b.salt, "base64"), kdf);
+    let data: { accounts?: Account[]; passkeys?: StoredPasskey[] } | Account[];
+    try {
+      if (open(key, b.check) !== CHECK) throw new Error("wrong");
+      data = JSON.parse(open(key, b.data)) as typeof data;
+    } catch {
+      if (++this.failures >= 3)
+        this.waitUntil = Date.now() + 2 ** Math.min(this.failures - 3, 10) * 5_000;
+      return { error: "Wrong passphrase for this backup." };
+    } finally {
+      key.fill(0);
+    }
+    this.failures = 0;
+    const accounts = (Array.isArray(data) ? data : (data.accounts ?? [])).filter(
+      (a) => a && typeof a.id === "string" && makeAccount(a),
+    );
+    const passkeys = Array.isArray(data)
+      ? []
+      : (data.passkeys ?? []).filter(
+          (p) =>
+            p &&
+            typeof p.id === "string" &&
+            typeof p.rpId === "string" &&
+            typeof p.privateKey === "string",
+        );
+    let added = 0;
+    for (const a of accounts)
+      if (!this.accounts.some((x) => sameAccount(x, a))) {
+        this.accounts.push(a);
+        added++;
+      }
+    let keys = 0;
+    for (const p of passkeys)
+      if (!this.passkeys.some((x) => x.id === p.id)) {
+        this.passkeys.push(p);
+        keys++;
+      }
+    if (added || keys) {
+      this.save();
+      this.onChange();
+    }
+    return { accounts: added, passkeys: keys };
   }
 
   async changePassphrase(current: string, next: string): Promise<string | null> {
@@ -631,4 +730,41 @@ export async function importOtpFile(
   } catch (err) {
     return { added: 0, found: 0, error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+/** Settings → Two-factor codes → Save an encrypted backup. */
+export async function saveOtpBackup(win: BrowserWindow, auth: Authenticator): Promise<boolean> {
+  const { dialog } = await import("electron");
+  const { writeFile } = await import("node:fs/promises");
+  const text = auth.backup();
+  if (!text) return false;
+  const day = new Date().toISOString().slice(0, 10);
+  const result = await dialog.showSaveDialog(win, {
+    title: t("Save an encrypted backup"),
+    defaultPath: `Luma two-factor backup ${day}.luma2fa`,
+    filters: [{ name: t("Luma backup"), extensions: ["luma2fa"] }],
+  });
+  if (result.canceled || !result.filePath) return false;
+  await writeFile(result.filePath, text, { mode: 0o600 });
+  return true;
+}
+
+/** Settings → Two-factor codes → Restore from a backup (its passphrase given). */
+export async function restoreOtpBackup(
+  win: BrowserWindow,
+  auth: Authenticator,
+  passphrase: string,
+): Promise<{ accounts: number; passkeys: number } | { error: string } | null> {
+  const { dialog } = await import("electron");
+  const { readFile, stat } = await import("node:fs/promises");
+  const result = await dialog.showOpenDialog(win, {
+    title: t("Restore from a backup"),
+    buttonLabel: t("Restore"),
+    filters: [{ name: t("Luma backup"), extensions: ["luma2fa", "json"] }],
+    properties: ["openFile"],
+  });
+  const file = result.filePaths[0];
+  if (result.canceled || !file) return null;
+  if ((await stat(file)).size > MAX_FILE) return { error: "This file is too large" };
+  return auth.restore(await readFile(file, "utf8"), passphrase);
 }

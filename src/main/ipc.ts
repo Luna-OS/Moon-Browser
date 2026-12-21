@@ -40,7 +40,7 @@ import type { AboutInfo, ClearDataOptions, PermissionKind, Suggestion } from "@s
 import { SITE_KINDS } from "./permissions";
 import type { Browser } from "./browser";
 import { exportPasswordFile, importPasswordFile } from "./password-files";
-import { importOtpFile } from "./authenticator";
+import { importOtpFile, restoreOtpBackup, saveOtpBackup } from "./authenticator";
 import { defaultPdfApp } from "./default-browser";
 import { engineSettingsChanged } from "./engine-settings";
 import type { Tab } from "./tab";
@@ -703,6 +703,9 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
         : "No passphrase",
     "otp.erase": () => browser.authenticator.erase(),
     "otp.passkeys": () => browser.authenticator.listPasskeys(),
+    "otp.saveBackup": (tab) => saveOtpBackup(tab.window.win, browser.authenticator),
+    "otp.restoreBackup": (tab, pass) =>
+      isStr(pass, 1024) ? restoreOtpBackup(tab.window.win, browser.authenticator, pass) : null,
     "otp.removePasskey": (_tab, id) => {
       if (isStr(id, 200)) browser.authenticator.removePasskey(id);
     },
