@@ -143,6 +143,44 @@ class MainActivity : FragmentActivity(), BrowserHost {
         )
     }
 
+    /**
+     * A page's code field asks for its code: unlocked with fingerprint, face
+     * or screen lock (the codes' key needs it), the person picks when there
+     * are several, and the codes lock again right after.
+     */
+    override fun otpFor(host: String, done: (String?) -> Unit) {
+        val pick: () -> Unit = {
+            val list = OtpVault.accounts.orEmpty().filter { Otp.matches(it, host) }
+            fun code(a: OtpAccount): String? {
+                if (a.type == "totp") {
+                    val now = System.currentTimeMillis()
+                    // About to run out: the next one, so the site still takes it.
+                    val left = a.period - (now / 1000 % a.period)
+                    return Otp.totp(a, if (left < 3) now + 3000 else now)
+                }
+                val c = Otp.hotp(Otp.base32Decode(a.secret) ?: return null, a.counter, a.algorithm, a.digits)
+                saveOtp(OtpVault.accounts.orEmpty().map { if (it.id == a.id) it.copy(counter = it.counter + 1) else it })
+                return c
+            }
+            when (list.size) {
+                0 -> { OtpVault.lock(); done(null) }
+                1 -> { val c = code(list[0]); OtpVault.lock(); done(c) }
+                else -> android.app.AlertDialog.Builder(this)
+                    .setTitle("Which two-factor code for $host?")
+                    .setItems(list.map { listOf(it.issuer, it.account).filter(String::isNotEmpty).joinToString(" · ").ifEmpty { host } }.toTypedArray()) { _, i ->
+                        val c = code(list[i]); OtpVault.lock(); done(c)
+                    }
+                    .setNegativeButton("Cancel") { _, _ -> OtpVault.lock(); done(null) }
+                    .show()
+                    .let { }
+            }
+        }
+        if (OtpVault.accounts != null) return pick()
+        authenticate("Two-factor code for $host") {
+            if (OtpVault.open() == OtpVault.Result.Ok) pick() else done(null)
+        }
+    }
+
     private fun openTwoFactor() = authenticate("Two-factor codes") {
         when (val r = OtpVault.open()) {
             OtpVault.Result.Ok -> chrome.overlay = Overlay.TWO_FACTOR

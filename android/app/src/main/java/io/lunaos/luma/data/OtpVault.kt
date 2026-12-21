@@ -42,8 +42,36 @@ object OtpVault {
     var broken by mutableStateOf<String?>(null)
         private set
 
-    fun init(dataDir: File) {
+    private lateinit var indexFile: File
+    private var indexCipher: StoreCipher? = null
+
+    fun init(dataDir: File, cipher: StoreCipher?) {
         file = File(dataDir, "otp.bin")
+        indexFile = File(dataDir, "otp-index.json")
+        indexCipher = cipher
+    }
+
+    private fun hash(s: String) = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /**
+     * Whether an account may be for the page at `host`, without unlocking:
+     * hashes of the accounts' sites and names, sealed with Luma's data key
+     * (not the codes' own, which needs the person). Without that key there
+     * is no index, and a code field asks every time.
+     */
+    fun mayHave(host: String): Boolean {
+        if (!exists()) return false
+        val cipher = indexCipher ?: return true
+        val text = SealedFile.read(indexFile, cipher)?.first ?: return true
+        val known = text.split('\n').toSet()
+        return io.lunaos.luma.core.Otp.pageIndexKeys(host).any { hash(it) in known }
+    }
+
+    private fun writeIndex(list: List<OtpAccount>) {
+        val cipher = indexCipher ?: return
+        val keys = list.flatMap { io.lunaos.luma.core.Otp.indexKeys(it) }.map(::hash).toSet()
+        runCatching { SealedFile.write(indexFile, keys.joinToString("\n"), cipher) }
     }
 
     fun exists() = file.exists()
@@ -99,6 +127,7 @@ object OtpVault {
         cipher.init(Cipher.DECRYPT_MODE, k, GCMParameterSpec(128, data, 1, ivSize))
         val text = String(cipher.doFinal(data, 1 + ivSize, data.size - 1 - ivSize), Charsets.UTF_8)
         accounts = json.decodeFromString(serializer, text)
+        if (!indexFile.exists() && !SealedFile.sealed(indexFile).exists()) writeIndex(accounts!!)
         Result.Ok
     }
 
@@ -114,6 +143,7 @@ object OtpVault {
         tmp.writeBytes(sealed)
         if (!tmp.renameTo(file)) return@guarded Result.Failed("The two-factor codes couldn't be saved.")
         accounts = list
+        writeIndex(list)
         Result.Ok
     }
 

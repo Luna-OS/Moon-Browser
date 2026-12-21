@@ -32,6 +32,8 @@ data class OtpAccount(
     val digits: Int = 6,
     val period: Int = 30,
     val counter: Long = 0,
+    /** The site it was set up on ("github.com"), when known. */
+    val site: String = "",
 )
 
 object Otp {
@@ -231,6 +233,47 @@ object Otp {
 
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.int(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+
+    // ── Which site an account is for (as src/shared/otp.ts) ──
+
+    /** "GitHub, Inc." → "github". */
+    fun issuerKey(issuer: String): String =
+        java.text.Normalizer.normalize(issuer.lowercase(), java.text.Normalizer.Form.NFKD)
+            .replace(Regex("[,.]?\\s*(inc|llc|ltd|gmbh|ag|corp|corporation|co)\\.?$"), "")
+            .replace(Regex("\\.(com|net|org|io|de|app)$"), "")
+            .replace(Regex("[^a-z0-9]"), "")
+
+    private val TWO_PART = setOf("co", "com", "org", "net", "ac", "gov", "edu", "ne", "or", "gv")
+
+    /** The site ("github.com", "bbc.co.uk") and its name ("github") of a host. */
+    fun pageKeys(host: String): Pair<String, String>? {
+        val labels = host.lowercase().trimEnd('.').split('.').filter { it.isNotEmpty() }
+        if (labels.isEmpty()) return null
+        if (labels.size == 1) return labels[0] to issuerKey(labels[0])
+        val twoPart = labels.size >= 3 && labels[labels.size - 1].length == 2 && labels[labels.size - 2] in TWO_PART
+        val take = if (twoPart) 3 else 2
+        val site = labels.takeLast(take).joinToString(".")
+        return site to issuerKey(labels[labels.size - take])
+    }
+
+    /** Whether an account is for the page at `host`: its site, or exactly its issuer's name. */
+    fun matches(a: OtpAccount, host: String): Boolean {
+        val (site, name) = pageKeys(host) ?: return false
+        if (a.site.isNotEmpty()) return a.site == site
+        val issuer = issuerKey(a.issuer)
+        return issuer.isNotEmpty() && issuer == name
+    }
+
+    /** The keys an index keeps for an account (hashed), to tell a page while locked. */
+    fun indexKeys(a: OtpAccount): List<String> = buildList {
+        if (a.site.isNotEmpty()) add("site:${a.site}")
+        issuerKey(a.issuer).takeIf { it.isNotEmpty() }?.let { add("name:$it") }
+    }
+
+    fun pageIndexKeys(host: String): List<String> {
+        val (site, name) = pageKeys(host) ?: return emptyList()
+        return listOf("site:$site", "name:$name")
+    }
 
     class Imported(val accounts: List<OtpAccount>, val error: String? = null)
 

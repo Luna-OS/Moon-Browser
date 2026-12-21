@@ -62,4 +62,18 @@ class OtpTest {
         assertNotNull(Otp.import("hello").error)
         assertTrue(Otp.import("{not json").error!!.contains("JSON"))
     }
+
+    @Test
+    fun matchesOnlyTheSiteOrTheExactName() {
+        assertEquals("github.com" to "github", Otp.pageKeys("login.github.com"))
+        assertEquals("bbc.co.uk" to "bbc", Otp.pageKeys("www.bbc.co.uk"))
+        val gh = OtpAccount(issuer = "GitHub", secret = hello)
+        assertTrue(Otp.matches(gh, "github.com"))
+        assertTrue(Otp.matches(OtpAccount(issuer = "GitHub, Inc.", secret = hello), "github.com"))
+        assertTrue(!Otp.matches(gh, "githubb.com"))
+        assertTrue(!Otp.matches(OtpAccount(issuer = "Microsoft", secret = hello), "micro.com"))
+        val set = OtpAccount(issuer = "github", site = "github.com", secret = hello)
+        assertTrue(Otp.matches(set, "github.com"))
+        assertTrue(!Otp.matches(set, "github.evil.com"))
+    }
 }
