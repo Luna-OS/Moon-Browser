@@ -73,6 +73,12 @@ interface BrowserHost {
 
     /** A page asks for its two-factor code: the code, or null (OtpBridge). */
     fun otpFor(host: String, done: (String?) -> Unit)
+
+    /**
+     * A site's two-factor setup (an otpauth link tapped, or its QR code on
+     * the page): offered to add; the first code back for the page, or null.
+     */
+    fun offerOtpSetup(text: String, host: String, done: (String?) -> Unit)
     fun showLinkMenu(menu: LinkMenu)
     fun notify(message: String)
 }
@@ -450,7 +456,11 @@ class TabManager(private val host: BrowserHost) {
         // The password manager's script and channel (PasswordBridge.kt).
         PasswordBridge.install(wv, tab.isPrivate) { host.offerPassword(it) }
         // Two-factor codes, filled in where a site asks (OtpBridge.kt).
-        OtpBridge.install(wv, tab.isPrivate) { site, done -> host.otpFor(site, done) }
+        OtpBridge.install(
+            wv, tab.isPrivate,
+            ask = { site, done -> host.otpFor(site, done) },
+            setup = { text, site, done -> host.offerOtpSetup(text, site, done) },
+        )
         // Typing is always readable, in every frame (FieldContrast.kt).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(wv, FieldContrast.SCRIPT, setOf("*"))
@@ -560,6 +570,12 @@ class TabManager(private val host: BrowserHost) {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url.toString()
             val scheme = request.url.scheme?.lowercase().orEmpty()
+            // A site's two-factor setup link: offered to Luma's codes (after a tap only).
+            if (scheme == "otpauth" || scheme == "otpauth-migration") {
+                val site = runCatching { android.net.Uri.parse(view.url).host }.getOrNull()
+                if (request.hasGesture() && !tab.isPrivate && site != null) host.offerOtpSetup(url, site) {}
+                return true
+            }
             if (scheme !in WEB_SCHEMES) {
                 // tel:, mailto:, intent:, market: … only after a tap, never from a script on its own.
                 if (request.hasGesture() || !request.isRedirect) openOutside(url, view)

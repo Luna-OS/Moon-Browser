@@ -19,16 +19,34 @@ import io.lunaos.luma.data.OtpVault
  * screen lock (MainActivity.otpFor); never in private tabs.
  */
 object OtpBridge {
-    fun install(wv: WebView, private: Boolean, ask: (host: String, done: (String?) -> Unit) -> Unit) {
+    fun install(
+        wv: WebView,
+        private: Boolean,
+        ask: (host: String, done: (String?) -> Unit) -> Unit,
+        setup: (text: String, host: String, done: (String?) -> Unit) -> Unit,
+    ) {
         if (private) return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
             !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         ) return
         var lastAsked = 0L
+        var scans = 0
+        var scannedPage = ""
         WebViewCompat.addWebMessageListener(wv, "lumaOtp", setOf("https://*")) {
                 _: WebView, message: WebMessageCompat, sourceOrigin: Uri, _: Boolean, reply: JavaScriptReplyProxy ->
-            if (sourceOrigin.scheme != "https" || message.data != "code") return@addWebMessageListener
+            if (sourceOrigin.scheme != "https") return@addWebMessageListener
             val host = sourceOrigin.host?.lowercase() ?: return@addWebMessageListener
+            if (message.data == "scan") {
+                // A setup page: what the tab shows is read for a QR code, a few times per page at most.
+                val page = wv.url ?: ""
+                if (page != scannedPage) { scannedPage = page; scans = 0 }
+                if (scans++ >= 3) return@addWebMessageListener
+                val text = qrOnScreen(wv) ?: return@addWebMessageListener
+                if (!text.startsWith("otpauth:") && !text.startsWith("otpauth-migration:")) return@addWebMessageListener
+                setup(text, host) { code -> if (code != null) reply.postMessage(code) }
+                return@addWebMessageListener
+            }
+            if (message.data != "code") return@addWebMessageListener
             if (!OtpVault.mayHave(host)) return@addWebMessageListener
             // A page can't keep the unlock prompt coming.
             val now = System.currentTimeMillis()
@@ -37,6 +55,27 @@ object OtpBridge {
             ask(host) { code -> if (code != null) reply.postMessage(code) }
         }
         WebViewCompat.addDocumentStartJavaScript(wv, SCRIPT, setOf("https://*"))
+    }
+
+    /** The QR code in what the WebView shows now, or null. */
+    private fun qrOnScreen(wv: WebView): String? {
+        if (wv.width <= 0 || wv.height <= 0) return null
+        val scale = if (wv.width > 1200) 2 else 1
+        val bitmap = android.graphics.Bitmap.createBitmap(wv.width / scale, wv.height / scale, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.scale(1f / scale, 1f / scale)
+        canvas.translate(-wv.scrollX.toFloat(), -wv.scrollY.toFloat())
+        wv.draw(canvas)
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        bitmap.recycle()
+        val source = com.google.zxing.RGBLuminanceSource(bitmap.width, bitmap.height, pixels)
+        return runCatching {
+            com.google.zxing.qrcode.QRCodeReader().decode(
+                com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source)),
+                mapOf(com.google.zxing.DecodeHintType.TRY_HARDER to true),
+            ).text
+        }.getOrNull()
     }
 
     private const val SCRIPT = """(() => {
@@ -81,5 +120,25 @@ object OtpBridge {
     field = t;
     try { lumaOtp.postMessage("code"); } catch (err) {}
   }, true);
+  // A setup page: a QR code beside words like "authenticator app".
+  if (window.top !== window) return;
+  const SETUP = /authenticator|authentifizierungs|google auth|two.?factor|2fa|zwei.?faktor|totp|scan (the|this) (qr )?code|qr.?code (scannen|scan)|einrichten/i;
+  let looks = 0, timer = 0;
+  const look = () => {
+    if (looks >= 3) return;
+    const text = (document.body && document.body.innerText || "").slice(0, 20000);
+    if (!SETUP.test(text)) return;
+    const qr = Array.from(document.querySelectorAll("img, canvas, svg")).some((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width >= 80 && r.width <= 600 && Math.abs(r.width - r.height) < 12 && r.bottom > 0 && r.top < innerHeight;
+    });
+    if (!qr) return;
+    looks++;
+    field = Array.from(document.querySelectorAll("input")).find((i) => isCode(i) && !i.value) || null;
+    try { lumaOtp.postMessage("scan"); } catch (err) {}
+  };
+  const soon = () => { clearTimeout(timer); timer = setTimeout(look, 1200); };
+  const start = () => { soon(); new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true }); else start();
 })()"""
 }

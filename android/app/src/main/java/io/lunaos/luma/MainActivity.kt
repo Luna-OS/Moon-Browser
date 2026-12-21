@@ -181,6 +181,38 @@ class MainActivity : FragmentActivity(), BrowserHost {
         }
     }
 
+    /**
+     * A site's two-factor setup: "Add to Luma?", then the fingerprint, face or
+     * screen lock; the account is kept with the site it was set up on, and its
+     * first code goes back to the page's confirmation field.
+     */
+    override fun offerOtpSetup(text: String, host: String, done: (String?) -> Unit) {
+        val found = Otp.import(text).accounts
+        if (found.isEmpty()) return done(null)
+        val site = Otp.pageKeys(host)?.first ?: host
+        val first = found.first()
+        val label = listOf(first.issuer, first.account).filter(String::isNotEmpty).joinToString(" · ").ifEmpty { host }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Add this two-factor account to Luma?")
+            .setMessage("$label\n\nLuma keeps its codes encrypted, and fills them in on $site when the site asks.")
+            .setNegativeButton("Not now") { _, _ -> done(null) }
+            .setOnCancelListener { done(null) }
+            .setPositiveButton("Add") { _, _ ->
+                authenticate("Add a two-factor account") {
+                    if (OtpVault.open() != OtpVault.Result.Ok) return@authenticate done(null)
+                    val current = OtpVault.accounts.orEmpty()
+                    val fresh = found.filter { a -> current.none { it.secret == a.secret && it.type == a.type } }.map { it.copy(site = site) }
+                    if (fresh.isNotEmpty()) saveOtp(current + fresh)
+                    val account = fresh.firstOrNull() ?: current.firstOrNull { it.secret == first.secret } ?: first
+                    val code = if (account.type == "totp") Otp.totp(account, System.currentTimeMillis()) else null
+                    OtpVault.lock()
+                    Toast.makeText(this, if (fresh.isNotEmpty()) "Added to your two-factor codes." else "Already in your two-factor codes.", Toast.LENGTH_SHORT).show()
+                    done(code)
+                }
+            }
+            .show()
+    }
+
     private fun openTwoFactor() = authenticate("Two-factor codes") {
         when (val r = OtpVault.open()) {
             OtpVault.Result.Ok -> chrome.overlay = Overlay.TWO_FACTOR
