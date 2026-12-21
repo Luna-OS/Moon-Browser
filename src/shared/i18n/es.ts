@@ -876,4 +876,17 @@ export default `
 873|{0}: Luma guarda sus códigos cifrados y los rellena aquí cuando el sitio los pide.
 874|Códigos de dos factores para {0}
 875|Desbloquear los códigos de dos factores para {0}
+876|Copia de seguridad
+877|Una copia de seguridad se cifra con tu frase de contraseña: guárdala en un lugar seguro —otro disco o una memoria USB— para que perder el ordenador no te deje fuera de tus cuentas.
+878|Guardar una copia cifrada…
+879|Restaurar desde una copia…
+880|Copia guardada. Solo se abre con tu frase de contraseña.
+881|Se restauraron {0} cuentas y {1} llaves de acceso.
+882|Frase de contraseña de la copia
+883|Elegir la copia…
+884|Guardar una copia cifrada
+885|Copia de Luma
+886|Restaurar desde una copia
+887|Esto no es una copia de Luma.
+888|Frase de contraseña incorrecta para esta copia.
 `;

@@ -876,4 +876,17 @@ export default `
 873|{0} — Luma bewaart de codes versleuteld en vult ze hier in wanneer de site erom vraagt.
 874|Tweestapscodes voor {0}
 875|Tweestapscodes ontgrendelen voor {0}
+876|Back-up
+877|Een back-up is versleuteld met je wachtwoordzin: bewaar hem veilig — op een andere schijf of een USB-stick — zodat een verloren computer je niet buitensluit.
+878|Versleutelde back-up opslaan…
+879|Herstellen vanuit een back-up…
+880|Back-up opgeslagen. Hij opent alleen met je wachtwoordzin.
+881|{0} accounts en {1} toegangssleutels hersteld.
+882|Wachtwoordzin van de back-up
+883|Back-up kiezen…
+884|Versleutelde back-up opslaan
+885|Luma-back-up
+886|Herstellen vanuit een back-up
+887|Dit is geen Luma-back-up.
+888|Onjuiste wachtwoordzin voor deze back-up.
 `;

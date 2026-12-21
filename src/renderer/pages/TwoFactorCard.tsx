@@ -258,3 +258,80 @@ export function PasskeyList() {
     </div>
   );
 }
+
+/**
+ * An encrypted backup of the codes and passkeys: a file that opens only
+ * with the passphrase (on this computer or another), and restoring one.
+ */
+export function Backup() {
+  const [restoring, setRestoring] = useState(false);
+  const [pass, setPass] = useState("");
+  const [note, setNote] = useState<{ text: string; warn: boolean } | null>(null);
+  return (
+    <div className="flex flex-col gap-2 px-5 py-3.5">
+      <p className="m-0 text-sm text-(--mb-text-muted)">
+        A backup is encrypted with your passphrase: keep it somewhere safe — on another disk or a
+        USB stick — so a lost computer doesn't lock you out of your accounts.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className="mb-btn"
+          onClick={() =>
+            void api.otpSaveBackup().then((ok) => {
+              if (ok)
+                setNote({ text: "Backup saved. It opens only with your passphrase.", warn: false });
+            })
+          }
+        >
+          Save an encrypted backup…
+        </button>
+        <button
+          type="button"
+          className="mb-btn mb-btn-ghost"
+          onClick={() => setRestoring((r) => !r)}
+        >
+          Restore from a backup…
+        </button>
+      </div>
+      {restoring && (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            void api.otpRestoreBackup(pass).then((r) => {
+              setPass("");
+              if (!r) return;
+              if ("error" in r) setNote({ text: r.error, warn: true });
+              else {
+                setNote({
+                  text: `Restored ${r.accounts} accounts and ${r.passkeys} passkeys.`,
+                  warn: false,
+                });
+                setRestoring(false);
+              }
+            });
+          }}
+        >
+          <PassphraseField
+            label="The backup's passphrase"
+            value={pass}
+            onChange={setPass}
+            autoFocus
+          />
+          <button type="submit" className="mb-btn" disabled={!pass}>
+            Choose the backup…
+          </button>
+        </form>
+      )}
+      {note && (
+        <p
+          className={`m-0 text-sm ${note.warn ? "text-(--mb-warning)" : "text-(--mb-success)"}`}
+          role="status"
+        >
+          {note.text}
+        </p>
+      )}
+    </div>
+  );
+}

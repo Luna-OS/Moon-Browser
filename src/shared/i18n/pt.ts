@@ -876,4 +876,17 @@ export default `
 873|{0} — A Luma guarda os códigos criptografados e os preenche aqui quando o site pede.
 874|Códigos de dois fatores para {0}
 875|Desbloquear os códigos de dois fatores para {0}
+876|Backup
+877|Um backup é criptografado com sua frase-passe: guarde-o em local seguro — outro disco ou um pendrive — para que um computador perdido não o tranque fora das suas contas.
+878|Salvar um backup criptografado…
+879|Restaurar de um backup…
+880|Backup salvo. Ele só abre com sua frase-passe.
+881|{0} contas e {1} chaves de acesso restauradas.
+882|Frase-passe do backup
+883|Escolher o backup…
+884|Salvar um backup criptografado
+885|Backup do Luma
+886|Restaurar de um backup
+887|Isto não é um backup do Luma.
+888|Frase-passe incorreta para este backup.
 `;

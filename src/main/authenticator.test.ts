@@ -133,4 +133,41 @@ describe("the vault", () => {
     other.erase();
     expect(other.status()).toMatchObject({ exists: false, unlocked: false });
   });
+
+  it(
+    "backs up encrypted, and restores only with the backup's passphrase",
+    { timeout: 90_000 },
+    async () => {
+      const a = make();
+      await a.auth.create("first computer pass");
+      a.auth.add(LINK);
+      const backup = a.auth.backup()!;
+      expect(backup).not.toContain("JBSWY3DPEHPK3PXP");
+      expect(backup).not.toContain("alice");
+      expect((JSON.parse(backup) as { format: string }).format).toBe("luma-two-factor-backup");
+
+      const b = make();
+      await b.auth.create("second computer pass");
+      expect(await b.auth.restore(backup, "not the passphrase")).toEqual({
+        error: "Wrong passphrase for this backup.",
+      });
+      expect(await b.auth.restore("{}", "x")).toEqual({ error: "This isn't a Luma backup." });
+      expect(await b.auth.restore(backup, "first computer pass")).toEqual({
+        accounts: 1,
+        passkeys: 0,
+      });
+      expect(b.auth.list()).toHaveLength(1);
+      // Twice: nothing doubles.
+      expect(await b.auth.restore(backup, "first computer pass")).toEqual({
+        accounts: 0,
+        passkeys: 0,
+      });
+      // Locked: no backup, no restore.
+      b.auth.lock();
+      expect(b.auth.backup()).toBeNull();
+      expect(await b.auth.restore(backup, "first computer pass")).toEqual({
+        error: "Unlock the two-factor codes first.",
+      });
+    },
+  );
 });

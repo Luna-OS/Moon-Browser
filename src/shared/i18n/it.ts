@@ -876,4 +876,17 @@ export default `
 873|{0}: Luma conserva i codici cifrati e li compila qui quando il sito li chiede.
 874|Codici a due fattori per {0}
 875|Sblocca i codici a due fattori per {0}
+876|Backup
+877|Un backup è cifrato con la tua passphrase: conservalo al sicuro, su un altro disco o una chiavetta USB, così un computer perso non ti chiude fuori dai tuoi account.
+878|Salva un backup cifrato…
+879|Ripristina da un backup…
+880|Backup salvato. Si apre solo con la tua passphrase.
+881|Ripristinati {0} account e {1} passkey.
+882|Passphrase del backup
+883|Scegli il backup…
+884|Salva un backup cifrato
+885|Backup di Luma
+886|Ripristina da un backup
+887|Questo non è un backup di Luma.
+888|Passphrase errata per questo backup.
 `;

@@ -876,4 +876,17 @@ export default `
 873|{0} — Luma przechowuje kody zaszyfrowane i wpisuje je tutaj, gdy strona o nie prosi.
 874|Kody dwuskładnikowe dla {0}
 875|Odblokuj kody dwuskładnikowe dla {0}
+876|Kopia zapasowa
+877|Kopia zapasowa jest zaszyfrowana twoją frazą hasła: przechowuj ją bezpiecznie — na innym dysku lub pendrivie — aby utrata komputera nie odcięła cię od kont.
+878|Zapisz zaszyfrowaną kopię…
+879|Przywróć z kopii…
+880|Kopia zapisana. Otworzy się tylko z twoją frazą hasła.
+881|Przywrócono konta: {0} i klucze dostępu: {1}.
+882|Fraza hasła kopii
+883|Wybierz kopię…
+884|Zapisz zaszyfrowaną kopię
+885|Kopia Luma
+886|Przywróć z kopii
+887|To nie jest kopia Luma.
+888|Nieprawidłowa fraza hasła dla tej kopii.
 `;
