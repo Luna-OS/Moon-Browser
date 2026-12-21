@@ -70,6 +70,9 @@ interface BrowserHost {
     fun chooseFiles(params: WebChromeClient.FileChooserParams, callback: ValueCallback<Array<Uri>>): Boolean
     /** A sign-in to offer saving (PasswordBridge). */
     fun offerPassword(offer: PasswordOffer)
+
+    /** A page asks for its two-factor code: the code, or null (OtpBridge). */
+    fun otpFor(host: String, done: (String?) -> Unit)
     fun showLinkMenu(menu: LinkMenu)
     fun notify(message: String)
 }
@@ -446,6 +449,8 @@ class TabManager(private val host: BrowserHost) {
         }
         // The password manager's script and channel (PasswordBridge.kt).
         PasswordBridge.install(wv, tab.isPrivate) { host.offerPassword(it) }
+        // Two-factor codes, filled in where a site asks (OtpBridge.kt).
+        OtpBridge.install(wv, tab.isPrivate) { site, done -> host.otpFor(site, done) }
         // Typing is always readable, in every frame (FieldContrast.kt).
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(wv, FieldContrast.SCRIPT, setOf("*"))

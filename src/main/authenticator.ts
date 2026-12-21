@@ -200,7 +200,10 @@ export class Authenticator {
     const stored = this.read();
     if (!stored) return;
     stored.data = seal(this.key, this.payload());
-    stored.index = this.index();
+    // The index names sites (as hashes, but a list of known sites would
+    // find them): only where the keyring seals the file too.
+    if (this.keyring()) stored.index = this.index();
+    else delete stored.index;
     this.write(stored);
   }
 
@@ -276,6 +279,9 @@ export class Authenticator {
         );
     this.verifiedAt = Date.now();
     this.unlocked(key);
+    // A vault from before the index knew the codes: brought up to date, so
+    // sign-in pages without an account stop asking for the passphrase.
+    if (!stored.index?.otp && this.keyring() && this.accounts.length) this.save();
     return null;
   }
 
@@ -319,6 +325,7 @@ export class Authenticator {
   mayHaveCode(host: string): boolean {
     const keys = pageKeys(host);
     if (!keys) return false;
+    if (this.key) return this.accounts.some((a) => accountMatches(a, host));
     let index: Stored["index"];
     try {
       index = this.read()?.index;
@@ -347,13 +354,21 @@ export class Authenticator {
 
   /** Whether a passkey of Luma's could answer (works while locked: hashes only). */
   mayHavePasskey(rpId: string, credentialIds: string[]): boolean {
+    // Unlocked: the passkeys themselves tell.
+    if (this.key) {
+      const mine = this.passkeys.filter((p) => p.rpId === rpId);
+      return credentialIds.length
+        ? mine.some((p) => credentialIds.includes(p.id))
+        : mine.length > 0;
+    }
     let index: Stored["index"];
     try {
       index = this.read()?.index;
     } catch {
       return false;
     }
-    if (!index) return false;
+    // No index (no keyring): can't tell while locked; Luma's vault is asked.
+    if (!index) return this.status().exists;
     const h = (s: string) => createHash("sha256").update(s).digest("hex");
     if (credentialIds.length) return credentialIds.some((id) => index.ids.includes(h(id)));
     return index.sites.includes(h(rpId));

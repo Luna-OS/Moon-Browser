@@ -182,11 +182,14 @@ describe("Luma's passkeys", () => {
           ask,
         ),
       ).rejects.toMatchObject({ domName: "NotAllowedError" });
-      // The index tells, while locked, whose passkey it is — and nothing more.
-      vault.lock();
-      expect(vault.mayHavePasskey("example.com", [])).toBe(true);
+      // Unlocked, the passkeys themselves tell whose they are.
       expect(vault.mayHavePasskey("example.com", [made.id])).toBe(true);
       expect(vault.mayHavePasskey("other.com", [])).toBe(false);
+      // Locked and without a keyring (as here), the file names no sites at
+      // all: no index, so Luma's vault is asked (it says when it has none).
+      vault.lock();
+      expect(readFileSync(file, "latin1")).not.toContain("index");
+      expect(vault.mayHavePasskey("example.com", [made.id])).toBe(true);
     },
   );
 
