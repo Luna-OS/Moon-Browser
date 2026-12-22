@@ -6,10 +6,11 @@ import XCTest
 /// `TEST_RUNNER_LUMA_SHOTS`), a picture of each goes into that folder.
 @MainActor
 final class LookTests: XCTestCase {
-    private func show<Page: View>(_ name: String, _ page: Page, tabs: TabManager = TabManager(), seconds: Double = 0.8) async throws {
+    private func show<Page: View>(_ name: String, _ page: Page, tabs: TabManager? = nil, seconds: Double = 0.8) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert
+        let tabs = tabs ?? TabManager()
         let chrome = BrowserChromeModel()
         window.rootViewController = UIHostingController(rootView: page
             .environmentObject(AppSettings.shared)
