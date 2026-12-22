@@ -201,7 +201,7 @@ final class BookmarkSyncTests: XCTestCase {
         first.url = "https://a.example/new"
         store.update(first)
         store.remove(id: store.bookmarks[1].id)
-        store.toggle(url: "https://c.example/3", title: "Three")
+        store.toggle(title: "Three", url: "https://c.example/3")
         XCTAssertEqual(removed, ["https://a.example/1", "https://b.example/2", "https://c.example/3"])
     }
 
