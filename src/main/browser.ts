@@ -262,6 +262,7 @@ export class Browser {
     installOtpFill(this);
     this.passwords.listen();
     this.authenticator.listen();
+    this.passkeys.listen();
     ipcMain.on(PAGE_GESTURE_CHANNEL, (event) =>
       this.tabFor(event.sender.id)?.markGesture(event.senderFrame?.origin ?? null),
     );

@@ -71,6 +71,8 @@ export function pageWebAuthn(call: (method: string, ...args: unknown[]) => Promi
       Object.defineProperty(target, key, { value, enumerable: true });
     return target;
   };
+  /** credProps, for the sites that ask whether a passkey was made. */
+  const extensionResults = (c: Json) => (c.residentKey ? { credProps: { rk: true } } : {});
   const credentialFrom = (kind: "create" | "get", c: Json) => {
     const response =
       kind === "create"
@@ -79,7 +81,7 @@ export function pageWebAuthn(call: (method: string, ...args: unknown[]) => Promi
             attestationObject: buffer(c.attestationObject as string),
             getTransports: () => [...(c.transports as string[])],
             getAuthenticatorData: () => buffer(c.authenticatorData as string),
-            getPublicKey: () => null,
+            getPublicKey: () => (c.publicKey ? buffer(c.publicKey as string) : null),
             getPublicKeyAlgorithm: () => c.publicKeyAlgorithm,
           })
         : own(Object.create(AuthenticatorAssertionResponse.prototype) as object, {
@@ -95,7 +97,7 @@ export function pageWebAuthn(call: (method: string, ...args: unknown[]) => Promi
       type: "public-key",
       authenticatorAttachment: attachment,
       response,
-      getClientExtensionResults: () => ({}),
+      getClientExtensionResults: () => extensionResults(c),
       toJSON: () => ({
         id: c.id,
         rawId: c.id,
@@ -109,6 +111,7 @@ export function pageWebAuthn(call: (method: string, ...args: unknown[]) => Promi
                 authenticatorData: c.authenticatorData,
                 transports: c.transports,
                 publicKeyAlgorithm: c.publicKeyAlgorithm,
+                ...(c.publicKey ? { publicKey: c.publicKey } : {}),
               }
             : {
                 clientDataJSON: c.clientDataJSON,
@@ -116,7 +119,7 @@ export function pageWebAuthn(call: (method: string, ...args: unknown[]) => Promi
                 signature: c.signature,
                 userHandle: c.userHandle,
               },
-        clientExtensionResults: {},
+        clientExtensionResults: extensionResults(c),
       }),
     });
   };
@@ -144,12 +147,16 @@ export function pageWebAuthn(call: (method: string, ...args: unknown[]) => Promi
     options: CredentialCreationOptions | CredentialRequestOptions,
   ) => {
     // Autofill-style sign-in (mediation "conditional") isn't offered: it waits until aborted.
-    if ((options as { mediation?: string }).mediation === "conditional")
-      return new Promise<never>((_, reject) =>
-        options.signal?.addEventListener("abort", () =>
-          reject(new DOMException("The operation was aborted.", "AbortError")),
-        ),
-      );
+    // A passkey made in the background ("create") never is: always asked for.
+    if ((options as { mediation?: string }).mediation === "conditional") {
+      if (kind === "create")
+        throw new DOMException("The operation is not allowed.", "NotAllowedError");
+      return new Promise<never>((_, reject) => {
+        const stop = () => reject(new DOMException("The operation was aborted.", "AbortError"));
+        if (options.signal?.aborted) stop();
+        else options.signal?.addEventListener("abort", stop, { once: true });
+      });
+    }
     const pk = options.publicKey as unknown as Json;
     const payload = kind === "create" ? creationJson(pk) : requestJson(pk);
     const signal = options.signal;
@@ -200,6 +207,25 @@ export function pageWebAuthn(call: (method: string, ...args: unknown[]) => Promi
     writable: true,
     configurable: true,
   });
+  // What newer sites ask instead of the two above and below: the same answers.
+  const capabilities = (PublicKeyCredential as { getClientCapabilities?: () => Promise<Json> })
+    .getClientCapabilities;
+  if (typeof capabilities === "function")
+    Object.defineProperty(PublicKeyCredential, "getClientCapabilities", {
+      value: async function getClientCapabilities() {
+        const own = await capabilities.call(PublicKeyCredential).catch(() => ({}));
+        const platform = await call("isAvailable").then(Boolean, () => false);
+        return {
+          ...own,
+          conditionalCreate: false,
+          conditionalGet: false,
+          passkeyPlatformAuthenticator: platform,
+          userVerifyingPlatformAuthenticator: platform,
+        };
+      },
+      writable: true,
+      configurable: true,
+    });
   Object.defineProperty(PublicKeyCredential, "isConditionalMediationAvailable", {
     value: function isConditionalMediationAvailable() {
       return Promise.resolve(false);

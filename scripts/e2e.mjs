@@ -97,6 +97,12 @@ const PAGES = {
   "/player": `<!doctype html><body style="margin:0">
     <button id="play" style="width:600px;height:150px" onclick="window.open('http://win-big.example/')">Play</button>
     <button id="own" style="width:600px;height:150px" onclick="window.open('/second')">Own</button></body>`,
+  // Links to an app, as "Open in Discord" does it: in a new window.
+  "/app-links": `<!doctype html><title>App links</title><body style="margin:0">
+    <a id="blank" target="_blank" href="moontest://one" style="display:block;width:300px;height:80px">One</a>
+    <button id="open" onclick="window.open('moontest://two')" style="width:300px;height:80px">Two</button></body>`,
+  "/signup": `<!doctype html><title>Sign up</title><body style="font:16px sans-serif;padding:2rem">
+    <form><input id="name" name="email"><br><br><input id="pw" type="password" name="password"><br><br><input id="again" type="password" name="repeat"></form></body>`,
   // A sign-in form: sending it goes on to the next page, as sign-ins do.
   "/login": `<!doctype html><title>Login page</title><body style="font:16px sans-serif;padding:2rem">
     <form id="form" onsubmit="location.href='/second';return false">
@@ -2029,6 +2035,129 @@ try {
       await press("W", [MOD]);
     },
   );
+
+  /** A real click on an element of the page at `path`, `down` pixels below its middle. */
+  const realClick = (path, selector, down = 0) =>
+    app.evaluate(
+      async ({ webContents }, [url, sel, dy]) => {
+        const wc = webContents.getAllWebContents().find((w) => w.getURL() === url);
+        const { x, y } = await wc.executeJavaScript(
+          `(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: Math.round(r.x + 30), y: Math.round(r.y + r.height / 2) }; })()`,
+        );
+        for (const type of ["mouseDown", "mouseUp"])
+          wc.sendInputEvent({ type, x, y: y + dy, button: "left", clickCount: 1 });
+      },
+      [`${base}${path}`, selector, down],
+    );
+
+  await check("a link to an app in a new window asks, then opens the app", async () => {
+    await press("T", [MOD]);
+    await goTo(`${base}/app-links`);
+    await waitFor(
+      async () => (await tabs()).some((t) => t.title === "App links"),
+      "the page with app links",
+    );
+    await app.evaluate(({ shell }) => {
+      globalThis.openedApps = [];
+      globalThis.realOpen = shell.openExternal;
+      shell.openExternal = (url) => (globalThis.openedApps.push(url), Promise.resolve());
+    });
+    const bar = ui.getByRole("alert").filter({ hasText: "open an app" });
+    // Without a click, nothing: a page can't start apps on its own.
+    await app.evaluate(
+      ({ webContents }, url) =>
+        webContents
+          .getAllWebContents()
+          .find((w) => w.getURL() === url)
+          .executeJavaScript("window.open('moontest://zero'); 0"),
+      `${base}/app-links`,
+    );
+    await new Promise((r) => setTimeout(r, 500));
+    if (await bar.count()) throw new Error("asked without a click");
+    for (const [selector, url, answer] of [
+      ["#blank", "moontest://one", "Block"],
+      ["#open", "moontest://two", "Open app"],
+    ]) {
+      await realClick("/app-links", selector);
+      await waitFor(() => bar.isVisible(), `the question for ${selector}`);
+      await bar.getByRole("button", { name: answer }).click();
+      await waitFor(async () => !(await bar.count()), "the question answered");
+      const opened = await app.evaluate(() => globalThis.openedApps);
+      if (opened.includes(url) !== (answer === "Open app"))
+        throw new Error(`${selector}, ${answer}: opened ${JSON.stringify(opened)}`);
+    }
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = globalThis.realOpen;
+    });
+    await press("W", [MOD]);
+  });
+
+  await check("signing up offers a strong password, for both fields", async () => {
+    await press("T", [MOD]);
+    await goTo(`${base}/signup`);
+    await waitFor(async () => (await tabs()).some((t) => t.title === "Sign up"), "the sign-up");
+    const values = () =>
+      app.evaluate(
+        ({ webContents }, url) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getURL() === url)
+            .executeJavaScript("[pw.value, again.value]"),
+        `${base}/signup`,
+      );
+    // The offer opens under the field; its row is about 45 pixels below.
+    await waitFor(async () => {
+      await realClick("/signup", "#pw");
+      await new Promise((r) => setTimeout(r, 700));
+      await realClick("/signup", "#pw", 52);
+      await new Promise((r) => setTimeout(r, 200));
+      return !!(await values())[0];
+    }, "the strong password filled in");
+    const [pw, again] = await values();
+    if (pw.length !== 20 || pw !== again) throw new Error(`filled ${pw} / ${again}`);
+    await press("W", [MOD]);
+  });
+
+  await check("a site can be left alone when it isn't about two-factor codes", async () => {
+    const vault = (code) =>
+      app.evaluate(
+        ({ webContents }, js) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getURL().startsWith("moon://authenticator"))
+            .executeJavaScript(`window.moon.invoke(${js})`),
+        code,
+      );
+    await vault("'otp.lock'");
+    const url = `${base.replace("127.0.0.1", "localhost")}/2fa-login`;
+    await press("T", [MOD]);
+    await goTo(url);
+    await waitFor(async () => (await tabs()).some((t) => t.url === url), "the sign-in page");
+    const focus = () =>
+      app.evaluate(
+        ({ webContents }, u) =>
+          webContents
+            .getAllWebContents()
+            .find((w) => w.getURL() === u)
+            .executeJavaScript("document.activeElement.blur(); d0.focus(); 0", true),
+        url,
+      );
+    const dialog = ui.locator(".mb-dialog");
+    await waitFor(async () => {
+      if (!(await dialog.count())) await focus();
+      await new Promise((r) => setTimeout(r, 400));
+      return (await dialog.count()) === 1;
+    }, "the question for the passphrase");
+    await dialog.getByText("Don't ask on this site again").click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await waitFor(async () => (await vault("'otp.status'")).muted === 1, "the site left alone");
+    await focus();
+    await new Promise((r) => setTimeout(r, 600));
+    if (await dialog.count()) throw new Error("asked again on the same page");
+    await vault("'otp.unmuteAll'");
+    if ((await vault("'otp.status'")).muted !== 0) throw new Error("still left alone");
+    await press("W", [MOD]);
+  });
 
   await check("settings can be searched", async () => {
     await ui.evaluate(() =>

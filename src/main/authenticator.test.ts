@@ -170,4 +170,39 @@ describe("the vault", () => {
       });
     },
   );
+
+  it(
+    "locks after a while of no use, though a page keeps looking",
+    { timeout: 60_000 },
+    async () => {
+      const { file } = make();
+      const auth = new Authenticator(() => undefined, file, 400);
+      await auth.create("correct horse battery");
+      auth.add(LINK);
+      const look = setInterval(() => auth.list(), 50);
+      await new Promise((r) => setTimeout(r, 900));
+      expect(auth.status().unlocked).toBe(false);
+      // Using it keeps it open.
+      await auth.unlock("correct horse battery");
+      const use = setInterval(() => auth.list(Date.now(), true), 50);
+      await new Promise((r) => setTimeout(r, 900));
+      expect(auth.status().unlocked).toBe(true);
+      clearInterval(look);
+      clearInterval(use);
+    },
+  );
+
+  it("leaves sites alone where it was told to", { timeout: 60_000 }, async () => {
+    const { auth, file } = make();
+    await auth.create("correct horse battery");
+    expect(auth.isMuted("www.epicgames.com")).toBe(false);
+    auth.mute("www.epicgames.com");
+    expect(auth.isMuted("store.epicgames.com")).toBe(true);
+    expect(auth.isMuted("github.com")).toBe(false);
+    expect(auth.status().muted).toBe(1);
+    // No keyring here: the file names no site, not even as a hash.
+    expect(readFileSync(file, "latin1")).not.toContain("muted");
+    auth.unmuteAll();
+    expect(auth.isMuted("www.epicgames.com")).toBe(false);
+  });
 });

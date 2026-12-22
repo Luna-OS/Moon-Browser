@@ -31,6 +31,7 @@ object OtpBridge {
         ) return
         var lastAsked = 0L
         var scans = 0
+        var lastScan = 0L
         var scannedPage = ""
         WebViewCompat.addWebMessageListener(wv, "lumaOtp", setOf("https://*")) {
                 _: WebView, message: WebMessageCompat, sourceOrigin: Uri, _: Boolean, reply: JavaScriptReplyProxy ->
@@ -40,7 +41,10 @@ object OtpBridge {
                 // A setup page: what the tab shows is read for a QR code, a few times per page at most.
                 val page = wv.url ?: ""
                 if (page != scannedPage) { scannedPage = page; scans = 0 }
-                if (scans++ >= 3) return@addWebMessageListener
+                // A page can change its address at will: also a while between two looks.
+                val at = System.currentTimeMillis()
+                if (at - lastScan < 3000 || scans++ >= 3) return@addWebMessageListener
+                lastScan = at
                 val text = qrOnScreen(wv) ?: return@addWebMessageListener
                 if (!text.startsWith("otpauth:") && !text.startsWith("otpauth-migration:")) return@addWebMessageListener
                 setup(text, host) { code -> if (code != null) reply.postMessage(code) }
@@ -68,8 +72,8 @@ object OtpBridge {
         wv.draw(canvas)
         val pixels = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        bitmap.recycle()
         val source = com.google.zxing.RGBLuminanceSource(bitmap.width, bitmap.height, pixels)
+        bitmap.recycle()
         return runCatching {
             com.google.zxing.qrcode.QRCodeReader().decode(
                 com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source)),
@@ -137,22 +141,24 @@ object OtpBridge {
   // A setup page: a QR code beside words like "authenticator app".
   if (window.top !== window) return;
   const SETUP = /authenticator|authentifizierungs|google auth|two.?factor|2fa|zwei.?faktor|totp|scan (the|this) (qr )?code|qr.?code (scannen|scan)|einrichten/i;
-  let looks = 0, timer = 0;
+  // Every page runs this: few checks, and the page's text only beside a likely QR code.
+  let looks = 0, checks = 0, timer = 0;
   const look = () => {
-    if (looks >= 3) return;
-    const text = (document.body && document.body.innerText || "").slice(0, 20000);
-    if (!SETUP.test(text)) return;
+    if (looks >= 3 || checks >= 30 || document.hidden) return;
+    checks++;
     const qr = Array.from(document.querySelectorAll("img, canvas, svg")).some((el) => {
       const r = el.getBoundingClientRect();
       return r.width >= 80 && r.width <= 600 && Math.abs(r.width - r.height) < 12 && r.bottom > 0 && r.top < innerHeight;
     });
     if (!qr) return;
+    if (!SETUP.test((document.body && document.body.innerText || "").slice(0, 20000))) return;
     looks++;
     field = Array.from(document.querySelectorAll("input")).find((i) => isCode(i) && !i.value) || null;
     try { lumaOtp.postMessage("scan"); } catch (err) {}
   };
-  const soon = () => { clearTimeout(timer); timer = setTimeout(look, 1200); };
-  const start = () => { soon(); new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true }); };
+  const soon = () => { if (looks >= 3 || checks >= 30) return observer.disconnect(); clearTimeout(timer); timer = setTimeout(look, 1200); };
+  const observer = new MutationObserver(soon);
+  const start = () => { soon(); observer.observe(document.documentElement, { childList: true, subtree: true }); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true }); else start();
 })()"""
 }

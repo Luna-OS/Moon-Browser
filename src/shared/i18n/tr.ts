@@ -446,7 +446,7 @@ export default `
 443|Luma kapanırken çerezleri ve site verilerini sil
 444|Her açılış yeni bir başlangıçtır: web sitelerinden çıkış yapılır.
 445|Her zaman açık
-446|Her sayfa Chromium’un sanal alanında çalışır, filtre listelerindeki tehlikeli ve dolandırıcı siteler yüklenmeden durdurulur, programlar ve betikler yalnızca onayınızdan sonra indirilir ve Luma hiç parola saklamaz.
+446|Her sayfa Chromium’un sanal alanında çalışır, filtre listelerindeki tehlikeli ve dolandırıcı siteler yüklenmeden durdurulur, programlar ve betikler yalnızca onayınızdan sonra indirilir ve kayıtlı parolalar bu bilgisayarda şifreli kalır.
 447|Luma Shield’ın kapalı olduğu siteler
 448|Yok. Bir site için korumayı araç çubuğundaki Shield düğmesinden kapatın.
 449|Korumayı yeniden aç
@@ -889,4 +889,34 @@ export default `
 886|Yedekten geri yükle
 887|Bu bir Luma yedeği değil.
 888|Bu yedek için yanlış parola.
+889|Bu sitede bir daha sorma
+890|Sistem anahtarlığı dosyayı açmadı. Luma'nın kullanmasına izin ver ve yeniden dene.
+891|Kodsuz siteler
+892|Luma {0} sitede kod sormuyor.
+893|Yine her yerde sor
+894|Windows'ta geçiş anahtarlarını Windows Hello saklar. Onları Windows ayarlarında bulursun.
+895|Windows ayarlarını aç
+896|Henüz geçiş anahtarı yok. Sunan bir sitede oluştur: Luma onu burada saklar.
+897|kayıtlı parolalarını göstermek
+898|Sen misin? Parolan kayıtlı parolaları gösterir.
+899|Luma'da kayıtlı
+900|(ad yok)
+901|Güçlü bir parola kullan
+902|Parolaları göstermeden önce sor
+903|Luma kayıtlı bir parolayı göstermeden, kopyalamadan veya dışa aktarmadan önce Touch ID ya da iki adımlı kodlarının parolası. İkisi de yoksa bir şey sorulmaz.
+904|Parolaları denetle
+905|Sızıntıları denetle
+906|Have I Been Pwned'a her parolanın özetinin ilk 5 karakteriyle sorar. Parolalar burada kalır.
+907|Güçlü bir parola kopyalandı.
+908|Yeni güçlü parola
+909|Sızmış
+910|Zayıf
+911|Yeniden kullanılmış
+912|{0} zayıf ve {1} yeniden kullanılmış parola. Listenin başındalar: sitelerinde değiştir.
+913|Zayıf veya yeniden kullanılmış parola yok.
+914|{0} parola bilinen sızıntılarda. Yakında sitelerinde değiştir.
+915|Tüm parolalar denetlenemedi. Daha sonra yeniden dene.
+916|Parolalarının hiçbiri bilinen bir sızıntıda değil.
+917|bu bilgisayardaki uygulamalara ve ağındaki cihazlara bağlanmak istiyor
+918|Yakındaki uygulamalar ve cihazlar
 `;

@@ -2,6 +2,7 @@
  * One tab: a page in a WebContentsView, or — while asleep — just its
  * address, title and back/forward history, ready to wake up.
  */
+import { isAppLink } from "@shared/app-links";
 import { nativeImage, WebContentsView, type NavigationEntry, type WebContents } from "electron";
 import { PAGE_BACKGROUND } from "@shared/chrome-colors";
 import { shouldFallBackToHttp } from "@shared/https";
@@ -932,6 +933,12 @@ export class Tab {
 
     wc.setWindowOpenHandler((details) => {
       const { url, disposition } = details;
+      // A link to an app ("Open Discord") in a new window: asked about like
+      // one in the page itself, only after a click.
+      if (isAppLink(url)) {
+        if (this.hadRecentGesture()) browser.permissions.openApp(this, url);
+        return { action: "deny" };
+      }
       if (!isOpenable(url, this.url)) return { action: "deny" };
       // Ad pop-ups and pop-unders, by the lists' $popup rules — also when
       // the click that opened them was a real one (a video's play button).

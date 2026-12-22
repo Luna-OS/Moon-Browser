@@ -14,6 +14,9 @@ import { ipcRenderer } from "electron";
 import { OTP_FILL_CHANNEL } from "@shared/ipc";
 import { looksLikeCodeField } from "@shared/otp";
 
+/** How often a page is looked at for a two-factor setup, over its whole life. */
+const MAX_CHECKS = 30;
+
 const shown = (el: Element) => el.getClientRects().length > 0;
 const SETUP =
   /authenticator|authentifizierungs|google auth|two.?factor|2fa|zwei.?faktor|totp|scan (the|this) (qr )?code|qr.?code (scannen|scan)|set ?up.*app|einrichten/i;
@@ -127,20 +130,22 @@ export function installOtpFill(): void {
   // A setup page: looked at once it settles, and again when it changes.
   let timer: ReturnType<typeof setTimeout> | undefined;
   let looks = 0;
+  let checks = 0;
   const look = () => {
-    if (looks >= 4 || busy) return;
+    // Every page runs this: few checks, the cheap ones first, and the page's
+    // text (which makes the browser lay it out) only beside a likely QR code.
+    if (looks >= 4 || checks >= MAX_CHECKS || busy || document.visibilityState === "hidden") return;
+    checks++;
     const link = document.querySelector<HTMLAnchorElement>(
       'a[href^="otpauth:" i], a[href^="otpauth-migration:" i]',
     );
-    const field = codeField();
     if (link) {
+      const field = codeField();
       looks++;
       if (field) void fillField(field, "link", link.href);
       else void ask("link", link.href);
       return;
     }
-    const text = document.body?.innerText.slice(0, 20_000) ?? "";
-    if (!SETUP.test(text)) return;
     // Something square enough to be a QR code.
     const qr = Array.from(document.querySelectorAll("img, canvas, svg")).some((el) => {
       const r = el.getBoundingClientRect();
@@ -153,21 +158,39 @@ export function installOtpFill(): void {
       );
     });
     if (!qr) return;
+    if (!SETUP.test(document.body?.innerText.slice(0, 20_000) ?? "")) return;
+    const field = codeField();
     looks++;
     if (field) void fillField(field, "scan");
     else void ask("scan");
   };
   const soon = () => {
+    if (looks >= 4 || checks >= MAX_CHECKS) return observer.disconnect();
     clearTimeout(timer);
     timer = setTimeout(look, 900);
   };
+  const observer = new MutationObserver(soon);
   const start = () => {
     soon();
-    new MutationObserver(soon).observe(document.documentElement, {
+    observer.observe(document.documentElement, {
       childList: true,
       subtree: true,
     });
   };
+  // A site that changes pages without loading (its settings, say): looked at anew.
+  document.addEventListener("visibilitychange", soon);
+  let address = window.location.href;
+  document.addEventListener(
+    "click",
+    () =>
+      setTimeout(() => {
+        if (window.location.href === address) return;
+        address = window.location.href;
+        looks = checks = 0;
+        start();
+      }, 500),
+    true,
+  );
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();

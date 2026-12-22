@@ -319,10 +319,10 @@ export function describeRequest(options: unknown): string {
 }
 
 /**
- * The COSE algorithm of the public key in a new credential's authenticator
- * data (for getPublicKeyAlgorithm()), or null if it can't be read.
+ * The COSE public key in a new credential's authenticator data, as its
+ * labels and values (integers and byte strings), or null if it can't be read.
  */
-export function coseAlgorithm(authData: Uint8Array): number | null {
+export function attestedKey(authData: Uint8Array): Map<number, number | Uint8Array> | null {
   // rpIdHash (32), flags (1), signCount (4), then — with the AT flag —
   // aaguid (16), credential ID length (2), credential ID, the COSE key.
   if (authData.length < 55 || !(authData[32] & 0x40)) return null;
@@ -348,14 +348,28 @@ export function coseAlgorithm(authData: Uint8Array): number | null {
     h.major === 0 ? h.value : h.major === 1 ? -1 - h.value : null;
   const map = head();
   if (!map || map.major !== 5) return null;
+  const out = new Map<number, number | Uint8Array>();
   for (let i = 0; i < map.value; i++) {
-    const key = head();
+    const label = head();
     const value = head();
-    if (!key || !value) return null;
-    if (int(key) === 3) return int(value);
-    // Skip byte and text strings; keys and small values are integers.
-    if (value.major === 2 || value.major === 3) at += value.value;
-    else if (value.major !== 0 && value.major !== 1) return null;
+    if (!label || !value) return null;
+    const name = int(label);
+    if (name === null) return null;
+    if (value.major === 2 || value.major === 3) {
+      if (at + value.value > authData.length) return null;
+      if (value.major === 2) out.set(name, authData.slice(at, at + value.value));
+      at += value.value;
+    } else {
+      const n = int(value);
+      if (n === null) return null;
+      out.set(name, n);
+    }
   }
-  return null;
+  return out;
+}
+
+/** The COSE algorithm of a new credential's key (for getPublicKeyAlgorithm()), or null. */
+export function coseAlgorithm(authData: Uint8Array): number | null {
+  const alg = attestedKey(authData)?.get(3);
+  return typeof alg === "number" ? alg : null;
 }

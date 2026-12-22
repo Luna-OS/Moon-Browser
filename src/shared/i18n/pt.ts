@@ -446,7 +446,7 @@ export default `
 443|Excluir cookies e dados de sites quando o Luma fechar
 444|Cada início é um começo novo: você será desconectado dos sites.
 445|Sempre ativo
-446|Cada página roda na sandbox do Chromium, sites perigosos e fraudulentos das listas de filtros são parados antes de carregar, programas e scripts só são baixados depois da sua confirmação, e o Luma não guarda senhas.
+446|Cada página roda na sandbox do Chromium, sites perigosos e fraudulentos das listas de filtros são parados antes de carregar, programas e scripts só são baixados depois da sua confirmação, e as senhas salvas ficam criptografadas neste computador.
 447|Sites com o Luma Shield desativado
 448|Nenhum. Desative a proteção para um site pelo botão do Shield na barra de ferramentas.
 449|Reativar a proteção
@@ -889,4 +889,34 @@ export default `
 886|Restaurar de um backup
 887|Isto não é um backup do Luma.
 888|Frase-passe incorreta para este backup.
+889|Não perguntar mais neste site
+890|O chaveiro do sistema não abriu o arquivo. Permita que o Luma o use e tente de novo.
+891|Sites sem códigos
+892|O Luma não pede códigos em {0} sites.
+893|Perguntar em todos de novo
+894|No Windows, o Windows Hello guarda suas chaves de acesso. Você as encontra nas configurações do Windows.
+895|Abrir as configurações do Windows
+896|Ainda não há chaves de acesso. Crie uma em um site que as ofereça: o Luma a guarda aqui.
+897|mostrar suas senhas salvas
+898|É você? Sua frase-passe mostra as senhas salvas.
+899|Salvo no Luma
+900|(sem nome)
+901|Usar uma senha forte
+902|Perguntar antes de mostrar senhas
+903|Touch ID, ou a frase-passe dos seus códigos de dois fatores, antes de o Luma mostrar, copiar ou exportar uma senha salva. Sem nenhum dos dois, nada é perguntado.
+904|Verificar senhas
+905|Verificar vazamentos
+906|Consulta o Have I Been Pwned com os 5 primeiros caracteres do hash de cada senha. As senhas ficam aqui.
+907|Uma senha forte foi copiada.
+908|Nova senha forte
+909|Vazada
+910|Fraca
+911|Repetida
+912|{0} senhas fracas e {1} repetidas. Estão no topo da lista: troque-as nos sites.
+913|Nenhuma senha fraca ou repetida.
+914|{0} senhas estão em vazamentos conhecidos. Troque-as logo nos sites.
+915|Nem todas as senhas puderam ser verificadas. Tente mais tarde.
+916|Nenhuma das suas senhas está em um vazamento conhecido.
+917|quer se conectar a apps neste computador e a dispositivos na sua rede
+918|Apps e dispositivos próximos
 `;

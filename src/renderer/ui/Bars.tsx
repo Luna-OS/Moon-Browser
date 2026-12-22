@@ -23,6 +23,10 @@ const PROMPTS: Record<PermissionKind, { icon: ReactNode; text: string }> = {
   geolocation: { icon: <PinIcon />, text: "wants to know your location" },
   notifications: { icon: <BellIcon />, text: "wants to show notifications" },
   "clipboard-read": { icon: <ClipboardIcon />, text: "wants to see what you copied" },
+  "local-network": {
+    icon: <ExternalIcon size={15} />,
+    text: "wants to connect to apps on this computer and devices in your network",
+  },
   "open-external": {
     icon: <ExternalIcon size={15} />,
     text: "wants to open an app on your computer",

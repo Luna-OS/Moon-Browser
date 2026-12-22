@@ -4,7 +4,7 @@
  * frame of a tab showing that internal page — and each page may only use
  * the methods listed for it in PAGE_METHODS.
  */
-import { app, dialog, ipcMain, net, type IpcMainInvokeEvent } from "electron";
+import { shell, app, dialog, ipcMain, net, type IpcMainInvokeEvent } from "electron";
 import {
   AI_APPROVAL_ANSWERS,
   AI_MODEL_IDS,
@@ -40,6 +40,9 @@ import type { AboutInfo, ClearDataOptions, PermissionKind, Suggestion } from "@s
 import { SITE_KINDS } from "./permissions";
 import type { Browser } from "./browser";
 import { exportPasswordFile, importPasswordFile } from "./password-files";
+import { t } from "@shared/i18n";
+import { checkPasswords } from "@shared/password-tools";
+import { findLeaks, type FetchText } from "./password-check";
 import { importOtpFile, restoreOtpBackup, saveOtpBackup } from "./authenticator";
 import { defaultPdfApp } from "./default-browser";
 import { engineSettingsChanged } from "./engine-settings";
@@ -51,6 +54,16 @@ const DOWNLOAD_ACTIONS: DownloadAction[] = ["open", "show", "cancel", "pause", "
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object";
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+/** A plain request without cookies, for the leak check. */
+const fetchText: FetchText = async (url, headers) => {
+  const res = await net.fetch(url, {
+    headers,
+    credentials: "omit",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
+};
 const isStr = (v: unknown, max = 8192): v is string => typeof v === "string" && v.length <= max;
 const isExtensionId = (v: unknown): v is string => typeof v === "string" && EXTENSION_ID.test(v);
 
@@ -538,9 +551,23 @@ const SYSTEM_NAMES: Partial<Record<NodeJS.Platform, string>> = {
 
 function internalMethods(browser: Browser): Record<TabMethod, Handler> {
   const profile = browser.profile;
+  /** Saved passwords are shown only to the person (Touch ID, or the vault's passphrase). */
+  const mayShowPasswords = async (tab: Tab): Promise<boolean> => {
+    if (!browser.settings.protectPasswords) return true;
+    return browser.passkeys.confirm(
+      (spec) => tab.window.askFull(spec),
+      t("show your saved passwords"),
+      t("Is it you? Your passphrase shows the saved passwords."),
+    );
+  };
   return {
     "app.restart": () => browser.restart(),
-    "settings.set": (_tab, patch) => browser.updateSettings(isObj(patch) ? patch : {}),
+    "settings.set": async (tab, patch) => {
+      const p = isObj(patch) ? { ...patch } : {};
+      // Switching the question off needs its answer.
+      if (p.protectPasswords === false && !(await mayShowPasswords(tab))) delete p.protectPasswords;
+      return browser.updateSettings(p);
+    },
     "engines.list": () => ({ engines: SEARCH_ENGINES, bangs: BANGS }),
     "newtab.info": async (tab) => ({
       importFrom:
@@ -585,7 +612,8 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
       logins: browser.passwords.store.list(),
       ...browser.passwords.store.status(),
     }),
-    "passwords.reveal": (_tab, id) => (isStr(id, 64) ? browser.passwords.store.reveal(id) : null),
+    "passwords.reveal": async (tab, id) =>
+      isStr(id, 64) && (await mayShowPasswords(tab)) ? browser.passwords.store.reveal(id) : null,
     "passwords.remove": (_tab, id) => {
       if (isStr(id, 64)) browser.passwords.store.remove(id);
       browser.notifyInternal("passwords");
@@ -595,7 +623,12 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
       if (result?.added) browser.notifyInternal("passwords");
       return result;
     },
-    "passwords.export": (tab) => exportPasswordFile(tab.window.win, browser.passwords.store),
+    "passwords.export": async (tab) =>
+      (await mayShowPasswords(tab)) &&
+      (await exportPasswordFile(tab.window.win, browser.passwords.store)),
+    // Weak and reused ones, by ID: the passwords stay here (password-check.ts).
+    "passwords.check": () => checkPasswords(browser.passwords.store.all()),
+    "passwords.leaks": () => findLeaks(browser.passwords.store.all(), fetchText),
     "import.dismissHint": () => {
       profile.stats.get().importHintDismissed = true;
       profile.stats.changed();
@@ -680,7 +713,12 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
     "otp.unlock": (_tab, pass) =>
       isStr(pass, 1024) ? browser.authenticator.unlock(pass) : "No passphrase",
     "otp.lock": () => browser.authenticator.lock(),
-    "otp.list": () => browser.authenticator.list(),
+    "otp.list": (_tab, active) => browser.authenticator.list(Date.now(), active === true),
+    "otp.unmuteAll": () => browser.authenticator.unmuteAll(),
+    // Windows keeps its passkeys itself: its own list of them.
+    "otp.systemPasskeys": async () => {
+      if (process.platform === "win32") await shell.openExternal("ms-settings:savedpasskeys");
+    },
     "otp.add": (_tab, text) =>
       isStr(text, 1_000_000)
         ? browser.authenticator.add(text)

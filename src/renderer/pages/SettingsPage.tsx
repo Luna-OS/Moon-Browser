@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatNumber, timeAgo } from "@shared/format";
+import { generatePassword, type PasswordCheck } from "@shared/password-tools";
 import { isLanguageSetting, LANGUAGES } from "@shared/i18n";
 import { SLEEP_CHOICES } from "@shared/settings";
 import { shortcutHint } from "@shared/shortcuts";
@@ -61,6 +62,7 @@ const PERMISSION_LABELS: Record<PermissionKind, string> = {
   geolocation: "Location",
   notifications: "Notifications",
   "clipboard-read": "Clipboard",
+  "local-network": "Apps and devices nearby",
   "open-external": "Open apps",
   popup: "Pop-ups",
 };
@@ -505,7 +507,12 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
         </Card>
 
         <AiSettings settings={s} platform={info.platform} set={set} />
-        <PasswordsCard enabled={s.savePasswords} onEnabled={(v) => set({ savePasswords: v })} />
+        <PasswordsCard
+          enabled={s.savePasswords}
+          onEnabled={(v) => set({ savePasswords: v })}
+          guarded={s.protectPasswords}
+          onGuarded={(v) => set({ protectPasswords: v })}
+        />
         <TwoFactorCard />
         <ImportCard />
 
@@ -565,7 +572,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
           />
           <Row
             label="Always on"
-            hint="Every page runs in Chromium's sandbox, dangerous and scam sites on the filter lists are stopped before they load, programs and scripts are only downloaded after you confirm, and Luma keeps no passwords."
+            hint="Every page runs in Chromium's sandbox, dangerous and scam sites on the filter lists are stopped before they load, programs and scripts are only downloaded after you confirm, and saved passwords stay encrypted on this computer."
           />
           <Row
             label="Sites with Luma Shield off"
@@ -848,21 +855,37 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
 function PasswordsCard({
   enabled,
   onEnabled,
+  guarded,
+  onGuarded,
 }: {
   enabled: boolean;
   onEnabled: (value: boolean) => void;
+  guarded: boolean;
+  onGuarded: (value: boolean) => void;
 }) {
   const [data, reload] = useLive(api.passwords, ["passwords"]);
+  const [check, setCheck] = useState<(PasswordCheck & { leaked: string[] }) | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [strong, setStrong] = useState("");
   const [filter, setFilter] = useState("");
   const [shown, setShown] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ text: string; warn: boolean } | null>(null);
   const logins = data?.logins ?? [];
   const q = filter.trim().toLowerCase();
-  const visible = q
+  let visible = q
     ? logins.filter(
         (l) => l.origin.toLowerCase().includes(q) || l.username.toLowerCase().includes(q),
       )
     : logins;
+
+  // What the check found comes first, leaked ones before all.
+  const rank = (id: string) =>
+    !check
+      ? 0
+      : (check.leaked.includes(id) ? 4 : 0) +
+        (check.weak.includes(id) ? 2 : 0) +
+        (check.reused.includes(id) ? 1 : 0);
+  if (check) visible = [...visible].sort((a, b) => rank(b.id) - rank(a.id));
 
   const reveal = (id: string) => {
     if (shown[id] !== undefined) {
@@ -880,6 +903,37 @@ function PasswordsCard({
         .writeText(pw)
         .then(() => setMessage({ text: "Copied.", warn: false }));
     });
+  const runCheck = () =>
+    void api.checkPasswords().then((r) => {
+      setCheck((c) => ({ ...r, leaked: c?.leaked ?? [] }));
+      setMessage(
+        r.weak.length || r.reused.length
+          ? {
+              text: `${formatNumber(r.weak.length)} weak and ${formatNumber(r.reused.length)} reused passwords. They are at the top of the list: change them on their sites.`,
+              warn: true,
+            }
+          : { text: "No weak or reused passwords.", warn: false },
+      );
+    });
+  const runLeaks = () => {
+    setAsking(true);
+    void api
+      .findLeaks()
+      .then((r) => {
+        setCheck((c) => ({ weak: c?.weak ?? [], reused: c?.reused ?? [], leaked: r.leaked }));
+        setMessage(
+          r.leaked.length
+            ? {
+                text: `${formatNumber(r.leaked.length)} passwords are in known leaks. Change them on their sites soon.`,
+                warn: true,
+              }
+            : r.incomplete
+              ? { text: "Not all passwords could be checked. Try again later.", warn: true }
+              : { text: "None of your passwords is in a known leak.", warn: false },
+        );
+      })
+      .finally(() => setAsking(false));
+  };
   const importFile = () =>
     void api.importPasswords().then((r) => {
       if (!r) return;
@@ -922,6 +976,50 @@ function PasswordsCard({
         checked={enabled}
         onChange={onEnabled}
       />
+      <Toggle
+        label="Ask before showing passwords"
+        hint="Touch ID, or the passphrase of your two-factor codes, before Luma shows, copies or exports a saved password. Without either, nothing is asked."
+        checked={guarded}
+        onChange={onGuarded}
+      />
+      <div className="flex flex-wrap items-center gap-2 border-b border-(--mb-border) px-5 py-3.5">
+        <button
+          type="button"
+          className="mb-btn mb-btn-ghost"
+          disabled={!logins.length}
+          onClick={runCheck}
+        >
+          Check passwords
+        </button>
+        <button
+          type="button"
+          className="mb-btn mb-btn-ghost"
+          disabled={!logins.length || asking}
+          title="Asks Have I Been Pwned with the first 5 characters of each password's hash. The passwords stay here."
+          onClick={runLeaks}
+        >
+          {asking ? "Checking…" : "Check for leaks"}
+        </button>
+        <span className="flex-1" />
+        {strong && (
+          <code className="text-sm" translate="no">
+            {strong}
+          </code>
+        )}
+        <button
+          type="button"
+          className="mb-btn mb-btn-ghost"
+          onClick={() => {
+            const made = generatePassword();
+            setStrong(made);
+            void navigator.clipboard
+              .writeText(made)
+              .then(() => setMessage({ text: "A strong password is copied.", warn: false }));
+          }}
+        >
+          New strong password
+        </button>
+      </div>
       <div className="flex flex-wrap items-center gap-2 border-b border-(--mb-border) px-5 py-3.5">
         <input
           className="mb-input min-w-40 flex-1"
@@ -964,6 +1062,15 @@ function PasswordsCard({
                   {l.username || "(no name)"}
                 </div>
               </div>
+              {check?.leaked.includes(l.id) && (
+                <span className="text-xs text-(--mb-danger)">Leaked</span>
+              )}
+              {check?.weak.includes(l.id) && (
+                <span className="text-xs text-(--mb-warning)">Weak</span>
+              )}
+              {check?.reused.includes(l.id) && (
+                <span className="text-xs text-(--mb-warning)">Reused</span>
+              )}
               <code className="w-36 truncate text-xs text-(--mb-text-muted)">
                 {shown[l.id] ?? "••••••••"}
               </code>

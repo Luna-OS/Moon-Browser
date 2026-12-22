@@ -446,7 +446,7 @@ export default `
 443|Elimina cookie e dati dei siti alla chiusura di Luma
 444|Ogni avvio è un nuovo inizio: verrai disconnesso dai siti web.
 445|Sempre attivo
-446|Ogni pagina gira nella sandbox di Chromium, i siti pericolosi e truffaldini degli elenchi di filtri vengono fermati prima di caricarsi, programmi e script si scaricano solo dopo la tua conferma, e Luma non conserva password.
+446|Ogni pagina gira nella sandbox di Chromium, i siti pericolosi e truffaldini degli elenchi di filtri vengono fermati prima di caricarsi, programmi e script si scaricano solo dopo la tua conferma, e le password salvate restano cifrate su questo computer.
 447|Siti con Luma Shield disattivato
 448|Nessuno. Disattiva la protezione per un sito dal pulsante Shield nella barra degli strumenti.
 449|Riattiva la protezione
@@ -889,4 +889,34 @@ export default `
 886|Ripristina da un backup
 887|Questo non è un backup di Luma.
 888|Passphrase errata per questo backup.
+889|Non chiedere più su questo sito
+890|Il portachiavi del sistema non ha aperto il file. Consenti a Luma di usarlo e riprova.
+891|Siti senza codici
+892|Luma non chiede codici su {0} siti.
+893|Chiedi di nuovo ovunque
+894|Su Windows, Windows Hello conserva le tue passkey. Le trovi nelle impostazioni di Windows.
+895|Apri le impostazioni di Windows
+896|Ancora nessuna passkey. Creane una su un sito che le offre: Luma la conserva qui.
+897|mostrare le tue password salvate
+898|Sei tu? La tua passphrase mostra le password salvate.
+899|Salvato in Luma
+900|(senza nome)
+901|Usa una password sicura
+902|Chiedi prima di mostrare le password
+903|Touch ID, o la passphrase dei codici a due fattori, prima che Luma mostri, copi o esporti una password salvata. Senza nessuno dei due, non viene chiesto nulla.
+904|Controlla le password
+905|Controlla le violazioni
+906|Chiede a Have I Been Pwned con i primi 5 caratteri dell'hash di ogni password. Le password restano qui.
+907|Una password sicura è stata copiata.
+908|Nuova password sicura
+909|Violata
+910|Debole
+911|Riutilizzata
+912|{0} password deboli e {1} riutilizzate. Sono in cima all'elenco: cambiale sui loro siti.
+913|Nessuna password debole o riutilizzata.
+914|{0} password sono in violazioni note. Cambiale presto sui loro siti.
+915|Non è stato possibile controllare tutte le password. Riprova più tardi.
+916|Nessuna delle tue password è in una violazione nota.
+917|vuole connettersi ad app su questo computer e a dispositivi nella tua rete
+918|App e dispositivi vicini
 `;

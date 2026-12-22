@@ -41,10 +41,17 @@ export function AuthenticatorPage() {
   useEffect(() => {
     if (!unlocked) return;
     let alive = true;
-    const load = () =>
-      void api.otpList().then((list) => {
+    // Looking at the page doesn't keep the vault open; using it does.
+    let active = true;
+    const used = () => (active = true);
+    window.addEventListener("pointerdown", used);
+    window.addEventListener("keydown", used);
+    const load = () => {
+      void api.otpList(active).then((list) => {
         if (alive) setEntries(list);
       });
+      active = false;
+    };
     load();
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") load();
@@ -52,6 +59,8 @@ export function AuthenticatorPage() {
     return () => {
       alive = false;
       clearInterval(timer);
+      window.removeEventListener("pointerdown", used);
+      window.removeEventListener("keydown", used);
     };
   }, [unlocked]);
 
@@ -198,9 +207,25 @@ export function AuthenticatorPage() {
               </p>
             </Card>
           )}
-          <Card>
+          <Card title="Passkeys">
             <PasskeyList />
           </Card>
+          {status.muted > 0 && (
+            <Card title="Sites without codes">
+              <div className="flex flex-wrap items-center gap-3 px-5 py-3.5 text-sm">
+                <span className="flex-1 text-(--mb-text-muted)">
+                  {`Luma doesn't ask for codes on ${status.muted} sites.`}
+                </span>
+                <button
+                  type="button"
+                  className="mb-btn mb-btn-ghost"
+                  onClick={() => void api.otpUnmuteAll()}
+                >
+                  Ask everywhere again
+                </button>
+              </div>
+            </Card>
+          )}
           <Card title="Backup">
             <Backup />
           </Card>

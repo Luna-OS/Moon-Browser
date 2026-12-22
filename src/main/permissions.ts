@@ -25,6 +25,7 @@ import {
   type Session,
   type WebContents,
 } from "electron";
+import { isAppLink } from "@shared/app-links";
 import { PERMISSION_STATE_CHANNEL, type PermissionState } from "@shared/ipc";
 import { originOf } from "@shared/sites";
 import type { PermissionKind, PermissionPrompt, SiteDecision, SitePermission } from "@shared/types";
@@ -65,6 +66,13 @@ const PAGE_PERMISSIONS: Record<string, PermissionKind> = {
   video_capture: "camera",
   audio_capture: "microphone",
   clipboard_read: "clipboard-read",
+  // Apps on this computer and devices at home (Chromium asks under several names).
+  "local-network-access": "local-network",
+  "local-network": "local-network",
+  "loopback-network": "local-network",
+  local_network_access: "local-network",
+  local_network: "local-network",
+  loopback_network: "local-network",
 };
 
 /** What a web assistant in the side panel asks for, in the dialog's words. */
@@ -84,6 +92,7 @@ export const SITE_KINDS: readonly PermissionKind[] = [
   "geolocation",
   "notifications",
   "clipboard-read",
+  "local-network",
   "popup",
 ];
 
@@ -236,6 +245,18 @@ export class Permissions {
       if (p.prompt.tabId === tab.id && p.prompt.kind === "popup") return;
     }
     this.ask(tab, "popup", origin, url).catch(() => undefined);
+  }
+
+  /** A page opens an app's link in a new window: asked, then handed to the system. */
+  openApp(tab: Tab, url: string): void {
+    const origin = originOf(tab.url);
+    if (!isAppLink(url) || !asksPermissions(origin)) return;
+    void this.ask(tab, "open-external", origin, url).then((allowed) => {
+      if (!allowed) return;
+      return shell.openExternal(url).catch((err: unknown) => {
+        console.warn("[moon] no app for this link:", err);
+      });
+    });
   }
 
   private decision(origin: string, kind: PermissionKind, isPrivate: boolean): Decision | undefined {
@@ -441,17 +462,16 @@ export class Permissions {
         return this.ask(tab, "notifications", origin);
       case "clipboard-read":
         return this.ask(tab, "clipboard-read", origin);
+      case "local-network":
+      case "local-network-access":
+      case "loopback-network":
+        return this.ask(tab, "local-network", origin);
       case "mediaKeySystem":
         return this.browser.startedWith.protectedContent;
       case "openExternal": {
         const external = (details as { externalURL?: string }).externalURL ?? "";
         // Only real app links, never file:// or javascript: in disguise.
-        if (
-          !/^[a-z][a-z0-9+.-]*:/i.test(external) ||
-          /^(file|javascript|data|vbscript):/i.test(external)
-        ) {
-          return false;
-        }
+        if (!isAppLink(external)) return false;
         return this.ask(tab, "open-external", origin, external);
       }
       default:
@@ -560,6 +580,10 @@ export class Permissions {
       case "notifications":
       case "clipboard-read":
         return this.decision(origin, permission, isPrivate) === "allow";
+      case "local-network":
+      case "local-network-access":
+      case "loopback-network":
+        return this.decision(origin, "local-network", isPrivate) === "allow";
       case "mediaKeySystem":
         return this.browser.startedWith.protectedContent;
       default:

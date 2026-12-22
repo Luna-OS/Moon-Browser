@@ -46,6 +46,8 @@ export interface OtpStatus {
   unlocked: boolean;
   /** The system encrypts for real (as for passwords). */
   persistent: boolean;
+  /** How many sites Luma was told not to ask on. */
+  muted: number;
   /** Seconds before another unlock may be tried (after wrong passphrases). */
   wait: number;
 }
