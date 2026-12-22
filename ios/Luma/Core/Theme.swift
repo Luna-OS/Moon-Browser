@@ -127,6 +127,12 @@ struct LumaProminentButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
 
+    /// As round as the system's buttons beside it: capsules since iOS 26.
+    private var radius: CGFloat {
+        if #available(iOS 26, *) { return 100 }
+        return 12
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .fontWeight(.semibold)
@@ -134,7 +140,7 @@ struct LumaProminentButtonStyle: ButtonStyle {
             .padding(.horizontal, controlSize == .large ? 20 : 16)
             .padding(.vertical, controlSize == .large ? 14 : 9)
             .background(configuration.role == .destructive ? Color.lumaDanger : Color.lumaAccent,
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
             .contentShape(Rectangle())
     }
