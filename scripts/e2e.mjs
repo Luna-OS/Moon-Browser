@@ -2395,7 +2395,17 @@ try {
     const removed = await post("/luma-sync", seal(message()), { "x-luma-device": id });
     if (removed.status !== 403) throw new Error(`a removed device got ${removed.status}`);
     await inSettings("window.moon.invoke('settings.set', { syncEnabled: false })");
+    // Gone for good before the next check looks for the settings page: it
+    // would find this one while it is still closing.
+    const settingsPages = () =>
+      app.evaluate(
+        ({ webContents }) =>
+          webContents.getAllWebContents().filter((w) => w.getURL().startsWith("moon://settings"))
+            .length,
+      );
+    const open = await settingsPages();
     await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+    await waitFor(async () => (await settingsPages()) < open, "the settings tab closed");
   });
 
   await check("a bang opens its site in a new tab", async () => {
