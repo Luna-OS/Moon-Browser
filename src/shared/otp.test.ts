@@ -165,3 +165,38 @@ describe("no code for lookalikes", () => {
     expect(accountMatches({ issuer: "GitHub" }, "githubb.com")).toBe(false);
   });
 });
+
+describe("which fields want a two-factor code", () => {
+  it("knows sign-in codes from gift cards and vouchers", async () => {
+    const { looksLikeCodeField } = await import("./otp");
+    const f = (words: string, maxLength = -1, context = "", autocomplete = "") =>
+      looksLikeCodeField({ words, maxLength, context, autocomplete });
+    // Epic's gift card page: "Code eingeben", no length, under "Einlösen deiner Geschenkkarte".
+    expect(
+      f(
+        "Code eingeben",
+        -1,
+        "Einlösen deiner Geschenkkarte Gib den 16-stelligen Code ein. Einlösen",
+      ),
+    ).toBe(false);
+    expect(f("code", 6, "Redeem a gift card")).toBe(false);
+    expect(f("Gutscheincode", 8)).toBe(false);
+    expect(f("promo code", 6)).toBe(false);
+    expect(f("captcha code", 6)).toBe(false);
+    // "Code" alone needs a code's length.
+    expect(f("code")).toBe(false);
+    expect(f("code", 16)).toBe(false);
+    expect(f("code", 6)).toBe(true);
+    // Clear words count without a length, and with context.
+    expect(f("Authenticator code")).toBe(true);
+    expect(f("otp")).toBe(true);
+    expect(f("Bestätigungscode")).toBe(true);
+    expect(f("code", -1, "Enter the code from your authenticator app")).toBe(true);
+    expect(f("anything", -1, "", "one-time-code")).toBe(true);
+    // Numbers of other kinds.
+    expect(f("phone verification code", 6)).toBe(false);
+    expect(f("zip code", 6)).toBe(false);
+    // A 2FA page mentioning the phone is still one.
+    expect(f("2fa code", 6, "Open the authenticator app on your phone")).toBe(true);
+  });
+});

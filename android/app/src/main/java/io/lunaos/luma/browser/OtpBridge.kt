@@ -81,9 +81,19 @@ object OtpBridge {
     private const val SCRIPT = """(() => {
   if (window.__lumaOtp || typeof lumaOtp === "undefined") return;
   window.__lumaOtp = true;
-  const HINT = /one.?time|otp|totp|2fa|mfa|two.?factor|zwei.?faktor|verification|verif|authenticat|security.?code|sicherheitscode|bestätigungscode|einmal|\bcode\b|token|pin/i;
+  // The same rules as the computer (src/shared/otp.ts looksLikeCodeField).
+  const STRONG = /one.?time|\botp\b|totp|2fa|mfa|two.?factor|zwei.?faktor|authenticat|verification.?code|verif.?code|security.?code|sicherheitscode|bestätigungscode|einmal.?code|login.?code|anmeldecode/i;
+  const WEAK = /\bcode\b|\btoken\b|\bpin\b/i;
+  const NOT_SIGN_IN = /redeem|einlös|gift.?card|geschenk|voucher|gutschein|coupon|promo|rabatt|discount|referral|invite|einladung|product.?key|produktschlüssel|licen[cs]e.?key|lizenzschlüssel|serial|seriennummer|captcha|activation.?code|aktivierungscode/i;
+  const OTHER = /zip|postal|postleitzahl|phone|mobile|telefon|handy/i;
   const shown = (el) => el.getClientRects().length > 0;
   const kinds = ["text", "tel", "number", ""];
+  const around = (el) => {
+    if (el.form) return (el.form.innerText || "").slice(0, 2000);
+    let n = el.parentElement;
+    for (let i = 0; n && i < 6; i++, n = n.parentElement) if ((n.innerText || "").length > 120) return n.innerText.slice(0, 2000);
+    return "";
+  };
   const boxes = (el) => {
     const scope = el.form || (el.parentElement && el.parentElement.parentElement) || document;
     const list = Array.from(scope.querySelectorAll("input")).filter((i) => i.maxLength === 1 && !i.disabled && shown(i) && kinds.includes(i.type));
@@ -91,12 +101,16 @@ object OtpBridge {
   };
   const isCode = (el) => {
     if (el.disabled || el.readOnly || !shown(el) || !kinds.includes(el.type)) return false;
+    const context = around(el) + " " + document.title;
+    if (el.maxLength === 1) return boxes(el).length >= 6 && !NOT_SIGN_IN.test(context);
     const ac = (el.getAttribute("autocomplete") || "").toLowerCase();
     if (ac.includes("one-time-code")) return true;
     if (ac && /username|email|name|tel|address|postal|cc-/.test(ac)) return false;
-    if (el.maxLength === 1) return boxes(el).length >= 6;
     const words = [el.name, el.id, el.placeholder, el.getAttribute("aria-label"), el.labels && el.labels[0] && el.labels[0].textContent].filter(Boolean).join(" ");
-    return HINT.test(words) && (el.maxLength <= 0 || (el.maxLength >= 6 && el.maxLength <= 10)) && !/phone|mobile|zip|postal/i.test(words);
+    if (NOT_SIGN_IN.test(words) || NOT_SIGN_IN.test(context) || OTHER.test(words)) return false;
+    const max = el.maxLength;
+    if (STRONG.test(words) || (STRONG.test(context) && WEAK.test(words))) return max <= 0 || (max >= 4 && max <= 10);
+    return WEAK.test(words) && max >= 6 && max <= 8;
   };
   const type = (el, value) => {
     el.focus();

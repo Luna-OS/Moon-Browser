@@ -12,37 +12,45 @@
  */
 import { ipcRenderer } from "electron";
 import { OTP_FILL_CHANNEL } from "@shared/ipc";
+import { looksLikeCodeField } from "@shared/otp";
 
 const shown = (el: Element) => el.getClientRects().length > 0;
-const HINT =
-  /one.?time|otp|totp|2fa|mfa|two.?factor|zwei.?faktor|verification|verif|authenticat|security.?code|sicherheitscode|bestätigungscode|einmal|\bcode\b|token|pin/i;
 const SETUP =
   /authenticator|authentifizierungs|google auth|two.?factor|2fa|zwei.?faktor|totp|scan (the|this) (qr )?code|qr.?code (scannen|scan)|set ?up.*app|einrichten/i;
+
+/** The text around a field: its form, or the nearest part of the page with some words. */
+function around(el: HTMLInputElement): string {
+  if (el.form) return el.form.innerText.slice(0, 2000);
+  let node: HTMLElement | null = el.parentElement;
+  for (let i = 0; node && i < 6; i++, node = node.parentElement)
+    if (node.innerText.length > 120) return node.innerText.slice(0, 2000);
+  return "";
+}
 
 /** Whether an input looks like it wants a two-factor code. */
 export function isCodeField(el: HTMLInputElement): boolean {
   if (el.disabled || el.readOnly || !shown(el)) return false;
   if (!["text", "tel", "number", ""].includes(el.type)) return false;
-  const ac = (el.getAttribute("autocomplete") ?? "").toLowerCase();
-  if (ac.includes("one-time-code")) return true;
-  if (ac && /username|email|name|tel|address|postal|cc-/.test(ac)) return false;
-  const max = el.maxLength;
-  const words = [
-    el.name,
-    el.id,
-    el.placeholder,
-    el.getAttribute("aria-label"),
-    el.labels?.[0]?.textContent,
-  ]
-    .filter(Boolean)
-    .join(" ");
   // One box per digit: six or eight single-character boxes in a row.
-  if (max === 1) return digitBoxes(el).length >= 6;
-  return (
-    HINT.test(words) &&
-    (max <= 0 || (max >= 6 && max <= 10)) &&
-    !/phone|mobile|zip|postal/i.test(words)
-  );
+  if (el.maxLength === 1)
+    return (
+      digitBoxes(el).length >= 6 &&
+      !/redeem|einlös|gift|geschenk|voucher|gutschein|captcha/i.test(around(el))
+    );
+  return looksLikeCodeField({
+    autocomplete: el.getAttribute("autocomplete") ?? "",
+    words: [
+      el.name,
+      el.id,
+      el.placeholder,
+      el.getAttribute("aria-label"),
+      el.labels?.[0]?.textContent,
+    ]
+      .filter(Boolean)
+      .join(" "),
+    context: `${around(el)} ${document.title}`,
+    maxLength: el.maxLength,
+  });
 }
 
 /** The single-digit boxes a code is split over, in order (or none). */
