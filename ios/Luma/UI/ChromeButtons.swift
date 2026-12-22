@@ -58,6 +58,7 @@ struct ChromeMenuButton: View {
     @EnvironmentObject private var tabs: TabManager
     @EnvironmentObject private var bookmarks: BookmarkStore
     @EnvironmentObject private var chrome: BrowserChromeModel
+    @ObservedObject private var reading = ReadingStore.shared
 
     private var pageURL: String? { tab.url?.absoluteString }
 
@@ -102,6 +103,13 @@ struct ChromeMenuButton: View {
             } label: {
                 Label("New Private Tab", systemImage: "eyeglasses")
             }
+            if !tabs.recentlyClosed.isEmpty {
+                Button {
+                    tabs.reopen()
+                } label: {
+                    Label("Reopen Closed Tab", systemImage: "arrow.uturn.backward.square")
+                }
+            }
         }
     }
 
@@ -113,6 +121,12 @@ struct ChromeMenuButton: View {
                 Label("Bookmarks", systemImage: "book")
             }
             Button {
+                chrome.present(.reading)
+            } label: {
+                Label(reading.unread.isEmpty ? "Reading List" : "Reading List (\(reading.unread.count))",
+                      systemImage: "books.vertical")
+            }
+            Button {
                 chrome.present(.history)
             } label: {
                 Label("History", systemImage: "clock")
@@ -121,6 +135,11 @@ struct ChromeMenuButton: View {
                 chrome.present(.downloads)
             } label: {
                 Label("Downloads", systemImage: "arrow.down.circle")
+            }
+            Button {
+                chrome.present(.codes)
+            } label: {
+                Label("Two-Factor Codes", systemImage: "lock.shield")
             }
         }
     }
@@ -132,6 +151,12 @@ struct ChromeMenuButton: View {
             } label: {
                 Label(isBookmarked ? "Remove Bookmark" : "Add Bookmark",
                       systemImage: isBookmarked ? "star.slash" : "star")
+            }
+            .disabled(pageURL == nil)
+            Button {
+                chrome.addToReadingList(tab: tab)
+            } label: {
+                Label("Add to Reading List", systemImage: "text.badge.plus")
             }
             .disabled(pageURL == nil)
             Button {

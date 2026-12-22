@@ -81,3 +81,20 @@ extension View {
             .toolbarBackground(Color.lumaBg, for: .navigationBar)
     }
 }
+
+/// A file the person picked (Files, iCloud Drive).
+enum PickedFile {
+    /// Its content; nil when it can't be read or is bigger than any import.
+    static func read(_ url: URL, maximum: Int = 32 << 20) async -> Data? {
+        await Task.detached(priority: .userInitiated) {
+            let isScoped = url.startAccessingSecurityScopedResource()
+            defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+            guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= maximum else { return nil }
+            return try? Data(contentsOf: url)
+        }.value
+    }
+
+    static func readText(_ url: URL) async -> String? {
+        await read(url).flatMap { String(data: $0, encoding: .utf8) ?? String(data: $0, encoding: .isoLatin1) }
+    }
+}

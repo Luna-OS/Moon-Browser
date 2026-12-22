@@ -102,6 +102,10 @@ struct ChromeKeyboardShortcuts: View {
                 chrome.close(tab, in: tabs)
             }
             .keyboardShortcut("w", modifiers: .command)
+            Button("Reopen Closed Tab") {
+                tabs.reopen()
+            }
+            .keyboardShortcut("t", modifiers: [.command, .shift])
             Button("Open Location") {
                 chrome.beginAddressEditing(tab: tab)
             }

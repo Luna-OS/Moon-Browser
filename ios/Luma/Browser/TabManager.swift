@@ -18,8 +18,16 @@ final class TabManager: ObservableObject {
     /// Tab groups, normal and private; a group goes when its last tab does.
     @Published private(set) var groups: [TabGroup] = []
 
+    /// Workspaces, none until a second one is made. Every normal tab is in one.
+    @Published private(set) var workspaces: [Workspace] = []
+    @Published private(set) var activeWorkspace = Workspace.mainID
+    /// Tabs closed lately, newest first; never private ones, and only until Luma quits.
+    @Published private(set) var recentlyClosed: [ClosedTab] = []
+    static let maxRecentlyClosed = 20
+
     private var suppressModeChange = false
-    private var lastSelectedNormal: UUID?
+    /// The tab last shown of each workspace.
+    private var lastSelected: [String: UUID] = [:]
     private var lastSelectedPrivate: UUID?
     /// One shared in-memory store for all private tabs; dropped with the last private tab.
     private var privateStore: WKWebsiteDataStore?
@@ -29,10 +37,16 @@ final class TabManager: ObservableObject {
         let first = Tab(isPrivate: false, manager: self)
         tabs = [first]
         selectedTab = first
-        lastSelectedNormal = first.id
+        lastSelected[Workspace.mainID] = first.id
     }
 
-    var visibleTabs: [Tab] { isPrivateMode ? privateTabs : tabs }
+    /// The tabs to show: the private ones, or those of the workspace.
+    var visibleTabs: [Tab] { isPrivateMode ? privateTabs : workspaceTabs }
+    private var workspaceTabs: [Tab] { tabs(in: activeWorkspace) }
+
+    func tabs(in workspace: String) -> [Tab] {
+        tabs.filter { $0.workspaceID == workspace }
+    }
 
     // MARK: - Creating / selecting / closing
 
@@ -69,7 +83,8 @@ final class TabManager: ObservableObject {
         if tab.isPrivate {
             lastSelectedPrivate = tab.id
         } else {
-            lastSelectedNormal = tab.id
+            lastSelected[tab.workspaceID] = tab.id
+            if activeWorkspace != tab.workspaceID { activeWorkspace = tab.workspaceID }
         }
         if selectedTab !== tab {
             selectedTab = tab
@@ -77,17 +92,16 @@ final class TabManager: ObservableObject {
         tab.activate()
     }
 
-    func close(_ tab: Tab) {
+    func close(_ tab: Tab, remember: Bool = true) {
         let wasSelected = selectedTab === tab
-        let index: Int
+        // Its place among its neighbours: the next tab is one of them.
+        let neighbours = tab.isPrivate ? privateTabs : tabs(in: tab.workspaceID)
+        guard let index = neighbours.firstIndex(where: { $0 === tab }) else { return }
+        if remember { rememberClosed(tab) }
         if tab.isPrivate {
-            guard let found = privateTabs.firstIndex(where: { $0 === tab }) else { return }
-            index = found
-            privateTabs.remove(at: found)
+            privateTabs.removeAll { $0 === tab }
         } else {
-            guard let found = tabs.firstIndex(where: { $0 === tab }) else { return }
-            index = found
-            tabs.remove(at: found)
+            tabs.removeAll { $0 === tab }
         }
         popupTabIDs.remove(tab.id)
         if wasSelected { selectedTab = nil }
@@ -98,7 +112,7 @@ final class TabManager: ObservableObject {
             SitePreferences.shared.clearPrivate()
         }
         guard wasSelected else { return }
-        let remaining = tab.isPrivate ? privateTabs : tabs
+        let remaining = tab.isPrivate ? privateTabs : tabs(in: tab.workspaceID)
         if remaining.isEmpty {
             newTab(isPrivate: tab.isPrivate, select: true)
         } else {
@@ -106,16 +120,18 @@ final class TabManager: ObservableObject {
         }
     }
 
+    /// Closes the private tabs, or the workspace's (the other workspaces keep theirs).
     func closeAll(isPrivate: Bool) {
-        let closing = isPrivate ? privateTabs : tabs
+        let closing = isPrivate ? privateTabs : workspaceTabs
         let selectionAffected = selectedTab.map { $0.isPrivate == isPrivate } ?? true
         if selectionAffected { selectedTab = nil }
         if isPrivate {
             privateTabs = []
             lastSelectedPrivate = nil
         } else {
-            tabs = []
-            lastSelectedNormal = nil
+            for tab in closing.reversed() { rememberClosed(tab) }
+            tabs.removeAll { $0.workspaceID == activeWorkspace }
+            lastSelected[activeWorkspace] = nil
         }
         for tab in closing {
             popupTabIDs.remove(tab.id)
@@ -131,19 +147,99 @@ final class TabManager: ObservableObject {
         }
     }
 
-    func move(fromOffsets: IndexSet, toOffset: Int) {
-        if isPrivateMode {
-            privateTabs.move(fromOffsets: fromOffsets, toOffset: toOffset)
+    // MARK: - Recently closed
+
+    private func rememberClosed(_ tab: Tab) {
+        guard !tab.isPrivate, let url = tab.url, TabManager.isRestorable(url) else { return }
+        recentlyClosed.insert(ClosedTab(url: url, title: tab.displayTitle), at: 0)
+        if recentlyClosed.count > TabManager.maxRecentlyClosed { recentlyClosed.removeLast() }
+    }
+
+    /// Opens a closed tab again, in front; without one, the last one closed.
+    func reopen(_ closed: ClosedTab? = nil) {
+        guard let closed = closed ?? recentlyClosed.first else { return }
+        recentlyClosed.removeAll { $0.id == closed.id }
+        newTab(url: closed.url, isPrivate: false, select: true)
+    }
+
+    // MARK: - Workspaces
+
+    /// Shows another workspace, with the tab last shown there.
+    func switchWorkspace(to id: String) {
+        guard id != activeWorkspace, workspaces.contains(where: { $0.id == id }) else { return }
+        activeWorkspace = id
+        guard !isPrivateMode else { return }
+        let set = workspaceTabs
+        if let tab = set.first(where: { $0.id == lastSelected[id] }) ?? set.last {
+            select(tab)
         } else {
-            tabs.move(fromOffsets: fromOffsets, toOffset: toOffset)
+            newTab(isPrivate: false, select: true)
         }
+    }
+
+    /// A new workspace, shown at once; the first one also names the tabs there were.
+    @discardableResult
+    func newWorkspace(name: String) -> Workspace {
+        if workspaces.isEmpty {
+            workspaces.append(Workspace(id: Workspace.mainID, name: "Main", color: .purple))
+        }
+        let name = TabManager.cleanWorkspaceName(name)
+        let workspace = Workspace(id: UUID().uuidString, name: name.isEmpty ? "Workspace \(workspaces.count + 1)" : name,
+                                  color: .next(after: [.grey] + workspaces.map(\.color)))
+        workspaces.append(workspace)
+        switchWorkspace(to: workspace.id)
+        return workspace
+    }
+
+    func renameWorkspace(_ id: String, to name: String) {
+        let name = TabManager.cleanWorkspaceName(name)
+        guard !name.isEmpty, let index = workspaces.firstIndex(where: { $0.id == id }) else { return }
+        workspaces[index].name = name
+    }
+
+    /// Removes a workspace and closes its tabs (the first one stays).
+    func deleteWorkspace(_ id: String) {
+        guard id != Workspace.mainID, workspaces.contains(where: { $0.id == id }) else { return }
+        if activeWorkspace == id { switchWorkspace(to: Workspace.mainID) }
+        let closing = tabs(in: id)
+        tabs.removeAll { $0.workspaceID == id }
+        for tab in closing {
+            rememberClosed(tab)
+            popupTabIDs.remove(tab.id)
+            tab.teardown()
+        }
+        lastSelected[id] = nil
+        workspaces.removeAll { $0.id == id }
+        if workspaces.count == 1 { workspaces = [] }
+        pruneGroups()
+    }
+
+    /// Moves a tab into another workspace (and out of its group).
+    func move(_ tab: Tab, toWorkspace id: String) {
+        guard !tab.isPrivate, tab.workspaceID != id, contains(tab), workspaces.contains(where: { $0.id == id }) else { return }
+        objectWillChange.send()
+        let left = tab.workspaceID
+        tab.groupID = nil
+        tab.workspaceID = id
+        pruneGroups()
+        if lastSelected[left] == tab.id { lastSelected[left] = nil }
+        guard selectedTab === tab else { return }
+        if let next = tabs(in: left).last {
+            select(next)
+        } else {
+            newTab(isPrivate: false, select: true)
+        }
+    }
+
+    nonisolated static func cleanWorkspaceName(_ name: String) -> String {
+        String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
     }
 
     func open(externalURL: URL) {
         guard let target = TabManager.resolveExternal(externalURL) else { return }
         if let current = selectedTab, !current.isPrivate, current.isPristine {
             current.load(target)
-        } else if !isPrivateMode, let reusable = tabs.last, reusable.isPristine {
+        } else if !isPrivateMode, let reusable = workspaceTabs.last, reusable.isPristine {
             reusable.load(target)
             select(reusable)
         } else {
@@ -229,6 +325,7 @@ final class TabManager: ObservableObject {
 
     func openPopup(from opener: Tab, configuration: WKWebViewConfiguration, url: URL?) -> Tab {
         let popup = makeTab(isPrivate: opener.isPrivate)
+        popup.workspaceID = opener.workspaceID
         popup.adoptPopup(configuration: configuration, initialURL: url)
         opener.markSharesContentController()
         popupTabIDs.insert(popup.id)
@@ -255,26 +352,30 @@ final class TabManager: ObservableObject {
     func saveSession() {
         let settings = AppSettings.shared
         guard let file = TabManager.sessionFileURL() else { return }
-        guard settings.restoreTabs, !settings.clearOnExit else {
+        // Without its tabs, the file still keeps the workspaces.
+        guard !settings.clearOnExit, settings.restoreTabs || !workspaces.isEmpty else {
             try? FileManager.default.removeItem(at: file)
             return
         }
         selectedTab?.updateSnapshot()
         var entries: [BrowserSessionFile.Entry] = []
         var selectedIndex = 0
-        for tab in tabs {
+        for tab in settings.restoreTabs ? tabs : [] {
             guard let url = tab.url, TabManager.isRestorable(url) else { continue }
-            if let id = lastSelectedNormal, tab.id == id { selectedIndex = entries.count }
+            if lastSelected[activeWorkspace] == tab.id { selectedIndex = entries.count }
             entries.append(BrowserSessionFile.Entry(id: tab.id, url: url.absoluteString, title: tab.title,
-                                                    group: tab.groupID))
+                                                    group: tab.groupID,
+                                                    workspace: workspaces.isEmpty ? nil : tab.workspaceID))
         }
-        if entries.isEmpty {
+        if entries.isEmpty, workspaces.isEmpty {
             try? FileManager.default.removeItem(at: file)
             return
         }
         let usedGroups = Set(entries.compactMap(\.group))
         let session = BrowserSessionFile(tabs: entries, selected: selectedIndex,
-                                         groups: groups.filter { usedGroups.contains($0.id) })
+                                         groups: groups.filter { usedGroups.contains($0.id) },
+                                         workspaces: workspaces.isEmpty ? nil : workspaces,
+                                         activeWorkspace: workspaces.isEmpty ? nil : activeWorkspace)
         do {
             let data = try JSONEncoder().encode(session)
             try data.write(to: file, options: [.atomic])
@@ -286,21 +387,34 @@ final class TabManager: ObservableObject {
     func restoreSession() {
         let settings = AppSettings.shared
         guard let file = TabManager.sessionFileURL() else { return }
-        guard settings.restoreTabs, !settings.clearOnExit else {
+        guard !settings.clearOnExit else {
             try? FileManager.default.removeItem(at: file)
             return
         }
         guard let data = try? Data(contentsOf: file),
               let session = try? JSONDecoder().decode(BrowserSessionFile.self, from: data) else { return }
 
+        if workspaces.isEmpty, let saved = session.workspaces, saved.count > 1,
+           saved.contains(where: { $0.id == Workspace.mainID }) {
+            workspaces = saved
+            if let active = session.activeWorkspace, saved.contains(where: { $0.id == active }) {
+                // What is open already (a link from another app) comes along.
+                activeWorkspace = active
+                for tab in tabs { tab.workspaceID = active }
+                lastSelected = [active: selectedTab?.id].compactMapValues { $0 }
+            }
+        }
         let existingIDs = Set(tabs.map { $0.id })
         var restored: [Tab] = []
         var restoredSelection: Tab?
-        for (offset, entry) in session.tabs.enumerated() {
+        for (offset, entry) in (settings.restoreTabs ? session.tabs : []).enumerated() {
             guard let string = entry.url, let url = URL(string: string), TabManager.isRestorable(url),
                   !existingIDs.contains(entry.id) else { continue }
             let tab = Tab(id: entry.id, isPrivate: false, manager: self, restoredURL: url, restoredTitle: entry.title)
             tab.groupID = entry.group
+            if let workspace = entry.workspace, workspaces.contains(where: { $0.id == workspace }) {
+                tab.workspaceID = workspace
+            }
             restored.append(tab)
             if offset == session.selected { restoredSelection = tab }
         }
@@ -320,10 +434,17 @@ final class TabManager: ObservableObject {
         }
         pruneGroups()
 
+        // The one shown last, or another of the workspace that was active.
+        let here = restored.filter { $0.workspaceID == activeWorkspace }
+        let target = here.first { $0 === restoredSelection } ?? here.last
         if isPrivateMode {
-            lastSelectedNormal = (restoredSelection ?? restored.last)?.id
+            lastSelected[activeWorkspace] = target?.id
         } else if selectionDropped || selectedTab == nil {
-            select(restoredSelection ?? restored[restored.count - 1])
+            if let target {
+                select(target)
+            } else {
+                newTab(isPrivate: false, select: true)
+            }
         }
     }
 
@@ -333,6 +454,7 @@ final class TabManager: ObservableObject {
         if history {
             HistoryStore.shared.clear(since: nil)
             SearchHistoryStore.shared.clear(since: nil)
+            recentlyClosed = []
         }
         if websiteData {
             let types = WKWebsiteDataStore.allWebsiteDataTypes()
@@ -355,7 +477,9 @@ final class TabManager: ObservableObject {
             }
             store = privateStore
         }
-        return Tab(isPrivate: isPrivate, dataStore: store, manager: self)
+        let tab = Tab(isPrivate: isPrivate, dataStore: store, manager: self)
+        if !isPrivate { tab.workspaceID = activeWorkspace }
+        return tab
     }
 
     private func contains(_ tab: Tab) -> Bool {
@@ -374,7 +498,7 @@ final class TabManager: ObservableObject {
             prunePristinePrivateTabs()
         }
         let set = visibleTabs
-        let rememberedID = isPrivateMode ? lastSelectedPrivate : lastSelectedNormal
+        let rememberedID = isPrivateMode ? lastSelectedPrivate : lastSelected[activeWorkspace]
         if let rememberedID, let remembered = set.first(where: { $0.id == rememberedID }) {
             select(remembered)
         } else if let last = set.last {
@@ -436,8 +560,12 @@ private struct BrowserSessionFile: Codable {
         var title: String
         /// Added in 0.1.2; older sessions have none.
         var group: UUID?
+        /// Added in 0.1.3, as are the workspaces below.
+        var workspace: String?
     }
     var tabs: [Entry]
     var selected: Int
     var groups: [TabGroup]?
+    var workspaces: [Workspace]?
+    var activeWorkspace: String?
 }

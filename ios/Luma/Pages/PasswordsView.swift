@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Settings → Passwords: the logins Luma saved in the keychain, shown after
 /// Face ID or the passcode, and the sites it never saves for.
@@ -12,6 +13,10 @@ struct PasswordsView: View {
     /// Passwords shown in clear, by login.
     @State private var revealed: [String: String] = [:]
     @State private var confirmsDeleteAll = false
+    @State private var showsImporter = false
+    @State private var isImporting = false
+    @State private var notice: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Form {
@@ -28,6 +33,7 @@ struct PasswordsView: View {
 
             if unlocked {
                 savedSection
+                importSection
                 if !neverSites.isEmpty {
                     neverSection
                 }
@@ -43,6 +49,22 @@ struct PasswordsView: View {
         .pagesListBackground()
         .pagesNavigation(title: "Passwords")
         .task { await unlock() }
+        .onChange(of: scenePhase) { _, phase in
+            // Locked again, and nothing to see in the app switcher.
+            if phase == .background {
+                unlocked = false
+                logins = []
+                revealed = [:]
+            }
+        }
+        .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
+            if case .success(let url) = result {
+                Task { await importPasswords(from: url) }
+            }
+        }
+        .alert(notice ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            Button("OK", role: .cancel) {}
+        }
         .confirmationDialog("Delete all saved passwords?", isPresented: $confirmsDeleteAll, titleVisibility: .visible) {
             Button("Delete All", role: .destructive) {
                 PasswordStore.shared.deleteAll()
@@ -74,6 +96,24 @@ struct PasswordsView: View {
             }
         } header: {
             Text("Saved")
+        }
+        .listRowBackground(Color.lumaSolid)
+    }
+
+    private var importSection: some View {
+        Section {
+            Button {
+                showsImporter = true
+            } label: {
+                HStack {
+                    Text("Import from Chrome…")
+                    Spacer()
+                    if isImporting { ProgressView() }
+                }
+            }
+            .disabled(isImporting)
+        } footer: {
+            Text("In Chrome: Google Password Manager → Settings → Export passwords, then choose that file (CSV) here. Delete it afterwards: it isn't encrypted.")
         }
         .listRowBackground(Color.lumaSolid)
     }
@@ -162,6 +202,29 @@ struct PasswordsView: View {
             unlocked = true
             reload()
         }
+    }
+
+    private func importPasswords(from url: URL) async {
+        isImporting = true
+        defer { isImporting = false }
+        guard let text = await PickedFile.readText(url) else {
+            notice = "The file couldn't be read."
+            return
+        }
+        let found = ChromeImport.passwords(text).compactMap { login -> (SavedLogin, String)? in
+            guard let site = SitePreferences.site(for: URL(string: login.url)?.host) else { return nil }
+            return (SavedLogin(site: site, account: login.username), login.password)
+        }
+        guard !found.isEmpty else {
+            notice = "There are no passwords in this file. It has to be Chrome's export (CSV)."
+            return
+        }
+        let store = PasswordStore.shared
+        let count = await Task.detached(priority: .userInitiated) {
+            found.reduce(0) { $0 + (store.save($1.0, password: $1.1) ? 1 : 0) }
+        }.value
+        reload()
+        notice = "\(count) of \(found.count) passwords imported. Delete the exported file now: it isn't encrypted."
     }
 
     private func reload() {

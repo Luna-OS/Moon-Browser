@@ -10,6 +10,7 @@ struct BrowserView: View {
     @EnvironmentObject private var blocker: ContentBlocker
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @StateObject private var chrome = BrowserChromeModel()
+    @ObservedObject private var vault = OtpVault.shared
 
     init() {}
 
@@ -27,6 +28,12 @@ struct BrowserView: View {
         .environmentObject(chrome)
         .onChange(of: tabs.selectedTab?.id) { _, _ in
             chrome.showsFindBar = false
+        }
+        .onChange(of: vault.pendingLink, initial: true) { _, link in
+            // Another app handed over a two-factor setup link.
+            guard link != nil, chrome.sheet != .codes else { return }
+            chrome.showsTabSwitcher = false
+            chrome.sheet = .codes
         }
         .sheet(item: $chrome.sheet) { sheet in
             sheetContent(sheet)
@@ -92,10 +99,14 @@ struct BrowserView: View {
             switch sheet {
             case .bookmarks:
                 BookmarksView(onOpen: { url in openFromSheet(url) })
+            case .reading:
+                ReadingListView(onOpen: { url in openFromSheet(url) })
             case .history:
                 HistoryView(onOpen: { url in openFromSheet(url) })
             case .downloads:
                 DownloadsView()
+            case .codes:
+                TwoFactorView()
             case .settings:
                 SettingsView()
             case .site:

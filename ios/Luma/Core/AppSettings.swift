@@ -25,6 +25,8 @@ final class AppSettings: ObservableObject {
     @Published var desktopSiteOnPad: Bool { didSet { defaults.set(desktopSiteOnPad, forKey: Key.desktopSiteOnPad) } }
     /// Luma asks to save a password when a login form is sent.
     @Published var offerToSavePasswords: Bool { didSet { defaults.set(offerToSavePasswords, forKey: Key.offerToSavePasswords) } }
+    /// The two-factor codes show as dots until asked for.
+    @Published var hideCodes: Bool { didSet { defaults.set(hideCodes, forKey: Key.hideCodes) } }
 
     private let defaults: UserDefaults
 
@@ -47,6 +49,7 @@ final class AppSettings: ObservableObject {
         static let addressBarAtBottom = "addressBarAtBottom"
         static let desktopSiteOnPad = "desktopSiteOnPad"
         static let offerToSavePasswords = "offerToSavePasswords"
+        static let hideCodes = "hideCodes"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -74,6 +77,7 @@ final class AppSettings: ObservableObject {
         addressBarAtBottom = bool(Key.addressBarAtBottom, true)
         desktopSiteOnPad = bool(Key.desktopSiteOnPad, true)
         offerToSavePasswords = bool(Key.offerToSavePasswords, true)
+        hideCodes = bool(Key.hideCodes, false)
     }
 
     /// The engine searches go to; a custom engine without a valid URL is the default one.

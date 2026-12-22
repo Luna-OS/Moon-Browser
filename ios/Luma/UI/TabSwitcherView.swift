@@ -3,6 +3,7 @@ import SwiftUI
 /// Full-screen grid of tab cards with a Normal / Private switch. Tab groups
 /// are folders above the other tabs: tap one to fold it, its menu to rename,
 /// recolour, ungroup or close it; a card's menu puts its tab into a group.
+/// Workspaces are the row above, and the paired computer's tabs come last.
 struct TabSwitcherView: View {
     @EnvironmentObject private var tabs: TabManager
     @EnvironmentObject private var chrome: BrowserChromeModel
@@ -11,12 +12,19 @@ struct TabSwitcherView: View {
     @State private var groupingTab: Tab?
     @State private var renaming: TabGroup?
     @State private var nameDraft = ""
+    /// Naming a workspace: a new one (nil) or this one.
+    @State private var namesWorkspace = false
+    @State private var renamingWorkspace: Workspace?
+    @State private var deletingWorkspace: Workspace?
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 16)]
 
     var body: some View {
         VStack(spacing: 0) {
             header
+            if !tabs.isPrivateMode, !tabs.workspaces.isEmpty {
+                workspaceBar
+            }
             if tabs.visibleTabs.isEmpty {
                 emptyState
             } else {
@@ -26,7 +34,7 @@ struct TabSwitcherView: View {
         }
         .background(LumaTheme.frame(isPrivate: tabs.isPrivateMode).ignoresSafeArea())
         .animation(.easeInOut(duration: 0.2), value: tabs.isPrivateMode)
-        .confirmationDialog(tabs.isPrivateMode ? "Close all private tabs?" : "Close all tabs?",
+        .confirmationDialog(closeAllQuestion,
                             isPresented: $confirmsCloseAll, titleVisibility: .visible) {
             Button("Close All", role: .destructive) {
                 tabs.closeAll(isPrivate: tabs.isPrivateMode)
@@ -37,6 +45,38 @@ struct TabSwitcherView: View {
             TextField("Group name", text: $nameDraft)
             Button("Done") { commitGroupName() }
             Button("Cancel", role: .cancel) {}
+        }
+        .alert(renamingWorkspace == nil ? "New workspace" : "Rename workspace", isPresented: $namesWorkspace) {
+            TextField("Workspace name", text: $nameDraft)
+            Button("Done") { commitWorkspaceName() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Delete \(deletingWorkspace?.name ?? "")?",
+                            isPresented: Binding(get: { deletingWorkspace != nil }, set: { if !$0 { deletingWorkspace = nil } }),
+                            titleVisibility: .visible, presenting: deletingWorkspace) { workspace in
+            Button("Delete Workspace", role: .destructive) { tabs.deleteWorkspace(workspace.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Its tabs close.")
+        }
+    }
+
+    private var closeAllQuestion: String {
+        if tabs.isPrivateMode { return "Close all private tabs?" }
+        return tabs.workspaces.isEmpty ? "Close all tabs?" : "Close all tabs in this workspace?"
+    }
+
+    private func nameWorkspace(_ workspace: Workspace?) {
+        renamingWorkspace = workspace
+        nameDraft = workspace?.name ?? ""
+        namesWorkspace = true
+    }
+
+    private func commitWorkspaceName() {
+        if let workspace = renamingWorkspace {
+            tabs.renameWorkspace(workspace.id, to: nameDraft)
+        } else {
+            tabs.newWorkspace(name: nameDraft)
         }
     }
 
@@ -67,8 +107,102 @@ struct TabSwitcherView: View {
         }
         .pickerStyle(.segmented)
         .frame(maxWidth: 320)
+        .padding(.horizontal, 48)
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .trailing) {
+            if !tabs.isPrivateMode { moreMenu }
+        }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button { nameWorkspace(nil) } label: {
+                Label("New Workspace…", systemImage: "square.stack.3d.up")
+            }
+            closedTabs
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.title3)
+                .foregroundStyle(Color.lumaTextMuted)
+                .frame(width: 40, height: 40)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Workspaces and closed tabs")
+    }
+
+    @ViewBuilder
+    private var closedTabs: some View {
+        if !tabs.recentlyClosed.isEmpty {
+            Section("Recently closed") {
+                ForEach(tabs.recentlyClosed.prefix(10)) { closed in
+                    Button {
+                        tabs.reopen(closed)
+                        chrome.showsTabSwitcher = false
+                    } label: {
+                        Text(closed.title)
+                        Text(Display.shortHost(closed.url.absoluteString))
+                    }
+                }
+            }
+        }
+    }
+
+    private var workspaceBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(tabs.workspaces) { workspace in
+                    workspaceChip(workspace)
+                }
+                Button { nameWorkspace(nil) } label: {
+                    Image(systemName: "plus")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.lumaTextMuted)
+                        .frame(width: 34, height: 34)
+                        .background(Color.lumaInset, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("New workspace")
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.bottom, 8)
+    }
+
+    private func workspaceChip(_ workspace: Workspace) -> some View {
+        let isActive = workspace.id == tabs.activeWorkspace
+        return Button {
+            withAnimation(.easeInOut(duration: 0.2)) { tabs.switchWorkspace(to: workspace.id) }
+        } label: {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(workspace.color.swatch)
+                    .frame(width: 9, height: 9)
+                Text(workspace.name)
+                    .lineLimit(1)
+                Text("\(tabs.tabs(in: workspace.id).count)")
+                    .foregroundStyle(Color.lumaTextMuted)
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.lumaText)
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .background(isActive ? workspace.color.swatch.opacity(0.22) : Color.lumaInset, in: Capsule())
+            .overlay(Capsule().stroke(isActive ? workspace.color.swatch : Color.clear, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? [.isSelected] : [])
+        .contextMenu {
+            Button { nameWorkspace(workspace) } label: {
+                Label("Rename", systemImage: "pencil")
+            }
+            if workspace.id != Workspace.mainID {
+                Button(role: .destructive) { deletingWorkspace = workspace } label: {
+                    Label("Delete Workspace", systemImage: "trash")
+                }
+            }
+        }
     }
 
     private var grid: some View {
@@ -96,6 +230,12 @@ struct TabSwitcherView: View {
                     }
                     cards(looseTabs)
                 }
+                if !tabs.isPrivateMode {
+                    ComputerTabsView { url in
+                        tabs.newTab(url: url, isPrivate: false, select: true)
+                        chrome.showsTabSwitcher = false
+                    }
+                }
             }
             .padding(16)
             .animation(.easeInOut(duration: 0.2), value: tabs.groups)
@@ -107,7 +247,8 @@ struct TabSwitcherView: View {
             ForEach(list) { tab in
                 TabCardView(tab: tab,
                             isSelected: tab.id == tabs.selectedTab?.id,
-                            groups: tabs.groups,
+                            groups: groupSections.map(\.group),
+                            workspaces: tab.isPrivate ? [] : tabs.workspaces.filter { $0.id != tab.workspaceID },
                             onSelect: { open(tab) },
                             onClose: { close(tab) },
                             onNewGroup: {
@@ -115,7 +256,10 @@ struct TabSwitcherView: View {
                                 groupingTab = tab
                             },
                             onMove: { groupID in tabs.add(tab, to: groupID) },
-                            onRemoveFromGroup: { tabs.removeFromGroup(tab) })
+                            onRemoveFromGroup: { tabs.removeFromGroup(tab) },
+                            onMoveToWorkspace: { id in
+                                withAnimation(.easeOut(duration: 0.2)) { tabs.move(tab, toWorkspace: id) }
+                            })
             }
         }
     }
@@ -250,9 +394,9 @@ struct TabSwitcherView: View {
             .disabled(tabs.visibleTabs.isEmpty)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button {
-                chrome.openNewTab(in: tabs, isPrivate: tabs.isPrivateMode)
-                chrome.showsTabSwitcher = false
+            // Holding it brings closed tabs back, as in other browsers.
+            Menu {
+                if !tabs.isPrivateMode { closedTabs }
             } label: {
                 Image(systemName: "plus")
                     .font(.title3.weight(.semibold))
@@ -260,6 +404,9 @@ struct TabSwitcherView: View {
                     .frame(width: 52, height: 40)
                     .background(LumaTheme.tabActive(isPrivate: tabs.isPrivateMode), in: Capsule())
                     .overlay(Capsule().stroke(Color.lumaBorder, lineWidth: 1))
+            } primaryAction: {
+                chrome.openNewTab(in: tabs, isPrivate: tabs.isPrivateMode)
+                chrome.showsTabSwitcher = false
             }
             .buttonStyle(.plain)
             .accessibilityLabel(tabs.isPrivateMode ? "New private tab" : "New tab")
@@ -293,11 +440,13 @@ private struct TabCardView: View {
     @ObservedObject var tab: Tab
     let isSelected: Bool
     let groups: [TabGroup]
+    let workspaces: [Workspace]
     let onSelect: () -> Void
     let onClose: () -> Void
     let onNewGroup: () -> Void
     let onMove: (UUID) -> Void
     let onRemoveFromGroup: () -> Void
+    let onMoveToWorkspace: (String) -> Void
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -347,6 +496,15 @@ private struct TabCardView: View {
             if tab.groupID != nil {
                 Button(action: onRemoveFromGroup) {
                     Label("Remove from Group", systemImage: "folder.badge.minus")
+                }
+            }
+            if !workspaces.isEmpty {
+                Menu {
+                    ForEach(workspaces) { workspace in
+                        Button(workspace.name) { onMoveToWorkspace(workspace.id) }
+                    }
+                } label: {
+                    Label("Move to Workspace", systemImage: "square.stack.3d.up")
                 }
             }
             Divider()
@@ -403,6 +561,55 @@ private struct TabCardView: View {
                 MoonPhaseView(phase: Moon.phase(at: Date()).phase, size: 48)
             }
             .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The tabs open on the paired computer, as of the last sync.
+private struct ComputerTabsView: View {
+    @ObservedObject private var sync = SyncService.shared
+    @AppStorage("showsComputerTabs") private var isOpen = true
+
+    let onOpen: (URL) -> Void
+
+    var body: some View {
+        if let computer = sync.computer, !sync.remoteTabs.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { isOpen.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "desktopcomputer")
+                            .foregroundStyle(Color.lumaAccent)
+                        Text("Tabs on \(computer.name)")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.lumaText)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: isOpen ? "chevron.down" : "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.lumaTextMuted)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if isOpen {
+                    LazyVStack(alignment: .leading, spacing: 10) {
+                        // An address can be open twice there.
+                        ForEach(Array(sync.remoteTabs.enumerated()), id: \.offset) { _, tab in
+                            Button {
+                                if let url = URL(string: tab.url) { onOpen(url) }
+                            } label: {
+                                PagesSiteRow(title: tab.title, url: tab.url)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(12)
+            .background(Color.lumaSolid, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
     }
 }

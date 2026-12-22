@@ -43,9 +43,19 @@ jobs:
                       best = (version, phones[0]["udid"])
           print(best[1])
           ')"
+          mkdir -p "$RUNNER_TEMP/shots"
+          TEST_RUNNER_LUMA_SHOTS="$RUNNER_TEMP/shots" \
           xcodebuild test -project Luma.xcodeproj -scheme Luma \
             -destination "platform=iOS Simulator,id=$udid" \
             CODE_SIGNING_ALLOWED=NO -quiet
+      # What the pages look like (LumaTests/LookTests.swift).
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: luma-ios-pictures
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Build for iPhone and iPad (device, unsigned)
         run: |
           set -o pipefail
