@@ -23,7 +23,7 @@ export function TwoFactorCard() {
         </span>
         <button
           type="button"
-          className="mb-btn"
+          className="mb-btn mb-btn-primary"
           onClick={() => void api.openUrl("moon://authenticator/", "foreground")}
         >
           Open two-factor codes
@@ -61,7 +61,7 @@ export function AddForm({
         onChange={(e) => setText(e.target.value)}
       />
       <div>
-        <button type="submit" className="mb-btn" disabled={!text.trim()}>
+        <button type="submit" className="mb-btn mb-btn-primary" disabled={!text.trim()}>
           Add
         </button>
       </div>
@@ -120,7 +120,7 @@ export function CreateForm({ onDone }: { onDone: () => void }) {
       <div className="flex flex-wrap gap-2">
         <PassphraseField label="Passphrase" value={a} onChange={setA} newPassword />
         <PassphraseField label="Repeat the passphrase" value={b} onChange={setB} newPassword />
-        <button type="submit" className="mb-btn" disabled={busy || !a || !b}>
+        <button type="submit" className="mb-btn mb-btn-primary" disabled={busy || !a || !b}>
           Set up
         </button>
       </div>
@@ -146,7 +146,7 @@ export function UnlockForm({ wait, onDone }: { wait: number; onDone: () => void 
   return (
     <form className="flex flex-wrap items-center gap-2 px-5 py-3.5" onSubmit={submit}>
       <PassphraseField label="Passphrase" value={pass} onChange={setPass} autoFocus />
-      <button type="submit" className="mb-btn" disabled={busy || !pass || wait > 0}>
+      <button type="submit" className="mb-btn mb-btn-primary" disabled={busy || !pass || wait > 0}>
         Unlock
       </button>
       {(error || wait > 0) && (
@@ -191,7 +191,7 @@ export function Manage() {
     >
       <PassphraseField label="Current passphrase" value={current} onChange={setCurrent} />
       <PassphraseField label="New passphrase" value={next} onChange={setNext} newPassword />
-      <button type="submit" className="mb-btn" disabled={!current || !next}>
+      <button type="submit" className="mb-btn mb-btn-primary" disabled={!current || !next}>
         Change
       </button>
       <button
@@ -295,7 +295,7 @@ export function Backup() {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className="mb-btn"
+          className="mb-btn mb-btn-primary"
           onClick={() =>
             void api.otpSaveBackup().then((ok) => {
               if (ok)
@@ -338,7 +338,7 @@ export function Backup() {
             onChange={setPass}
             autoFocus
           />
-          <button type="submit" className="mb-btn" disabled={!pass}>
+          <button type="submit" className="mb-btn mb-btn-primary" disabled={!pass}>
             Choose the backup…
           </button>
         </form>

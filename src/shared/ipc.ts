@@ -334,6 +334,7 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
   reading: [...COMMON, "reading.list", "reading.update", "reading.remove"],
   // The two-factor codes and passkeys: only their own page may touch them.
   authenticator: [
+    ...COMMON,
     "otp.status",
     "otp.create",
     "otp.unlock",

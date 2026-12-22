@@ -71,6 +71,7 @@ import io.lunaos.luma.ui.PasswordsPage
 import io.lunaos.luma.ui.TwoFactorPage
 import io.lunaos.luma.core.Otp
 import io.lunaos.luma.core.OtpAccount
+import io.lunaos.luma.core.OtpBackup
 import io.lunaos.luma.data.OtpVault
 import io.lunaos.luma.ui.ReaderScreen
 import io.lunaos.luma.ui.ReadingListPage
@@ -233,8 +234,111 @@ class MainActivity : FragmentActivity(), BrowserHost {
     }
 
     private fun addOtp(text: String) {
+        // A backup of Luma's, from the computer or this phone: its passphrase first.
+        if (OtpBackup.looksLikeOne(text)) return restoreOtpBackup(text)
+        addOtp(Otp.import(text))
+    }
+
+    /** scrypt's 128 MB lie outside the app's own (smaller) heap, and go right after. */
+    private suspend fun <T> withOtpKeyMemory(work: ((Int) -> java.nio.ByteBuffer) -> T): Result<T> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            var shared: android.os.SharedMemory? = null
+            var mapped: java.nio.ByteBuffer? = null
+            try {
+                Result.success(work { bytes ->
+                    android.os.SharedMemory.create(null, bytes).also { shared = it }.mapReadWrite().also { mapped = it }
+                })
+            } catch (e: OtpBackup.Failed) {
+                Result.failure(e)
+            } catch (e: android.system.ErrnoException) {
+                Result.failure(OtpBackup.Failed("This phone hasn't enough free memory for this. Close some apps and try again."))
+            } finally {
+                mapped?.let(android.os.SharedMemory::unmap)
+                shared?.close()
+            }
+        }
+
+    /** Asks for a backup's passphrase (twice for a new one). */
+    private fun askPassphrase(title: String, message: String, twice: Boolean, then: (String) -> Unit) {
+        val field = { hint: String ->
+            android.widget.EditText(this).apply {
+                this.hint = hint
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+            }
+        }
+        val first = field("Passphrase")
+        val second = if (twice) field("Repeat the passphrase") else null
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, 0, pad, 0)
+            addView(first)
+            second?.let(::addView)
+        }
+        val dialog = android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message).setView(box)
+            .setNegativeButton("Cancel", null).setPositiveButton("Continue", null).create()
+        // No screenshots of it, and it stays open while something is wrong.
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val text = first.text.toString()
+                when {
+                    twice && text.length < OtpBackup.MIN_PASSPHRASE -> first.error = "At least ${OtpBackup.MIN_PASSPHRASE} characters"
+                    second != null && second.text.toString() != text -> second.error = "The two passphrases differ"
+                    text.isNotEmpty() -> { dialog.dismiss(); then(text) }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun restoreOtpBackup(text: String) =
+        askPassphrase("Restore from a backup", "The passphrase it was saved with.", twice = false) { passphrase ->
+            Toast.makeText(this, "Opening the backup…", Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch {
+                withOtpKeyMemory { memory -> OtpBackup.read(text, passphrase, memory) }.fold(
+                    onSuccess = { o ->
+                        addOtp(Otp.Imported(o.accounts, "No two-factor accounts found in this file."))
+                        if (o.passkeys > 0) Toast.makeText(this@MainActivity, "Its passkeys stay on the computer: Android keeps its own.", Toast.LENGTH_LONG).show()
+                    },
+                    onFailure = { Toast.makeText(this@MainActivity, it.message, Toast.LENGTH_LONG).show() },
+                )
+            }
+        }
+
+    /** The sealed backup, until the person has picked where it goes. */
+    private var otpBackup: String? = null
+
+    private val otpBackupFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        pickingOtp = false
+        val text = otpBackup
+        otpBackup = null
+        if (uri == null || text == null) return@registerForActivityResult
+        val saved = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }.isSuccess
+        Toast.makeText(this, if (saved) "Backup saved. It opens only with its passphrase, here and on your computer." else "The backup couldn't be saved.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun saveOtpBackup() {
+        val accounts = OtpVault.accounts ?: return
+        if (accounts.isEmpty()) return Toast.makeText(this, "No two-factor accounts yet.", Toast.LENGTH_SHORT).show()
+        askPassphrase("Save an encrypted backup", "Choose a passphrase for it. Nobody can recover it.", twice = true) { passphrase ->
+            Toast.makeText(this, "Sealing the backup…", Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch {
+                withOtpKeyMemory { memory -> OtpBackup.write(accounts, passphrase, memory) }.fold(
+                    onSuccess = {
+                        otpBackup = it
+                        pickingOtp = true
+                        otpBackupFile.launch("Luma two-factor backup ${java.time.LocalDate.now()}.luma2fa")
+                    },
+                    onFailure = { Toast.makeText(this@MainActivity, it.message, Toast.LENGTH_LONG).show() },
+                )
+            }
+        }
+    }
+
+    private fun addOtp(imported: Otp.Imported) {
         val current = OtpVault.accounts ?: return
-        val imported = Otp.import(text)
         val fresh = imported.accounts.filter { a -> current.none { it.secret == a.secret && it.type == a.type } }
         if (fresh.isNotEmpty()) saveOtp(current + fresh)
         val message = when {
@@ -436,6 +540,7 @@ class MainActivity : FragmentActivity(), BrowserHost {
                         Overlay.TWO_FACTOR -> TwoFactorPage(
                             onScan = ::scanOtpCode,
                             onImportFile = ::importOtpFile,
+                            onBackup = ::saveOtpBackup,
                             onAdd = ::addOtp,
                             onSave = ::saveOtp,
                         ) { chrome.overlay = Overlay.SETTINGS }

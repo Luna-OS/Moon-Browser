@@ -1884,6 +1884,11 @@ try {
           ),
         "the account with its code hidden",
       );
+      // The code stays on one line, however narrow its tile.
+      const lines = await inSettings(
+        "(() => { const b = document.querySelector('[aria-label=\"Two-factor codes\"] li button.font-mono'); return b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight); })()",
+      );
+      if (lines > 1.5) throw new Error(`the code takes ${lines} lines`);
       // "Show codes" shows them.
       await inSettings(
         "[...document.querySelectorAll('button')].find((b) => b.textContent === 'Show codes').click()",

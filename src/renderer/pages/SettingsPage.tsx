@@ -177,9 +177,9 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
       </nav>
 
       <div ref={content} className="flex min-w-0 flex-1 flex-col gap-6">
-        <div className="sticky top-3 z-20">
+        <div className="sticky top-3 z-20 rounded-[0.65rem] bg-(--mb-solid) shadow-lg">
           <input
-            className="mb-input w-full shadow-lg"
+            className="mb-input w-full"
             type="search"
             placeholder="Search settings"
             aria-label="Search settings"
@@ -190,7 +190,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
             }}
           />
           {noMatch && (
-            <p className="m-0 mt-2 text-sm text-(--mb-text-muted)" role="status">
+            <p className="m-0 px-3 py-2 text-sm text-(--mb-text-muted)" role="status">
               No setting matches.
             </p>
           )}
@@ -748,7 +748,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
             {isDefaultPdf === false && (
               <button
                 type="button"
-                className="mb-btn"
+                className="mb-btn mb-btn-primary"
                 onClick={() => void api.makeDefaultPdf().then(setIsDefaultPdf)}
               >
                 Open PDFs with Luma
