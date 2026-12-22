@@ -30,7 +30,7 @@ import {
   scrypt,
   timingSafeEqual,
 } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import {
   accountMatches,
@@ -46,6 +46,7 @@ import {
 } from "@shared/otp";
 import { t } from "@shared/i18n";
 import { profilePath } from "./paths";
+import { replaceFileSync } from "./replace-file";
 
 export const MIN_PASSPHRASE = 8;
 const KDF = { N: 2 ** 17, r: 8, p: 1 } as const;
@@ -196,7 +197,7 @@ export class Authenticator {
     const json = JSON.stringify(stored);
     const tmp = `${this.file}.tmp`;
     writeFileSync(tmp, this.keyring() ? safeStorage.encryptString(json) : json, { mode: 0o600 });
-    renameSync(tmp, this.file);
+    replaceFileSync(tmp, this.file);
   }
 
   private save(): void {

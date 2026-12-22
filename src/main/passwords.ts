@@ -15,7 +15,7 @@
  */
 import { ipcMain, safeStorage, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { t } from "@shared/i18n";
 import {
@@ -39,6 +39,7 @@ import {
 } from "@shared/passwords";
 import type { Browser } from "./browser";
 import { profilePath } from "./paths";
+import { replaceFileSync } from "./replace-file";
 
 interface StoredPasswords {
   version: 1;
@@ -51,6 +52,9 @@ export class PasswordStore {
   private readonly file = profilePath("passwords.bin");
   private data: StoredPasswords | undefined;
   private persistent = false;
+  /** There is a file, but this run couldn't open it: kept, never overwritten. */
+  private unreadable = false;
+  private retry: NodeJS.Timeout | null = null;
 
   /** As in the API key store (ai/key.ts): whether the system encrypts for real. */
   private canEncrypt(): boolean {
@@ -86,13 +90,11 @@ export class PasswordStore {
       if (Array.isArray(raw.never))
         this.data.never = raw.never.filter((o): o is string => typeof o === "string");
     } catch (err) {
-      // Encrypted on another computer or by another user: put aside, never overwritten.
+      // Encrypted on another computer or by another user — or the key store
+      // only said no this once: the file stays, and is put aside when there
+      // is something new to save.
       console.warn("[moon] the saved passwords can't be read:", err);
-      try {
-        renameSync(this.file, `${this.file}.unreadable-${Date.now()}`);
-      } catch {
-        this.persistent = false;
-      }
+      this.unreadable = true;
     }
     return this.data;
   }
@@ -100,16 +102,31 @@ export class PasswordStore {
   private save(): void {
     const data = this.load();
     if (!this.persistent) return;
+    let sealed: Buffer;
+    try {
+      sealed = safeStorage.encryptString(JSON.stringify(data));
+    } catch (err) {
+      // The Keychain was refused, for one: changes then last until Luma
+      // closes, and what was saved before stays as it is.
+      console.warn("[moon] the passwords can't be encrypted:", err);
+      this.persistent = false;
+      return;
+    }
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = null;
     try {
       mkdirSync(dirname(this.file), { recursive: true });
+      if (this.unreadable) {
+        replaceFileSync(this.file, `${this.file}.unreadable-${Date.now()}`);
+        this.unreadable = false;
+      }
       const tmp = `${this.file}.tmp`;
-      writeFileSync(tmp, safeStorage.encryptString(JSON.stringify(data)), { mode: 0o600 });
-      renameSync(tmp, this.file);
+      writeFileSync(tmp, sealed, { mode: 0o600 });
+      replaceFileSync(tmp, this.file);
     } catch (err) {
-      // The Keychain was refused, for one: they then last until Luma closes.
-      console.warn("[moon] the passwords can't be stored:", err);
-      this.persistent = false;
-      rmSync(this.file, { force: true });
+      // A full disk, or a program that won't let go of the file: again soon.
+      console.warn("[moon] the passwords can't be stored yet:", err);
+      this.retry = setTimeout(() => this.save(), 10_000);
     }
   }
 

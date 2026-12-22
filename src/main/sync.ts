@@ -11,7 +11,7 @@
  * system's keyring; without one, there is no pairing at all.
  */
 import { safeStorage } from "electron";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { networkInterfaces, hostname } from "node:os";
 import { randomUUID } from "node:crypto";
@@ -32,6 +32,7 @@ import {
 } from "@shared/sync";
 import type { Browser } from "./browser";
 import { profilePath } from "./paths";
+import { replaceFileSync } from "./replace-file";
 import {
   b64u,
   newPairing,
@@ -117,7 +118,7 @@ export class SyncService {
     if (!this.data || !this.canEncrypt()) return;
     const tmp = `${this.file}.tmp`;
     writeFileSync(tmp, safeStorage.encryptString(JSON.stringify(this.data)), { mode: 0o600 });
-    renameSync(tmp, this.file);
+    replaceFileSync(tmp, this.file);
   }
 
   status(): SyncStatus {

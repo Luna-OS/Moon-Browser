@@ -7,8 +7,9 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { rename, rm, writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { replaceFile, replaceFileSync } from "./replace-file";
 
 /**
  * Encrypts what a store writes: the system's keyring in Luma (see
@@ -36,6 +37,9 @@ export class JsonStore<T> {
   private timer: NodeJS.Timeout | null = null;
   /** When the oldest change not yet written was made. */
   private pendingSince = 0;
+  /** Counts the changes; the last one that is safely in the file. */
+  private revision = 0;
+  private savedRevision = 0;
   private writing: Promise<void> = Promise.resolve();
   private cipher: StoreCipher | null = null;
 
@@ -117,33 +121,44 @@ export class JsonStore<T> {
 
   /** Call after mutating the value in place. */
   changed(): void {
+    this.revision++;
     const now = Date.now();
     if (this.timer) clearTimeout(this.timer);
     else this.pendingSince = now;
     // Debounced, but a value that never stops changing (a page whose title
     // ticks) is still written at least every ten seconds.
     const wait = Math.max(0, Math.min(this.delay, this.pendingSince + MAX_WAIT - now));
+    this.writeIn(wait);
+  }
+
+  private writeIn(wait: number): void {
     this.timer = setTimeout(() => {
       this.timer = null;
       this.writing = this.writing
         .then(() => this.writeAsync())
         .catch((err: unknown) => {
           console.warn(`[store] could not save ${this.file}:`, err);
+          // The change isn't lost: tried again later (or when quitting).
+          if (this.timer) return;
+          this.pendingSince = Date.now();
+          this.writeIn(MAX_WAIT);
         });
     }, wait);
   }
 
-  /** Writes pending changes right away (used when quitting). */
+  /** Writes what isn't in the file yet right away (used when quitting). */
   flush(): void {
-    if (!this.timer) return;
-    clearTimeout(this.timer);
+    if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (this.savedRevision === this.revision) return;
     try {
       mkdirSync(dirname(this.file), { recursive: true });
       const { target, data } = this.encoded();
-      const tmp = `${target}.tmp`;
+      // Not the name a write under way uses.
+      const tmp = `${target}.last.tmp`;
       writeFileSync(tmp, data, { mode: 0o600 });
-      renameSync(tmp, target);
+      replaceFileSync(tmp, target);
+      this.savedRevision = this.revision;
       if (this.cipher) rmSync(this.file, { force: true });
     } catch (err) {
       console.warn(`[store] could not save ${this.file}:`, err);
@@ -152,10 +167,12 @@ export class JsonStore<T> {
 
   private async writeAsync(): Promise<void> {
     mkdirSync(dirname(this.file), { recursive: true });
+    const revision = this.revision;
     const { target, data } = this.encoded();
     const tmp = `${target}.tmp`;
     await writeFile(tmp, data, { mode: 0o600 });
-    await rename(tmp, target);
+    await replaceFile(tmp, target);
+    this.savedRevision = Math.max(this.savedRevision, revision);
     // Encrypted now: the plain file of before goes.
     if (this.cipher) await rm(this.file, { force: true });
   }
