@@ -65,12 +65,14 @@ jobs:
       - run: npm ci
       - run: npm run build
       # In Chromium's sandbox, as people run Luma: Electron's helper has to
-      # belong to root for that (Ubuntu keeps user namespaces from others).
+      # belong to root for that (Ubuntu keeps user namespaces from others). Electron
+      # downloads itself on its first use, so it is fetched here first.
       - name: End-to-end test (Linux)
         if: runner.os == 'Linux'
         env:
           MOON_E2E_SANDBOX: "1"
         run: |
+          npx --no-install install-electron
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
           xvfb-run -a --server-args="-screen 0 1400x900x24" node scripts/e2e.mjs
