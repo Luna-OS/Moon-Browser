@@ -418,3 +418,39 @@ export function accountMatches(a: { issuer: string; site?: string }, host: strin
   const issuer = issuerKey(a.issuer);
   return !!issuer && issuer === keys.name;
 }
+
+// ── Which fields want a two-factor code ──────────────────────────────────
+
+/** Words that say a field is surely for a two-factor code. */
+const STRONG_HINT =
+  /one.?time|\botp\b|totp|2fa|mfa|two.?factor|zwei.?faktor|authenticat|verification.?code|verif.?code|security.?code|sicherheitscode|bestätigungscode|einmal.?code|login.?code|anmeldecode/i;
+/** Words that only might: "code", "token", "PIN". */
+const WEAK_HINT = /\bcode\b|\btoken\b|\bpin\b/i;
+/** Codes of other kinds: gift cards, vouchers, keys, addresses. */
+const NOT_A_SIGN_IN =
+  /redeem|einlös|gift.?card|geschenk|voucher|gutschein|coupon|promo|rabatt|discount|referral|invite|einladung|product.?key|produktschlüssel|licen[cs]e.?key|lizenzschlüssel|serial|seriennummer|captcha|activation.?code|aktivierungscode/i;
+/** A field for a number of another kind (said of the field itself only). */
+const OTHER_NUMBER = /zip|postal|postleitzahl|phone|mobile|telefon|handy/i;
+
+/**
+ * Whether an input looks like it wants a two-factor code: what it says of
+ * itself (name, id, placeholder, label), its length, and the text around
+ * it — a gift card's or a voucher's "Enter code" is not one.
+ */
+export function looksLikeCodeField(f: {
+  autocomplete: string;
+  words: string;
+  context: string;
+  maxLength: number;
+}): boolean {
+  const ac = f.autocomplete.toLowerCase();
+  if (ac.includes("one-time-code")) return true;
+  if (ac && /username|email|name|tel|address|postal|cc-/.test(ac)) return false;
+  if (NOT_A_SIGN_IN.test(f.words) || NOT_A_SIGN_IN.test(f.context) || OTHER_NUMBER.test(f.words))
+    return false;
+  const max = f.maxLength;
+  if (STRONG_HINT.test(f.words) || (STRONG_HINT.test(f.context) && WEAK_HINT.test(f.words)))
+    return max <= 0 || (max >= 4 && max <= 10);
+  // "Code" alone: only a field as long as a two-factor code.
+  return WEAK_HINT.test(f.words) && max >= 6 && max <= 8;
+}
