@@ -470,3 +470,47 @@ FunctionEnd
     System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   ${endIf}
 !macroend
+
+; ---- Removing the files ----
+;
+; electron-builder's own removal goes over the folder once and leaves what
+; it can't delete: a virus scanner still reading Luma's program file was
+; enough for it to stay behind for good. Here it is tried again for a while.
+; For an update (the first part) nothing changes: all or nothing, as before.
+!macro customRemoveFiles
+  ${If} ${isUpdated}
+    CreateDirectory "$PLUGINSDIR\old-install"
+    Push ""
+    Call un.atomicRMDir
+    Pop $R0
+    ${If} $R0 != 0
+      DetailPrint "File is busy, aborting: $R0"
+      Push ""
+      Call un.restoreFiles
+      Pop $R0
+      Abort `Can't rename "$INSTDIR" to "$PLUGINSDIR\old-install".`
+    ${EndIf}
+  ${EndIf}
+
+  ; Out of the folder, so it can go.
+  SetOutPath $TEMP
+  RMDir /r $INSTDIR
+  ${IfNot} ${isUpdated}
+    Push $0
+    StrCpy $0 0
+    ${Do}
+      ; The uninstaller itself may stay when it was started in place (_?=).
+      ${IfNot} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      ${AndIfNot} ${FileExists} "$INSTDIR\resources\*.*"
+        ${Break}
+      ${EndIf}
+      ${If} $0 >= 40
+        ${Break}
+      ${EndIf}
+      Sleep 500
+      RMDir /r $INSTDIR
+      IntOp $0 $0 + 1
+    ${Loop}
+    Pop $0
+  ${EndIf}
+!macroend

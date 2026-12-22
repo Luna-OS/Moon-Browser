@@ -578,7 +578,34 @@ args.push("--use-fake-device-for-media-stream");
 // The API key of Luma AI is encrypted with the Keychain on macOS; a test
 // run must not stop at a Keychain question nobody is there to answer.
 if (process.platform === "darwin") args.push("--use-mock-keychain");
-const app = await electron.launch({
+/**
+ * Starts Luma. Playwright runs `evaluate` through Node's debugger, which cuts
+ * in anywhere — in the middle of a function of Luma's that is just running.
+ * A key pressed that way arrived while a tab was still being removed, and the
+ * wrong one ended up in front; no real key press can do that. So everything
+ * waits for its own turn of the event loop, as real input does.
+ */
+async function launch(options) {
+  const started = await electron.launch(options);
+  const evaluate = started.evaluate.bind(started);
+  started.evaluate = (fn, arg) =>
+    evaluate(
+      (api, [source, value]) =>
+        new Promise((done, failed) => {
+          setImmediate(async () => {
+            try {
+              done(await (0, eval)(`(${source})`)(api, value));
+            } catch (err) {
+              failed(err);
+            }
+          });
+        }),
+      [String(fn), arg],
+    );
+  return started;
+}
+
+const app = await launch({
   executablePath: require("electron"),
   args,
   env: {
@@ -4364,7 +4391,7 @@ try {
     const settings = JSON.parse(await readFile(settingsFile, "utf8"));
     await writeFile(settingsFile, JSON.stringify({ ...settings, webgpuEverywhere: true }));
 
-    const again = await electron.launch({
+    const again = await launch({
       executablePath: require("electron"),
       args,
       env: {
