@@ -27,7 +27,7 @@ struct SettingsView: View {
                 if shows(SettingsSearch.tabs) { SettingsTabsSection() }
                 if shows(SettingsSearch.defaultBrowser) { SettingsDefaultBrowserSection() }
                 if shows(SettingsSearch.about) { SettingsAboutSection() }
-                if !SettingsSearch.all.contains(where: shows) {
+                if !SettingsSearch.all.contains(where: { shows($0) }) {
                     Text("No setting found for “\(query)”.")
                         .foregroundStyle(Color.lumaTextMuted)
                         .listRowBackground(Color.lumaSolid)

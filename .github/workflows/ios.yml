@@ -9,14 +9,20 @@ on:
   pull_request:
     paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Mac to build on (Intel when Apple-silicon runners are short)"
+        type: choice
+        options: [macos-latest, macos-15-intel]
+        default: macos-latest
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     defaults:
       run:
         working-directory: ios

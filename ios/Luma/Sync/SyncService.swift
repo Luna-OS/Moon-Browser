@@ -213,7 +213,8 @@ final class SyncService: ObservableObject {
         let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: .tcp)
         let queue = DispatchQueue(label: "io.lunaos.luma.sync")
         return await withTaskCancellationHandler {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            if Task.isCancelled { return false }
+            return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
                 // Only on `queue`, so the answer is given once.
                 let answer = SyncOnce { continuation.resume(returning: $0) }
                 connection.stateUpdateHandler = { state in
@@ -246,6 +247,8 @@ final class SyncService: ObservableObject {
         // Straight to the computer, never through a proxy.
         configuration.connectionProxyDictionary = [:]
         configuration.allowsCellularAccess = false
+        configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForResource = timeout + 15
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
         var request = URLRequest(url: url, timeoutInterval: timeout)
@@ -253,9 +256,19 @@ final class SyncService: ObservableObject {
         request.httpBody = body
         request.setValue("text/plain; charset=utf-8", forHTTPHeaderField: "content-type")
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-        guard let (data, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse,
-              data.count <= 8 << 20 else { return nil }
-        return (http.statusCode, data)
+        do {
+            let (bytes, response) = try await session.bytes(for: request)
+            guard let http = response as? HTTPURLResponse else { return nil }
+            var data = Data()
+            // Never more than any real answer.
+            for try await byte in bytes {
+                guard data.count < 8 << 20 else { return nil }
+                data.append(byte)
+            }
+            return (http.statusCode, data)
+        } catch {
+            return nil
+        }
     }
 }
 
