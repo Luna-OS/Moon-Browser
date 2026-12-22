@@ -165,6 +165,10 @@ export const api = {
   repairExtension: (id: string) => m().invoke("extensions.repair", id) as Promise<void>,
   setSiteAccess: (id: string, pattern: string, allowed: boolean) =>
     m().invoke("extensions.setSiteAccess", id, pattern, allowed) as Promise<void>,
+  setShortcut: (id: string, name: string, keys: string) =>
+    m().invoke("extensions.setShortcut", id, name, keys) as Promise<
+      { taken: "luma" | "invalid" } | { taken: "extension"; by: string } | null
+    >,
   updateStatus: () => m().invoke("update.status") as Promise<UpdateStatus>,
   checkForUpdate: () => m().invoke("update.check") as Promise<UpdateStatus>,
   installUpdate: () => m().invoke("update.install") as Promise<void>,

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { keysOf } from "@shared/extension-keys";
 import { WEB_STORE_URL, webStoreDetailUrl } from "@shared/extensions";
 import { timeAgo } from "@shared/format";
 import type { ExtensionError, ExtensionInfo } from "@shared/types";
@@ -6,9 +7,11 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   ClipboardIcon,
+  CloseIcon,
   ExternalIcon,
   FolderIcon,
   GlobeIcon,
+  KeyboardIcon,
   PuzzleIcon,
   ReloadIcon,
   SearchIcon,
@@ -285,6 +288,7 @@ function ExtensionCard({ ext, developer }: { ext: ExtensionInfo; developer: bool
         )}
 
         {ext.siteAccess.length > 0 && <SiteAccess ext={ext} />}
+        {ext.shortcuts.length > 0 && <Shortcuts ext={ext} />}
 
         {ext.unsupported.map((text) => (
           <p key={text} className="m-0 flex items-start gap-1.5 text-xs text-(--mb-warning)">
@@ -478,6 +482,124 @@ function SiteAccess({ ext }: { ext: ExtensionInfo }) {
             {askable ? "Sites it asks for later are yours to switch on and off. " : ""}
             Sites from its install are part of the extension; to take them away, switch the
             extension off or remove it.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const MAC = navigator.userAgent.includes("Macintosh");
+/** Enough for the page to tell the systems apart (the main process checks again). */
+const PLATFORM = MAC ? "darwin" : navigator.userAgent.includes("Windows") ? "win32" : "linux";
+
+/**
+ * "Keyboard shortcuts": the extension's commands and their keys. Clicking
+ * the keys waits for new ones; Luma's own and those of another extension
+ * are refused, with the reason.
+ */
+function Shortcuts({ ext }: { ext: ExtensionInfo }) {
+  const [open, setOpen] = useState(false);
+  /** The command whose new keys are awaited. */
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const choose = async (name: string, keys: string) => {
+    const refused = await api.setShortcut(ext.id, name, keys);
+    if (!refused) {
+      setWaiting(null);
+      setProblem(null);
+    } else if (refused.taken === "extension") setProblem(`Already used by ${refused.by}.`);
+    else if (refused.taken === "luma") setProblem("Luma uses these keys itself.");
+    else setProblem("These keys can't be a shortcut.");
+  };
+  const listen = (name: string) => (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (waiting !== name || event.key === "Tab") return;
+    event.preventDefault();
+    if (event.key === "Escape") {
+      setWaiting(null);
+      setProblem(null);
+      return;
+    }
+    // A modifier alone: the other key is still to come.
+    if (["Control", "Shift", "Alt", "Meta", "AltGraph"].includes(event.key) || event.repeat) return;
+    const keys = keysOf(
+      {
+        key: event.key,
+        code: event.code,
+        control: event.ctrlKey,
+        meta: event.metaKey,
+        alt: event.altKey,
+        shift: event.shiftKey,
+      },
+      PLATFORM,
+    );
+    if (keys) void choose(name, keys);
+    else setProblem("These keys can't be a shortcut.");
+  };
+  return (
+    <section className="rounded-[0.7rem] border border-(--mb-border) bg-(--mb-inset)">
+      <button
+        type="button"
+        className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3 py-2 text-left text-xs text-(--mb-text)"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="text-(--mb-accent)">
+          <KeyboardIcon size={12} />
+        </span>
+        <span className="flex-1 font-medium">Keyboard shortcuts</span>
+        {open ? <ChevronUpIcon size={12} /> : <ChevronDownIcon size={12} />}
+      </button>
+      {open && (
+        <div className="border-t border-(--mb-border) px-3 py-2">
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {ext.shortcuts.map((s) => (
+              <li key={s.name} className="flex min-h-7 items-center gap-2 text-xs">
+                {s.description ? (
+                  <span className="min-w-0 flex-1 truncate" title={s.description} translate="no">
+                    {s.description}
+                  </span>
+                ) : (
+                  <span className="min-w-0 flex-1 truncate">Open the extension</span>
+                )}
+                <button
+                  type="button"
+                  className="mb-btn mb-btn-sm mb-btn-ghost font-mono"
+                  aria-pressed={waiting === s.name}
+                  title="Change the shortcut"
+                  onClick={() => {
+                    setProblem(null);
+                    setWaiting(waiting === s.name ? null : s.name);
+                  }}
+                  onBlur={() => {
+                    if (waiting === s.name) setWaiting(null);
+                    setProblem(null);
+                  }}
+                  onKeyDown={listen(s.name)}
+                >
+                  {waiting === s.name ? "Press the keys…" : s.keys || "Not set"}
+                </button>
+                <button
+                  type="button"
+                  className="mb-icon-btn h-6! w-6!"
+                  style={{ visibility: s.keys ? undefined : "hidden" }}
+                  aria-label="Remove the shortcut"
+                  title="Remove the shortcut"
+                  onClick={() => void choose(s.name, "")}
+                >
+                  <CloseIcon size={11} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p
+            className={`m-0 mt-2 text-[0.7rem] leading-relaxed ${problem ? "text-(--mb-warning)" : "text-(--mb-text-faint)"}`}
+            role={problem ? "alert" : undefined}
+          >
+            {problem ??
+              (MAC
+                ? "Click the keys, then press ⌘, ⌥ or ⌃ together with another key. Esc cancels."
+                : "Click the keys, then press Ctrl or Alt together with another key. Esc cancels.")}
           </p>
         </div>
       )}

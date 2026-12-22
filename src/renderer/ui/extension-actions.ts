@@ -75,6 +75,17 @@ export function activateExtension(state: WindowState, entry: ExtensionEntry, anc
   trigger(state, entry, anchor);
 }
 
+/** The keyboard shortcut of an extension's toolbar button. */
+export function pressExtension(id: string) {
+  const state = latestState();
+  const entry = state?.extensions.find((e) => e.id === id);
+  // Unpinned, its pop-up hangs from the extensions menu's button.
+  const anchor =
+    document.querySelector(`[data-extension="${id}"]`) ??
+    document.querySelector("[data-extensions-menu]");
+  if (state && entry && anchor) trigger(state, entry, anchor.getBoundingClientRect());
+}
+
 function trigger(state: WindowState, entry: ExtensionEntry, anchor: DOMRect) {
   if (entry.opensSidePanel) {
     void ui.command({ type: "sidePanelToggle", extensionId: entry.id });

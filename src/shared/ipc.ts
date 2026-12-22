@@ -94,7 +94,7 @@ export type UiCommand =
   | { type: "groupAction"; groupId: number; action: GroupAction }
   | { type: "insets"; top: number; bottom: number; left?: number; right?: number };
 
-export type GroupAction = "newTab" | "ungroup" | "close";
+export type GroupAction = "newTab" | "newWindow" | "ungroup" | "close";
 
 export type DownloadAction = "open" | "show" | "cancel" | "pause" | "resume" | "remove";
 
@@ -110,7 +110,9 @@ export type UiEvent =
   /** A short message in the address bar for a few seconds. */
   | { type: "notice"; text: string }
   /** Open the command palette (Ctrl+Shift+P), or its tab search (Ctrl+Shift+E). */
-  | { type: "palette"; mode: PaletteMode };
+  | { type: "palette"; mode: PaletteMode }
+  /** Press an extension's toolbar button (its keyboard shortcut). */
+  | { type: "extensionAction"; extensionId: string };
 
 export interface OverlaySnapshot {
   rect: Rect;
@@ -178,6 +180,7 @@ export type InternalMethod =
   | "extensions.reload"
   | "extensions.repair"
   | "extensions.setSiteAccess"
+  | "extensions.setShortcut"
   | "update.status"
   | "update.check"
   | "update.install"
@@ -314,6 +317,7 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "extensions.reload",
     "extensions.repair",
     "extensions.setSiteAccess",
+    "extensions.setShortcut",
   ],
   about: [...COMMON, "about.info", "update.status", "update.check", "update.install"],
   // Luma's chat with Claude (the side panel's page). It stays where it is: no

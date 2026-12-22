@@ -206,8 +206,8 @@ export class Browser {
     return nativeTheme.shouldUseDarkColors ? "dark" : "light";
   }
 
-  shortcut(input: Input): ShortcutCommand | null {
-    return shortcutFor(input, process.platform);
+  shortcut(input: Input, win: MoonWindow): ShortcutCommand | null {
+    return shortcutFor(input, process.platform) ?? this.extensions.shortcut(input, win);
   }
 
   /** Called once the app is ready. */

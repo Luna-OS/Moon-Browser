@@ -33,6 +33,7 @@ export interface ManifestLike {
   options_ui?: unknown;
   homepage_url?: unknown;
   side_panel?: unknown;
+  commands?: unknown;
 }
 
 const strings = (v: unknown): string[] =>

@@ -64,9 +64,18 @@ jobs:
           workspaces: native/shield
       - run: npm ci
       - run: npm run build
+      # In Chromium's sandbox, as people run Luma: Electron's helper has to
+      # belong to root for that (Ubuntu keeps user namespaces from others). Electron
+      # downloads itself on its first use, so it is fetched here first.
       - name: End-to-end test (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a --server-args="-screen 0 1400x900x24" node scripts/e2e.mjs
+        env:
+          MOON_E2E_SANDBOX: "1"
+        run: |
+          npx --no-install install-electron
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+          xvfb-run -a --server-args="-screen 0 1400x900x24" node scripts/e2e.mjs
       - name: End-to-end test (Windows)
         if: runner.os == 'Windows'
         run: node scripts/e2e.mjs
@@ -257,9 +266,13 @@ jobs:
 
           $uninstaller = (Get-ChildItem "$dir\Uninstall*.exe" | Select-Object -First 1).FullName
           Start-Process -Wait -FilePath $uninstaller -ArgumentList "/S", "_?=$dir"
-          # Windows may still hold the file a moment (a virus scan): give it time.
-          for ($i = 0; $i -lt 30 -and (Test-Path "$dir\moon-browser.exe"); $i++) { Start-Sleep -Milliseconds 500 }
-          if (Test-Path "$dir\moon-browser.exe") { throw "still installed" }
+          # Windows may still hold the file a moment (a virus scan): the
+          # uninstaller waits for that itself (customRemoveFiles).
+          if (Test-Path "$dir\moon-browser.exe") {
+            Get-ChildItem $dir | Select-Object Name, Length | Out-Host
+            Get-Process | Where-Object { $_.Path -like "$dir*" } | Out-Host
+            throw "still installed"
+          }
           if (Registered) { throw "still registered after uninstalling" }
           Write-Host "Installed, updated and uninstalled cleanly."
 

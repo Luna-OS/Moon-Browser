@@ -3,8 +3,9 @@
  * tabs, and the editor for its name and colour.
  */
 import { useState } from "react";
+import type { GroupAction } from "@shared/ipc";
 import { GROUP_COLORS, type TabGroupInfo } from "@shared/tab-groups";
-import { CloseIcon, FolderIcon, PlusIcon, TabIcon } from "@theme/icons";
+import { CloseIcon, FolderIcon, PlusIcon, TabIcon, WindowIcon } from "@theme/icons";
 import { GROUP_COLOR_NAMES, GROUP_HEX } from "./group-colors";
 import { ui } from "./store";
 import type { DragLook } from "./tab-drag";
@@ -68,9 +69,18 @@ export function GroupChip({
 }
 
 /** Name, colour and actions of a group, in a popover under its label. */
-export function GroupEditor({ group, onClose }: { group: TabGroupInfo; onClose: () => void }) {
+export function GroupEditor({
+  group,
+  alone,
+  onClose,
+}: {
+  group: TabGroupInfo;
+  /** The window has no tabs but the group's. */
+  alone: boolean;
+  onClose: () => void;
+}) {
   const [title, setTitle] = useState(group.title);
-  const act = (action: "newTab" | "ungroup" | "close") => {
+  const act = (action: GroupAction) => {
     onClose();
     void ui.command({ type: "groupAction", groupId: group.id, action });
   };
@@ -109,6 +119,11 @@ export function GroupEditor({ group, onClose }: { group: TabGroupInfo; onClose: 
       <button type="button" className="mb-menu-item" onClick={() => act("newTab")}>
         <PlusIcon size={15} /> <span className="flex-1">New tab in group</span>
       </button>
+      {!alone && (
+        <button type="button" className="mb-menu-item" onClick={() => act("newWindow")}>
+          <WindowIcon size={15} /> <span className="flex-1">Move to new window</span>
+        </button>
+      )}
       <button type="button" className="mb-menu-item" onClick={() => act("ungroup")}>
         <TabIcon /> <span className="flex-1">Ungroup</span>
       </button>

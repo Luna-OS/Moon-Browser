@@ -153,8 +153,10 @@ Luma's Electron with the Chromium version Helium builds on.
 ### Extensions
 
 - Extensions only come from the **Chrome Web Store** (Manifest V3 only). The package is
-  downloaded over HTTPS from Google's update server, and its extension ID must match the key
-  inside it. Nothing side-loaded into the profile's Extensions folder is loaded.
+  downloaded over HTTPS from Google's update server and checked before anything in it is
+  unpacked, as in Chrome (`src/main/crx-verify.ts`): all its signatures must be right, one made
+  with the key the extension's ID comes from and one with the Web Store's own key. That goes for
+  installs, updates and repairs. Nothing side-loaded into the profile's Extensions folder is loaded.
 - **Developer mode** (off by default, a switch on `moon://extensions`) adds one exception: an
   extension loaded from a folder the user picks. It gets the same permission confirmation as a
   Web Store install, can't take the ID of an installed Web Store extension, and runs only while
@@ -245,11 +247,10 @@ Firefox profiles or a CSV file the user picks; cookies and payment data are neve
 
 - Extensions run on Electron's extension support plus electron-chrome-extensions and
   Luma's own additions (side panel, identity, tab groups, search, debugger, proxy,
-  `declarativeNetRequest` rules, `runtime.onInstalled` / `onStartup`, `chrome.permissions`),
-  which cover the common APIs but not all of Chrome's: keyboard commands and moving tab groups
-  to another window are missing, and `chrome.webRequest` listeners get no events (Luma Shield
-  handles the requests itself). Optional site access an extension is given is recorded, but
-  Electron still applies only the sites its manifest names.
+  `declarativeNetRequest` rules, `runtime.onInstalled` / `onStartup`, `chrome.permissions`,
+  `chrome.commands`), which cover the common APIs but not all of Chrome's: `chrome.webRequest`
+  listeners get no events (Luma Shield handles the requests itself). Optional site access an
+  extension is given is recorded, but Electron still applies only the sites its manifest names.
 - Extensions holding `clipboardWrite` / `clipboardRead` (also when allowed later) copy and paste
   with `document.execCommand`, as in Chrome — Electron refuses it, so Luma does it for them. In
   an offscreen document, pasting sees the clipboard as it was up to a second earlier, and only
@@ -267,12 +268,10 @@ Firefox profiles or a CSV file the user picks; cookies and payment data are neve
   extensions those apps name, as Chrome does.
 - `chrome.debugger` (for extensions that declare it, with the install warning "Access the page
   debugger") can attach to web pages only, never to Luma's own pages.
-- Extension packages are checked for the right ID and come over HTTPS from Google, but their
-  signature isn't verified beyond that the way Chrome does.
 - Chromium's Safe Browsing service isn't part of Electron; the Luma Shield lists (including
   uBlock Origin's *Badware risks* list) and, optionally, Quad9 DNS cover part of it.
 - The builds are not code-signed yet. The Mac app is signed ad hoc and not notarized (see *The
-  shipped binary*), so it doesn't update itself.
+  shipped binary*), so macOS's own updater won't have it and Luma replaces the app itself.
 - On Windows, Netflix and other streaming services only accept Widevine in a browser signed for
   Verified Media Path. The release workflow signs it with castLabs' EVS service when the
   repository has an EVS account (`EVS_ACCOUNT_NAME` and `EVS_PASSWD` secrets); without one,

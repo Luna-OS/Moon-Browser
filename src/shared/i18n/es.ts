@@ -919,4 +919,14 @@ export default `
 916|Ninguna de tus contraseñas está en una filtración conocida.
 917|quiere conectarse a apps de este ordenador y a dispositivos de tu red
 918|Apps y dispositivos cercanos
+919|Abrir la extensión
+920|Pulsa las teclas…
+921|Sin definir
+922|Cambiar el atajo
+923|Quitar el atajo
+924|Ya lo usa {0}.
+925|Luma usa estas teclas.
+926|Estas teclas no pueden ser un atajo.
+927|Haz clic en las teclas y pulsa ⌘, ⌥ o ⌃ junto con otra tecla. Esc cancela.
+928|Haz clic en las teclas y pulsa Ctrl o Alt junto con otra tecla. Esc cancela.
 `;

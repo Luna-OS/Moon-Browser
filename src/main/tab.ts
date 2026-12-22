@@ -8,7 +8,6 @@ import { PAGE_BACKGROUND } from "@shared/chrome-colors";
 import { shouldFallBackToHttp } from "@shared/https";
 import { isInternalUrl, isNewTabUrl, NEWTAB_URL } from "@shared/internal";
 import { displayUrl } from "@shared/display";
-import { shortcutFor } from "@shared/shortcuts";
 import { isEmbedAdPopup, originOf, protectionSiteOf } from "@shared/sites";
 import { isTikTok, tiktokPrefs } from "@shared/tiktok";
 import type { ReaderArticle, SecurityState, TabError, TabInfo } from "@shared/types";
@@ -261,6 +260,11 @@ export class Tab {
     }
   }
 
+  /** Not while it closes, or while its page waits for an answer. */
+  get movable(): boolean {
+    return !this.closing && this.pageDialogs === 0 && !this.dialogOpen;
+  }
+
   /**
    * Moves the tab, its page and all, into another window of the same kind
    * (private or not: a page can't change its session). Whatever the page
@@ -268,8 +272,7 @@ export class Tab {
    */
   moveTo(target: MoonWindow): boolean {
     const from = this.window;
-    if (target === from || target.isPrivate !== from.isPrivate || this.closing) return false;
-    if (this.pageDialogs > 0 || this.dialogOpen) return false;
+    if (target === from || target.isPrivate !== from.isPrivate || !this.movable) return false;
     const wc = this.wc;
     if (this.view) from.detach(this.view);
     if (wc) this.browser.extensions.removeTab(wc);
@@ -847,7 +850,7 @@ export class Tab {
     wc.on("context-menu", (_event, params) => showPageMenu(this, params));
     wc.on("before-input-event", (event, input) => {
       if (input.type === "keyDown" || input.type === "rawKeyDown") this.markGesture();
-      const command = shortcutFor(input, process.platform);
+      const command = this.window.browser.shortcut(input, this.window);
       if (command) {
         event.preventDefault();
         this.window.command(command);

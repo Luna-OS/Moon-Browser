@@ -919,4 +919,14 @@ export default `
 916|Parolalarının hiçbiri bilinen bir sızıntıda değil.
 917|bu bilgisayardaki uygulamalara ve ağındaki cihazlara bağlanmak istiyor
 918|Yakındaki uygulamalar ve cihazlar
+919|Uzantıyı aç
+920|Tuşlara bas…
+921|Ayarlanmadı
+922|Kısayolu değiştir
+923|Kısayolu kaldır
+924|Zaten {0} kullanıyor.
+925|Bu tuşları Luma kendisi kullanıyor.
+926|Bu tuşlar kısayol olamaz.
+927|Tuşlara tıkla, sonra ⌘, ⌥ veya ⌃ ile birlikte başka bir tuşa bas. Esc iptal eder.
+928|Tuşlara tıkla, sonra Ctrl veya Alt ile birlikte başka bir tuşa bas. Esc iptal eder.
 `;

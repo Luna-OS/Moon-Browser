@@ -919,4 +919,14 @@ export default `
 916|Żadne z twoich haseł nie jest w znanym wycieku.
 917|chce połączyć się z aplikacjami na tym komputerze i urządzeniami w twojej sieci
 918|Aplikacje i urządzenia w pobliżu
+919|Otwórz rozszerzenie
+920|Naciśnij klawisze…
+921|Nie ustawiono
+922|Zmień skrót
+923|Usuń skrót
+924|Już używany przez {0}.
+925|Luma sama używa tych klawiszy.
+926|Te klawisze nie mogą być skrótem.
+927|Kliknij klawisze, a potem naciśnij ⌘, ⌥ lub ⌃ razem z innym klawiszem. Esc anuluje.
+928|Kliknij klawisze, a potem naciśnij Ctrl lub Alt razem z innym klawiszem. Esc anuluje.
 `;

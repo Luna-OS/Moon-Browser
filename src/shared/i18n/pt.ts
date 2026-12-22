@@ -919,4 +919,14 @@ export default `
 916|Nenhuma das suas senhas está em um vazamento conhecido.
 917|quer se conectar a apps neste computador e a dispositivos na sua rede
 918|Apps e dispositivos próximos
+919|Abrir a extensão
+920|Pressione as teclas…
+921|Não definido
+922|Mudar o atalho
+923|Remover o atalho
+924|Já usado por {0}.
+925|O Luma usa essas teclas.
+926|Essas teclas não podem ser um atalho.
+927|Clique nas teclas e pressione ⌘, ⌥ ou ⌃ junto com outra tecla. Esc cancela.
+928|Clique nas teclas e pressione Ctrl ou Alt junto com outra tecla. Esc cancela.
 `;

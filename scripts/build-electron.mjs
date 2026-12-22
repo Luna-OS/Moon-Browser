@@ -25,6 +25,26 @@ const common = {
   define: { "process.env.NODE_ENV": JSON.stringify(production ? "production" : "development") },
 };
 
+/** electron-chrome-web-store only compares an extension's ID; with this it
+ * checks the package's signatures, too (src/main/crx-verify.ts). */
+let crxChecked = false;
+const checkCrx = {
+  name: "check-crx",
+  setup(b) {
+    b.onLoad({ filter: /electron-chrome-web-store[\\/]dist[\\/].*\.m?js$/ }, async ({ path }) => {
+      const source = await readFile(path, "utf8");
+      const from = "function parseCrx(buffer) {";
+      if (source.split(from).length !== 2) return null;
+      crxChecked = true;
+      const file = JSON.stringify(resolve(root, "src/main/crx-verify.ts"));
+      return {
+        contents: `import { verifyCrx } from ${file};\n${source.replace(from, `${from}\n  verifyCrx(buffer);`)}`,
+        loader: "js",
+      };
+    });
+  },
+};
+
 await build({
   ...common,
   entryPoints: {
@@ -42,7 +62,9 @@ await build({
   // (electron-builder.yml, extraResources), where koffi looks for it.
   alias: { ...common.alias, koffi: require.resolve("koffi") },
   external: [...common.external, "@koromix/*"],
+  plugins: [checkCrx],
 });
+if (!crxChecked) throw new Error("electron-chrome-web-store changed; can't add the CRX check");
 
 // Preloads run in sandboxed renderers: CommonJS, only `electron` available.
 await build({
@@ -169,6 +191,15 @@ await copyFile(
                 request: invokeExtension2("permissions.request"),
                 onAdded: new ExtensionEvent("permissions.onAdded"),
                 onRemoved: new ExtensionEvent("permissions.onRemoved")
+              })`,
+    ],
+    // chrome.commands: Luma's own keys run them (src/shared/extension-keys.ts).
+    [
+      `getAll: invokeExtension2("commands.getAll"),
+              onCommand: new ExtensionEvent("commands.onCommand")`,
+      `...(base?.getAll?.moonCommands ? {} : {
+                getAll: invokeExtension2("commands.getAll"),
+                onCommand: new ExtensionEvent("commands.onCommand")
               })`,
     ],
     [

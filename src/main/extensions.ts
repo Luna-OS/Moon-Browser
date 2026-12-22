@@ -22,6 +22,7 @@ import {
   type BrowserWindow,
   type ContextMenuParams,
   type Extension,
+  type Input,
   type MenuItem,
   type Session,
   type WebContents,
@@ -61,8 +62,19 @@ import {
   type ManifestLike,
   type PermissionSet,
 } from "@shared/extensions";
+import {
+  ACTION_COMMANDS,
+  assignKeys,
+  extensionCommands,
+  isReserved,
+  keysLabel,
+  keysOf,
+  normalizeKeys,
+  type KeyOwner,
+} from "@shared/extension-keys";
 import { internalUrl, NEWTAB_URL } from "@shared/internal";
 import { placePopup } from "@shared/popup-placement";
+import type { ShortcutCommand } from "@shared/shortcuts";
 import type { TabGroupInfo } from "@shared/tab-groups";
 import type { ExtensionEntry, ExtensionError, ExtensionInfo } from "@shared/types";
 import type { Browser } from "./browser";
@@ -175,6 +187,8 @@ export class Extensions {
   /** Web Store extensions whose files turned out damaged (see checkFiles). */
   private readonly damaged = new Set<string>();
   private readonly checkedFiles = new Set<string>();
+  /** Which extension's command each shortcut runs; worked out again after changes. */
+  private keys: Map<string, KeyOwner> | null = null;
 
   constructor(private readonly browser: Browser) {
     this.proxy = new ExtensionProxy(browser);
@@ -671,6 +685,13 @@ export class Extensions {
         path: ext.unpacked ? ext.path : null,
         damaged: this.damaged.has(ext.id),
         siteAccess: siteAccessEntries(ext.manifest, this.grantedPermissions(ext.id, ext.manifest)),
+        shortcuts: ses?.extensions.getExtension(ext.id)
+          ? this.commandsOf(ext.id).map((c) => ({
+              name: c.name,
+              description: ACTION_COMMANDS.has(c.name) ? "" : text(c.description) || c.name,
+              keys: c.shortcut,
+            }))
+          : [],
       });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -742,9 +763,10 @@ export class Extensions {
     this.dnr.forget(id);
     this.proxy.forget(id);
     const prefs = this.prefs();
-    if (prefs.versions[id] || prefs.granted[id]) {
+    if (prefs.versions[id] || prefs.granted[id] || prefs.shortcuts[id]) {
       delete prefs.versions[id];
       delete prefs.granted[id];
+      delete prefs.shortcuts[id];
       this.browser.profile.extensions.changed();
     }
     this.setDisabled(id, false);
@@ -982,6 +1004,109 @@ export class Extensions {
   /** Whether an extension holds an API permission: from its manifest, or allowed later. */
   declares(id: string, permission: string): boolean {
     return this.heldPermissions(id).permissions.includes(permission);
+  }
+
+  // ---- Keyboard shortcuts (chrome.commands) ----
+
+  private shortcuts(): Map<string, KeyOwner> {
+    if (this.keys) return this.keys;
+    const loaded = this.session?.extensions.getAllExtensions() ?? [];
+    const prefs = this.prefs();
+    // The extension that was here first keeps its keys, as in Chrome.
+    const order = Object.keys(prefs.versions);
+    this.keys = assignKeys(
+      loaded
+        .map(({ id, manifest }) => ({
+          id,
+          commands: extensionCommands(manifest as ManifestLike, process.platform),
+        }))
+        .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id) || (a.id < b.id ? -1 : 1)),
+      prefs.shortcuts,
+      process.platform,
+    );
+    return this.keys;
+  }
+
+  /** The extension's command these keys run in `win`, if any. */
+  shortcut(input: Input, win: MoonWindow): ShortcutCommand | null {
+    if (input.type !== "keyDown" || !(input.control || input.meta || input.alt)) return null;
+    // Extensions don't run in private windows; and on their own page, keys
+    // being pressed are keys being chosen.
+    if (win.isPrivate || win.activeTab?.url.startsWith("moon://extensions/")) return null;
+    const keys = keysOf(input, process.platform);
+    const owner = keys ? this.shortcuts().get(keys) : undefined;
+    return owner ? { type: "extensionCommand", extensionId: owner.id, name: owner.name } : null;
+  }
+
+  runCommand(win: MoonWindow, id: string, name: string): void {
+    const ses = this.session;
+    if (!ses?.extensions.getExtension(id)) return;
+    if (ACTION_COMMANDS.has(name)) {
+      win.send({ type: "extensionAction", extensionId: id });
+      return;
+    }
+    const tab = win.activeTab;
+    const wc = tab?.wc;
+    // The address and title only for extensions that may see them.
+    const open =
+      !!tab &&
+      (this.declares(id, "tabs") ||
+        this.declares(id, "activeTab") ||
+        hasSiteAccess(this.manifest(id) ?? {}, tab.url));
+    const info = tab &&
+      wc && {
+        id: wc.id,
+        windowId: win.win.id,
+        index: win.tabs.indexOf(tab),
+        active: true,
+        highlighted: true,
+        pinned: tab.pinned,
+        incognito: false,
+        status: tab.loading ? "loading" : "complete",
+        ...(open ? { url: tab.url, title: tab.title } : {}),
+      };
+    // Its service worker may sleep: it is woken, then told.
+    const send = () => this.apis?.emitSoon(id, "commands.onCommand", name, info || undefined);
+    if ((this.manifest(id) as { manifest_version?: unknown } | undefined)?.manifest_version === 3)
+      ses.serviceWorkers.startWorkerForScope(`chrome-extension://${id}/`).then(send, send);
+    else send();
+  }
+
+  /** chrome.commands.getAll: an extension's commands and the keys they have. */
+  commandsOf(id: string): { name: string; description: string; shortcut: string }[] {
+    const manifest = this.manifest(id);
+    if (!manifest) return [];
+    const keys = [...this.shortcuts()].filter(([, owner]) => owner.id === id);
+    return extensionCommands(manifest, process.platform).map(({ name, description }) => ({
+      name,
+      description,
+      shortcut: keysLabel(keys.find(([, o]) => o.name === name)?.[0] ?? "", process.platform),
+    }));
+  }
+
+  /** People choose a command's keys ("" for none). What keeps them from having it, or null. */
+  setShortcut(
+    id: string,
+    name: string,
+    wanted: string,
+  ): { taken: "luma" | "invalid" } | { taken: "extension"; by: string } | null {
+    const manifest = this.manifest(id);
+    if (!manifest) return null;
+    if (!extensionCommands(manifest, process.platform).some((c) => c.name === name)) return null;
+    const keys = normalizeKeys(wanted, process.platform);
+    if (wanted && !keys) return { taken: "invalid" };
+    if (keys && isReserved(keys, process.platform)) return { taken: "luma" };
+    const owner = keys ? this.shortcuts().get(keys) : undefined;
+    if (owner && (owner.id !== id || owner.name !== name))
+      return {
+        taken: "extension",
+        by: this.session?.extensions.getExtension(owner.id)?.name ?? owner.id,
+      };
+    const prefs = this.prefs();
+    prefs.shortcuts[id] = { ...prefs.shortcuts[id], [name]: keys };
+    this.browser.profile.extensions.changed();
+    this.changed();
+    return null;
   }
 
   // ---- chrome.permissions ----
@@ -1339,6 +1464,7 @@ export class Extensions {
   }
 
   private changed(): void {
+    this.keys = null;
     this.browser.notifyInternal("extensions");
     this.browser.updateAllWindows();
   }

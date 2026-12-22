@@ -278,7 +278,8 @@ export function validateCommand(raw: unknown): UiCommand | null {
           }
         : null;
     case "groupAction":
-      return isNum(c.groupId) && ["newTab", "ungroup", "close"].includes(c.action as string)
+      return isNum(c.groupId) &&
+        ["newTab", "newWindow", "ungroup", "close"].includes(c.action as string)
         ? { type: "groupAction", groupId: c.groupId, action: c.action as GroupAction }
         : null;
     case "sidePanelWidth":
@@ -853,6 +854,10 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
     "extensions.setSiteAccess": (_tab, id, pattern, allowed) => {
       if (isExtensionId(id) && isStr(pattern, 512) && typeof allowed === "boolean")
         return browser.extensions.setSiteAccess(id, pattern, allowed);
+    },
+    "extensions.setShortcut": (_tab, id, name, keys) => {
+      if (isExtensionId(id) && isStr(name, 128) && (keys === "" || isStr(keys, 64)))
+        return browser.extensions.setShortcut(id, name, keys);
     },
     "update.status": () => browser.updater.status(),
     "update.check": () => browser.updater.check(),

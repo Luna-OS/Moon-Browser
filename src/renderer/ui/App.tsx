@@ -24,7 +24,7 @@ import { BookmarkEditor, BookmarkFolderMenu, BookmarksBar } from "./Bookmarks";
 import { CommandPalette } from "./CommandPalette";
 import { ContentArea } from "./ContentArea";
 import { MoonDialog } from "./Dialog";
-import { useBrowserActions } from "./extension-actions";
+import { pressExtension, useBrowserActions } from "./extension-actions";
 import { ExtensionButtons, ExtensionsMenu } from "./Extensions";
 import { useOverlay } from "./overlay";
 import {
@@ -128,6 +128,7 @@ function Browser({ state }: { state: WindowState }) {
           setPopover(null);
           setPalette(null);
         }
+        if (event.type === "extensionAction") pressExtension(event.extensionId);
         if (event.type === "notice") setNotice({ text: event.text, at: Date.now() });
         if (event.type === "palette") {
           setPopover(null);
@@ -267,6 +268,7 @@ function Browser({ state }: { state: WindowState }) {
         <button
           type="button"
           className="mb-icon-btn"
+          data-extensions-menu
           aria-label="Extensions"
           title="Extensions"
           aria-expanded={popover?.kind === "extensions"}
@@ -520,7 +522,12 @@ function Browser({ state }: { state: WindowState }) {
           {(() => {
             const group = state.groups.find((g) => g.id === popover.groupId);
             return group ? (
-              <GroupEditor key={group.id} group={group} onClose={closePopover} />
+              <GroupEditor
+                key={group.id}
+                group={group}
+                alone={state.tabs.every((t) => t.groupId === group.id)}
+                onClose={closePopover}
+              />
             ) : null;
           })()}
         </Popover>
