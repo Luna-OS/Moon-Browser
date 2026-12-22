@@ -141,7 +141,8 @@ and their place as the default browser.
 
 Luma is built to be safe by default. See [SECURITY.md](SECURITY.md) for the details.
 
-- **No telemetry, no accounts, no sync.** Luma only goes online for the pages you open,
+- **No telemetry, no accounts, no server.** Sync goes from your phone to your computer directly,
+  end-to-end encrypted, in the same Wi-Fi. Luma only goes online for the pages you open,
   to refresh its filter lists every few days and to look for a new release on GitHub (every few
   hours; *Settings → Updates* switches it off). Installed extensions are kept up to date from the
   Chrome Web Store. Even Chromium's spell-check dictionaries are not fetched from Google unless
@@ -188,7 +189,14 @@ Luma is built to be safe by default. See [SECURITY.md](SECURITY.md) for the deta
 - **Saved passwords stay on your computer** — encrypted with the system's key store (Windows'
   DPAPI, the macOS Keychain, the Linux keyring), never synced anywhere, and filled only into
   the site they belong to. Prefer a password manager? Its extension (NordPass, Bitwarden,
-  1Password, …) works too, and *Settings → Passwords* can switch Luma's own off.
+  1Password, …) works too, and *Settings → Passwords* can switch Luma's own off. Luma offers a
+  strong password when you sign up, finds weak, reused and (on request) leaked ones, and asks
+  "Is it you?" before showing one.
+- **Two-factor codes and passkeys** (`moon://authenticator`) — a site's setup QR code is added in
+  one click, and its codes fill in by themselves. Import from Google Authenticator, Proton
+  Authenticator and Aegis. Sealed with a passphrase only you know; an encrypted backup opens on
+  another computer or in Luma for Android. Passkeys use Windows Hello on Windows and Luma's own
+  vault (with Touch ID) on macOS and Linux.
 - **Extensions only with your OK** — each one shows its permissions before it is added, only
   comes from the Chrome Web Store, and never runs in private windows.
 - Optional: delete cookies and site data every time Luma closes.

@@ -136,6 +136,8 @@ export interface Settings {
   aiMcpServer: boolean;
   /** Offer to save passwords, and fill saved ones into sign-in forms. */
   savePasswords: boolean;
+  /** Showing, copying or exporting a saved password asks "Is it you?" first. */
+  protectPasswords: boolean;
 }
 
 export interface TabInfo {
@@ -203,6 +205,7 @@ export type PermissionKind =
   | "geolocation"
   | "notifications"
   | "clipboard-read"
+  | "local-network"
   | "open-external"
   | "popup";
 

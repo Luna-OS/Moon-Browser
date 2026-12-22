@@ -446,7 +446,7 @@ export default `
 443|Usuwaj pliki cookie i dane witryn po zamknięciu Lumy
 444|Każde uruchomienie to nowy start: zostaniesz wylogowany z witryn.
 445|Zawsze włączone
-446|Każda strona działa w piaskownicy Chromium, niebezpieczne i oszukańcze witryny z list filtrów są zatrzymywane przed wczytaniem, programy i skrypty są pobierane dopiero po Twoim potwierdzeniu, a Luma nie przechowuje haseł.
+446|Każda strona działa w piaskownicy Chromium, niebezpieczne i oszukańcze witryny z list filtrów są zatrzymywane przed wczytaniem, programy i skrypty są pobierane dopiero po Twoim potwierdzeniu, a zapisane hasła pozostają zaszyfrowane na tym komputerze.
 447|Witryny z wyłączonym Luma Shield
 448|Brak. Wyłącz ochronę dla witryny przyciskiem Shield na pasku narzędzi.
 449|Włącz ochronę ponownie
@@ -889,4 +889,34 @@ export default `
 886|Przywróć z kopii
 887|To nie jest kopia Luma.
 888|Nieprawidłowa fraza hasła dla tej kopii.
+889|Nie pytaj więcej na tej stronie
+890|Pęk kluczy systemu nie otworzył pliku. Zezwól Lumie na dostęp i spróbuj ponownie.
+891|Strony bez kodów
+892|Luma nie pyta o kody na {0} stronach.
+893|Pytaj znowu wszędzie
+894|W systemie Windows klucze dostępu przechowuje Windows Hello. Znajdziesz je w ustawieniach systemu Windows.
+895|Otwórz ustawienia systemu Windows
+896|Brak kluczy dostępu. Utwórz klucz na stronie, która je oferuje: Luma przechowa go tutaj.
+897|pokazać zapisane hasła
+898|Czy to ty? Twoja fraza hasła pokaże zapisane hasła.
+899|Zapisane w Lumie
+900|(bez nazwy)
+901|Użyj silnego hasła
+902|Pytaj przed pokazaniem haseł
+903|Touch ID albo fraza hasła kodów dwuskładnikowych, zanim Luma pokaże, skopiuje lub wyeksportuje zapisane hasło. Bez nich o nic nie pyta.
+904|Sprawdź hasła
+905|Sprawdź wycieki
+906|Pyta Have I Been Pwned, podając pierwsze 5 znaków skrótu każdego hasła. Hasła zostają tutaj.
+907|Skopiowano silne hasło.
+908|Nowe silne hasło
+909|Wyciekło
+910|Słabe
+911|Powtórzone
+912|Słabe hasła: {0}, powtórzone: {1}. Są na górze listy: zmień je na ich stronach.
+913|Brak słabych i powtórzonych haseł.
+914|Hasła w znanych wyciekach: {0}. Zmień je wkrótce na ich stronach.
+915|Nie udało się sprawdzić wszystkich haseł. Spróbuj później.
+916|Żadne z twoich haseł nie jest w znanym wycieku.
+917|chce połączyć się z aplikacjami na tym komputerze i urządzeniami w twojej sieci
+918|Aplikacje i urządzenia w pobliżu
 `;

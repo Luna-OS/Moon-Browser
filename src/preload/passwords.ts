@@ -7,11 +7,17 @@
  * closed shadow root it can't look into. A sign-in form is filled with the
  * site's last used login when it is empty; with more than one saved, the
  * list opens on the field to pick another. When a form with a password is
- * sent, the browser offers to save it.
+ * sent, the browser offers to save it. A field for a new password (signing up,
+ * changing it) offers a strong one instead.
  */
 import { ipcRenderer } from "electron";
-import { PASSWORD_FILL_CHANNEL, PASSWORD_SUBMIT_CHANNEL } from "@shared/ipc";
-import type { FillLogin } from "@shared/passwords";
+import {
+  PASSWORD_FILL_CHANNEL,
+  PASSWORD_LABELS_CHANNEL,
+  PASSWORD_SUBMIT_CHANNEL,
+} from "@shared/ipc";
+import type { FillLogin, PasswordLabels } from "@shared/passwords";
+import { generatePassword, GENERATED_LENGTH } from "@shared/password-tools";
 
 const NAME_TYPES = new Set(["text", "email", "tel", ""]);
 
@@ -42,6 +48,30 @@ function usernameFor(password: HTMLInputElement): HTMLInputElement | null {
     if (el && NAME_TYPES.has(el.type) && !el.disabled && !el.readOnly && shown(el)) return el;
   }
   return null;
+}
+
+const OLD_PASSWORD = /old|current|existing|\balt|aktuell|bisherig|ancien|actuel|actual|attuale/i;
+const wordsOf = (el: HTMLInputElement) =>
+  [el.name, el.id, el.placeholder, el.getAttribute("aria-label"), el.labels?.[0]?.textContent].join(
+    " ",
+  );
+
+/**
+ * The fields for a new password in the form around `field`: marked as such,
+ * or the two of a sign-up (password, again) or the last two of a change (old,
+ * new, again). Empty when the form is a sign-in.
+ */
+export function newPasswordFields(field: HTMLInputElement): HTMLInputElement[] {
+  const all = passwordFields(field.form ?? document);
+  const marked = all.filter((p) => /new-password/i.test(p.autocomplete));
+  const fresh = marked.length
+    ? marked
+    : all.filter(
+        (p) => !/current-password/i.test(p.autocomplete) && !OLD_PASSWORD.test(wordsOf(p)),
+      );
+  if (!marked.length && all.length < 2) return [];
+  const last = fresh.length > 2 ? fresh.slice(-2) : fresh;
+  return last.includes(field) ? last : [];
 }
 
 /** Sets a field as typing would, so the page's own code (React's too) notices. */
@@ -131,9 +161,19 @@ export function installPasswords(): void {
     picker = null;
   };
 
-  const openPicker = (field: HTMLInputElement) => {
-    if (!logins || logins.length < 2) return;
+  let labels: PasswordLabels | null = null;
+  const loadLabels = async () => {
+    labels ??= await (ipcRenderer.invoke(PASSWORD_LABELS_CHANNEL) as Promise<PasswordLabels>).catch(
+      () => null,
+    );
+  };
+
+  const openPicker = async (field: HTMLInputElement) => {
+    const fresh = field.type === "password" && !field.value ? newPasswordFields(field) : [];
+    if (!fresh.length && (!logins || logins.length < 2)) return;
     if (picker?.for === field) return;
+    await loadLabels();
+    if (document.activeElement !== field || !labels) return;
     closePicker();
     const password = field.type === "password" ? field : passwordFields(field.form ?? document)[0];
     const name = field.type === "password" ? usernameFor(field) : field;
@@ -152,15 +192,32 @@ export function installPasswords(): void {
         cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       button:hover, button:focus { background: ${dark ? "#35353c" : "#eef0f5"}; }
       .dots { opacity: .5; margin-left: 6px; letter-spacing: 1px; }
-    </style><div class="list" role="listbox"><div class="head">Saved in Luma</div></div>`;
+    </style><div class="list" role="listbox"><div class="head"></div></div>`;
     const list = root.querySelector(".list") as HTMLElement;
     list.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - 230))}px`;
     list.style.top = `${r.bottom + 4}px`;
-    for (const l of logins) {
+    root.querySelector(".head")!.textContent = fresh.length ? labels.strong : labels.saved;
+    if (fresh.length) {
+      const limits = fresh.map((p) => p.maxLength).filter((n) => n > 0);
+      const strong = generatePassword(Math.min(GENERATED_LENGTH, ...limits));
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("role", "option");
-      button.textContent = l.username || "(no name)";
+      button.style.fontFamily = "ui-monospace, monospace";
+      button.textContent = strong;
+      button.addEventListener("mousedown", (e) => e.preventDefault());
+      button.addEventListener("click", (e) => {
+        if (!e.isTrusted) return;
+        closePicker();
+        for (const p of fresh) setValue(p, strong);
+      });
+      list.append(button);
+    }
+    for (const l of fresh.length ? [] : (logins ?? [])) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "option");
+      button.textContent = l.username || labels.noName;
       const dots = document.createElement("span");
       dots.className = "dots";
       dots.textContent = "••••••";
@@ -190,8 +247,8 @@ export function installPasswords(): void {
         (passwordFields(field.form ?? document).some((p) => usernameFor(p) === field) ||
           nameOnlyField() === field);
       if (!isPassword && !isName) return closePicker();
-      if (logins) openPicker(field);
-      else void ask().then(() => document.activeElement === field && openPicker(field));
+      if (logins) void openPicker(field);
+      else void ask().then(() => document.activeElement === field && void openPicker(field));
     },
     true,
   );
@@ -247,7 +304,8 @@ export function installPasswords(): void {
       if (!e.isTrusted) return;
       const target = e.target;
       if (target instanceof HTMLInputElement) {
-        if (e.key === "Escape") closePicker();
+        // Typing one's own: the offer steps aside.
+        if (e.key === "Escape" || (picker && e.key.length === 1)) closePicker();
         else if (e.key !== "Tab") typedByPerson = typedByPerson || target.type === "password";
         if (e.key === "Enter") capture(target.form ?? document);
       }

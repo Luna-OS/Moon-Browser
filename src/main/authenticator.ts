@@ -69,6 +69,8 @@ interface Stored {
    * it's one of Luma's passkeys or a security key, without asking.
    */
   index?: { ids: string[]; sites: string[]; otp?: string[] };
+  /** Sites (hashed, as the index) whose code fields are left alone: "Don't ask on this site again". */
+  muted?: string[];
 }
 
 interface Account extends OtpAccount {
@@ -159,6 +161,7 @@ export class Authenticator {
   constructor(
     private readonly onChange: () => void,
     file = profilePath("authenticator.bin"),
+    private readonly idleLock = IDLE_LOCK_MS,
   ) {
     this.file = file;
   }
@@ -219,6 +222,7 @@ export class Authenticator {
       exists,
       unlocked: !!this.key,
       persistent: true,
+      muted: this.mutedSites().size,
       wait: Math.max(0, Math.ceil((this.waitUntil - Date.now()) / 1000)),
     };
   }
@@ -248,7 +252,13 @@ export class Authenticator {
   async unlock(passphrase: string): Promise<string | null> {
     const wait = this.status().wait;
     if (wait > 0) return `Too many wrong tries — wait ${wait} seconds.`;
-    const stored = this.read();
+    let stored: Stored | null;
+    try {
+      stored = this.read();
+    } catch (err) {
+      console.warn("[moon] two-factor vault:", err);
+      return "Your system's keyring didn't open the file. Allow Luma to use it, then try again.";
+    }
     if (!stored) return "There are no two-factor codes yet.";
     const key = await derive(passphrase, Buffer.from(stored.salt, "base64"), stored.kdf);
     let check = "";
@@ -392,6 +402,8 @@ export class Authenticator {
     const salt = randomBytes(32);
     const key = await derive(next, salt, KDF);
     this.write({
+      // The index and the muted sites stay as they are.
+      ...this.read(),
       version: 1,
       salt: salt.toString("base64"),
       kdf: KDF,
@@ -400,6 +412,54 @@ export class Authenticator {
     });
     this.unlocked(key);
     return null;
+  }
+
+  /** Sites not to ask on, for this session where the file can't name any. */
+  private readonly mutedNow = new Set<string>();
+
+  private muteKey(host: string): string {
+    return createHash("sha256")
+      .update(`muted:${pageKeys(host)?.site ?? host}`)
+      .digest("hex");
+  }
+
+  /** "Don't ask on this site again" (kept only where the keyring seals the file). */
+  mute(host: string): void {
+    const key = this.muteKey(host);
+    this.mutedNow.add(key);
+    try {
+      const stored = this.read();
+      if (!stored || !this.keyring()) return;
+      stored.muted = [...new Set([...(stored.muted ?? []), key])];
+      this.write(stored);
+    } catch (err) {
+      console.warn("[moon] two-factor vault:", err);
+    } finally {
+      this.onChange();
+    }
+  }
+
+  /** Asks on every site again. */
+  unmuteAll(): void {
+    this.mutedNow.clear();
+    const stored = this.read();
+    if (stored?.muted) {
+      delete stored.muted;
+      this.write(stored);
+    }
+    this.onChange();
+  }
+
+  private mutedSites(): Set<string> {
+    try {
+      return new Set([...this.mutedNow, ...(this.read()?.muted ?? [])]);
+    } catch {
+      return this.mutedNow;
+    }
+  }
+
+  isMuted(host: string): boolean {
+    return this.mutedSites().has(this.muteKey(host));
   }
 
   private index(): NonNullable<Stored["index"]> {
@@ -443,7 +503,7 @@ export class Authenticator {
   codesFor(host: string, now = Date.now()): OtpEntry[] {
     if (!this.key) return [];
     const ids = new Set(this.accounts.filter((a) => accountMatches(a, host)).map((a) => a.id));
-    return this.list(now).filter((e) => ids.has(e.id));
+    return this.list(now, true).filter((e) => ids.has(e.id));
   }
 
   /** Whether an account with this secret is kept already. */
@@ -559,7 +619,7 @@ export class Authenticator {
 
   private touch(): void {
     if (this.lockTimer) clearTimeout(this.lockTimer);
-    this.lockTimer = setTimeout(() => this.lock(), IDLE_LOCK_MS);
+    this.lockTimer = setTimeout(() => this.lock(), this.idleLock);
     this.lockTimer.unref?.();
   }
 
@@ -583,9 +643,13 @@ export class Authenticator {
   }
 
   /** The accounts with their current codes; empty while locked. */
-  list(now = Date.now()): OtpEntry[] {
+  /**
+   * `active`: the person did something since the last look. The page asks
+   * every second for the codes; that alone mustn't keep the vault open.
+   */
+  list(now = Date.now(), active = false): OtpEntry[] {
     if (!this.key) return [];
-    this.touch();
+    if (active) this.touch();
     return this.accounts
       .map((a) => ({
         id: a.id,
@@ -665,7 +729,7 @@ export class Authenticator {
 
   /** Copies an account's code; the clipboard is cleared again after 30 s. */
   copy(id: string): boolean {
-    const entry = this.list().find((e) => e.id === id);
+    const entry = this.list(Date.now(), true).find((e) => e.id === id);
     if (!entry?.code) return false;
     void clipboard.writeText(entry.code);
     if (this.clearTimer) clearTimeout(this.clearTimer);

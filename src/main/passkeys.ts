@@ -11,7 +11,7 @@
  * quantum) when the site offers it. Attestation is "none": sites learn
  * nothing about the device.
  */
-import { systemPreferences } from "electron";
+import { powerMonitor, systemPreferences } from "electron";
 import { createHash, generateKeyPairSync, randomBytes, sign, createPrivateKey } from "node:crypto";
 import { t } from "@shared/i18n";
 import {
@@ -33,6 +33,9 @@ import {
 } from "@shared/webauthn";
 import type { DialogAnswer, DialogSpec } from "@shared/dialogs";
 import { MIN_PASSPHRASE, type Authenticator, type StoredPasskey } from "./authenticator";
+
+/** How long one "Is it you?" lasts for saved passwords. */
+const CONFIRMED_MS = 5 * 60_000;
 
 /** Asks in a Luma dialog over the page that wants the passkey. */
 export type Ask = (spec: DialogSpec) => Promise<DialogAnswer>;
@@ -80,6 +83,8 @@ const notAllowed = () =>
   new WebAuthnError("NotAllowedError", "The operation either timed out or was not allowed.");
 
 export class LumaPasskeys {
+  private confirmedAt = 0;
+
   constructor(private readonly vault: Authenticator) {}
 
   /** Whether there is a vault to look in (else a request goes to the system: security keys). */
@@ -91,19 +96,28 @@ export class LumaPasskeys {
    * Opens the vault if needed: sets it up (the passphrase asked twice) or
    * unlocks it. False when the person cancels.
    */
-  async open(ask: Ask, site: string, what: "passkeys" | "codes" = "passkeys"): Promise<boolean> {
+  async open(
+    ask: Ask,
+    site: string,
+    what: "passkeys" | "codes" = "passkeys",
+    /** Offers "Don't ask on this site again"; called when that is ticked and cancelled. */
+    onMute?: () => void,
+  ): Promise<boolean> {
     if (this.vault.isUnlocked) return true;
     if (!this.vault.status().exists) {
+      let problem = "";
       for (;;) {
         const first = await ask({
           tone: "calm",
           glyph: "page",
           title:
             what === "codes" ? t("Two-factor codes for {0}", site) : t("Passkeys for {0}", site),
-          message: t(
-            "Luma keeps passkeys encrypted with a passphrase only you know, together with your two-factor codes. Choose it now — at least {0} characters. Nobody can recover it.",
-            MIN_PASSPHRASE,
-          ),
+          message:
+            problem +
+            t(
+              "Luma keeps passkeys encrypted with a passphrase only you know, together with your two-factor codes. Choose it now — at least {0} characters. Nobody can recover it.",
+              MIN_PASSPHRASE,
+            ),
           input: { value: "", secret: true },
           buttons: [
             { label: t("Cancel"), style: "secondary" },
@@ -126,9 +140,13 @@ export class LumaPasskeys {
           cancelId: 0,
         });
         if (again.response !== 1) return false;
-        if (first.text !== again.text) continue;
+        if (first.text !== again.text) {
+          problem = `${t("The two passphrases differ.")} `;
+          continue;
+        }
         const err = await this.vault.create(first.text ?? "");
         if (!err) return true;
+        problem = `${t("Choose a passphrase of at least {0} characters.", MIN_PASSPHRASE)} `;
       }
     }
     return this.askPassphrase(
@@ -137,18 +155,25 @@ export class LumaPasskeys {
         ? t("Unlock the two-factor codes for {0}", site)
         : t("Unlock Luma's passkeys for {0}", site),
       null,
+      onMute,
     );
   }
 
   /** Asks for the passphrase until it is right (or the person cancels). */
-  private async askPassphrase(ask: Ask, title: string, message: string | null): Promise<boolean> {
-    let wrong = false;
+  private async askPassphrase(
+    ask: Ask,
+    title: string,
+    message: string | null,
+    onMute?: () => void,
+  ): Promise<boolean> {
+    let problem = "";
     for (;;) {
       const answer = await ask({
         tone: "calm",
         glyph: "page",
         title,
-        message: (wrong ? t("Wrong passphrase.") + " " : "") + (message ?? ""),
+        message: problem + (message ?? "") || undefined,
+        checkbox: onMute ? t("Don't ask on this site again") : undefined,
         input: { value: "", secret: true },
         buttons: [
           { label: t("Cancel"), style: "secondary" },
@@ -157,10 +182,13 @@ export class LumaPasskeys {
         defaultId: 1,
         cancelId: 0,
       });
-      if (answer.response !== 1) return false;
-      if (this.vault.status().wait > 0) return false;
+      if (answer.response !== 1) {
+        if (answer.checked) onMute?.();
+        return false;
+      }
       if (await this.vault.verify(answer.text ?? "")) return true;
-      wrong = true;
+      const wait = this.vault.status().wait;
+      problem = `${wait > 0 ? t("Too many wrong tries — wait {0} seconds.", wait) : t("Wrong passphrase.")} `;
     }
   }
 
@@ -193,6 +221,34 @@ export class LumaPasskeys {
       return ok.response === 1;
     }
     return this.askPassphrase(ask, title, message);
+  }
+
+  /**
+   * "Is it you?" before something secret is shown (saved passwords): Touch
+   * ID, or the vault's passphrase. Asked again after five minutes. Where
+   * there is nothing to ask with, it is allowed, as without this.
+   */
+  async confirm(ask: Ask, reason: string, title: string): Promise<boolean> {
+    if (Date.now() - this.confirmedAt < CONFIRMED_MS) return true;
+    let ok = false;
+    if (process.platform === "darwin" && systemPreferences.canPromptTouchID())
+      ok = await systemPreferences.promptTouchID(reason).then(
+        () => true,
+        () => false,
+      );
+    if (!ok) {
+      if (!this.vault.status().exists)
+        return process.platform !== "darwin" || !systemPreferences.canPromptTouchID();
+      ok = await this.askPassphrase(ask, title, null);
+    }
+    if (ok) this.confirmedAt = Date.now();
+    return ok;
+  }
+
+  /** The screen locks or the computer sleeps: the next look at passwords asks again. */
+  listen(): void {
+    for (const event of ["lock-screen", "suspend"] as const)
+      powerMonitor.on(event as "suspend", () => (this.confirmedAt = 0));
   }
 
   async create(req: CreationRequest, rpId: string, clientData: Uint8Array, ask: Ask) {

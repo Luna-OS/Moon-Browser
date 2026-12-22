@@ -19,6 +19,7 @@ vi.mock("electron", () => ({
 
 const { Authenticator } = await import("./authenticator");
 const { LumaPasskeys } = await import("./passkeys");
+const { publicKeySpki } = await import("./webauthn-key");
 const { pageRpId, cbor, chooseAlgorithm, ES256, ML_DSA_65 } = await import("@shared/passkeys");
 const { clientDataJSON, fromBase64Url } = await import("@shared/webauthn");
 import type { DialogAnswer, DialogSpec } from "@shared/dialogs";
@@ -151,6 +152,11 @@ describe("Luma's passkeys", () => {
         },
         format: "jwk",
       });
+      // getPublicKey(): the same key, as sites import it.
+      const spki = publicKeySpki(authData)!;
+      expect(Buffer.from(spki).equals(publicKey.export({ format: "der", type: "spki" }))).toBe(
+        true,
+      );
       // The private key isn't readable in the file.
       expect(readFileSync(file, "latin1")).not.toContain("example.com");
 
@@ -242,4 +248,39 @@ describe("Luma's passkeys", () => {
       passkeys.create(request([ES256]), "example.com", new Uint8Array(1), ask),
     ).rejects.toMatchObject({ domName: "NotAllowedError" });
   });
+
+  it("says what went wrong when setting the passphrase up", { timeout: 60_000 }, async () => {
+    const { vault, passkeys, ask, asked, answers } = await setup();
+    vault.erase();
+    answers.push(
+      { response: 1, text: "moon over the lake" },
+      { response: 1, text: "moon over the hill" },
+      { response: 1, text: "short" },
+      { response: 1, text: "short" },
+      { response: 0 },
+    );
+    expect(await passkeys.open(ask, "example.com")).toBe(false);
+    expect(asked[2].message).toContain("differ");
+    expect(asked[4].message).toContain("at least");
+  });
+
+  it(
+    "asks 'Is it you?' once in a while, and mutes a site only when cancelled",
+    { timeout: 60_000 },
+    async () => {
+      const { vault, passkeys, ask, asked, answers } = await setup();
+      answers.push({ response: 1, text: "wrong" }, { response: 1, text: "moon over the lake" });
+      expect(await passkeys.confirm(ask, "r", "t")).toBe(true);
+      expect(await passkeys.confirm(ask, "r", "t")).toBe(true);
+      expect(asked).toHaveLength(2);
+      vault.lock();
+      let muted = 0;
+      answers.push({ response: 0, checked: true });
+      expect(await passkeys.open(ask, "a.example", "codes", () => muted++)).toBe(false);
+      expect(muted).toBe(1);
+      answers.push({ response: 0 });
+      expect(await passkeys.open(ask, "a.example", "codes", () => muted++)).toBe(false);
+      expect(muted).toBe(1);
+    },
+  );
 });

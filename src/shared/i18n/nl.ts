@@ -446,7 +446,7 @@ export default `
 443|Cookies en sitegegevens verwijderen als Luma sluit
 444|Elke start is een frisse start: je wordt uitgelogd bij websites.
 445|Altijd aan
-446|Elke pagina draait in de sandbox van Chromium, gevaarlijke en oplichterssites uit de filterlijsten worden tegengehouden voordat ze laden, programma’s en scripts worden pas na je bevestiging gedownload, en Luma bewaart geen wachtwoorden.
+446|Elke pagina draait in de sandbox van Chromium, gevaarlijke en oplichterssites uit de filterlijsten worden tegengehouden voordat ze laden, programma’s en scripts worden pas na je bevestiging gedownload, en opgeslagen wachtwoorden blijven versleuteld op deze computer.
 447|Sites met Luma Shield uit
 448|Geen. Zet de bescherming voor een site uit met de Shield-knop in de werkbalk.
 449|Bescherming weer aanzetten
@@ -889,4 +889,34 @@ export default `
 886|Herstellen vanuit een back-up
 887|Dit is geen Luma-back-up.
 888|Onjuiste wachtwoordzin voor deze back-up.
+889|Niet meer vragen op deze site
+890|De sleutelhanger van je systeem heeft het bestand niet geopend. Sta Luma toe die te gebruiken en probeer het opnieuw.
+891|Sites zonder codes
+892|Luma vraagt op {0} sites niet om codes.
+893|Overal weer vragen
+894|Op Windows bewaart Windows Hello je toegangssleutels. Je vindt ze in de Windows-instellingen.
+895|Windows-instellingen openen
+896|Nog geen toegangssleutels. Maak er een op een site die ze aanbiedt: Luma bewaart hem hier.
+897|je opgeslagen wachtwoorden te tonen
+898|Ben jij het? Je wachtwoordzin toont de opgeslagen wachtwoorden.
+899|Opgeslagen in Luma
+900|(geen naam)
+901|Een sterk wachtwoord gebruiken
+902|Vragen voordat wachtwoorden worden getoond
+903|Touch ID, of de wachtwoordzin van je tweestapscodes, voordat Luma een opgeslagen wachtwoord toont, kopieert of exporteert. Zonder een van beide wordt niets gevraagd.
+904|Wachtwoorden controleren
+905|Op lekken controleren
+906|Vraagt Have I Been Pwned met de eerste 5 tekens van de hash van elk wachtwoord. De wachtwoorden blijven hier.
+907|Een sterk wachtwoord is gekopieerd.
+908|Nieuw sterk wachtwoord
+909|Gelekt
+910|Zwak
+911|Hergebruikt
+912|{0} zwakke en {1} hergebruikte wachtwoorden. Ze staan bovenaan de lijst: wijzig ze op hun sites.
+913|Geen zwakke of hergebruikte wachtwoorden.
+914|{0} wachtwoorden staan in bekende lekken. Wijzig ze snel op hun sites.
+915|Niet alle wachtwoorden konden worden gecontroleerd. Probeer het later opnieuw.
+916|Geen van je wachtwoorden staat in een bekend lek.
+917|wil verbinding maken met apps op deze computer en apparaten in je netwerk
+918|Apps en apparaten in de buurt
 `;

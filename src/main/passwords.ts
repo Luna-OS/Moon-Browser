@@ -17,7 +17,12 @@ import { ipcMain, safeStorage, type IpcMainEvent, type IpcMainInvokeEvent } from
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { PASSWORD_FILL_CHANNEL, PASSWORD_SUBMIT_CHANNEL } from "@shared/ipc";
+import { t } from "@shared/i18n";
+import {
+  PASSWORD_FILL_CHANNEL,
+  PASSWORD_LABELS_CHANNEL,
+  PASSWORD_SUBMIT_CHANNEL,
+} from "@shared/ipc";
 import {
   loginOrigin,
   MAX_PASSWORD,
@@ -26,6 +31,7 @@ import {
   type FillLogin,
   type IncomingLogin,
   type LoginSummary,
+  type PasswordLabels,
   type PasswordPrompt,
   type PasswordPromptAnswer,
   type PasswordStatus,
@@ -203,6 +209,11 @@ export class PasswordManager {
         .forOrigin(origin)
         .map((l) => ({ username: l.username, password: l.password }));
     });
+    ipcMain.handle(PASSWORD_LABELS_CHANNEL, (): PasswordLabels => ({
+      saved: t("Saved in Luma"),
+      noName: t("(no name)"),
+      strong: t("Use a strong password"),
+    }));
     ipcMain.on(PASSWORD_SUBMIT_CHANNEL, (event, login: unknown) => {
       const tab = this.browser.tabFor(event.sender.id);
       const origin = this.originOf(event);

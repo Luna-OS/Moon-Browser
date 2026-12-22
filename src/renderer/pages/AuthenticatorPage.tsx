@@ -41,10 +41,17 @@ export function AuthenticatorPage() {
   useEffect(() => {
     if (!unlocked) return;
     let alive = true;
-    const load = () =>
-      void api.otpList().then((list) => {
+    // Looking at the page doesn't keep the vault open; using it does.
+    let active = true;
+    const used = () => (active = true);
+    window.addEventListener("pointerdown", used);
+    window.addEventListener("keydown", used);
+    const load = () => {
+      void api.otpList(active).then((list) => {
         if (alive) setEntries(list);
       });
+      active = false;
+    };
     load();
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") load();
@@ -52,6 +59,8 @@ export function AuthenticatorPage() {
     return () => {
       alive = false;
       clearInterval(timer);
+      window.removeEventListener("pointerdown", used);
+      window.removeEventListener("keydown", used);
     };
   }, [unlocked]);
 
@@ -164,7 +173,7 @@ export function AuthenticatorPage() {
           )}
           {list.length ? (
             <ul
-              className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 p-0"
+              className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3 p-0"
               aria-label="Two-factor codes"
             >
               {list.map((e) => (
@@ -198,9 +207,25 @@ export function AuthenticatorPage() {
               </p>
             </Card>
           )}
-          <Card>
+          <Card title="Passkeys">
             <PasskeyList />
           </Card>
+          {status.muted > 0 && (
+            <Card title="Sites without codes">
+              <div className="flex flex-wrap items-center gap-3 px-5 py-3.5 text-sm">
+                <span className="flex-1 text-(--mb-text-muted)">
+                  {`Luma doesn't ask for codes on ${status.muted} sites.`}
+                </span>
+                <button
+                  type="button"
+                  className="mb-btn mb-btn-ghost"
+                  onClick={() => void api.otpUnmuteAll()}
+                >
+                  Ask everywhere again
+                </button>
+              </div>
+            </Card>
+          )}
           <Card title="Backup">
             <Backup />
           </Card>
@@ -272,7 +297,7 @@ function CodeTile({
       <div className="flex items-center gap-3">
         <button
           type="button"
-          className="flex-1 cursor-pointer rounded-lg border-0 bg-transparent p-0 text-left font-mono text-[1.65rem] tracking-[0.12em] text-(--mb-text) tabular-nums"
+          className="flex-1 cursor-pointer rounded-lg border-0 bg-transparent p-0 text-left font-mono text-[1.5rem] tracking-[0.06em] whitespace-nowrap text-(--mb-text) tabular-nums"
           translate="no"
           aria-label={hidden ? `Show the code for ${name}` : `Code for ${name}`}
           onClick={onReveal}
@@ -315,7 +340,7 @@ function CodeTile({
         )}
         <button
           type="button"
-          className="mb-btn mb-btn-sm"
+          className="mb-btn mb-btn-ghost mb-btn-sm"
           disabled={!e.code}
           onClick={() => void api.otpCopy(e.id).then((ok) => ok && onCopied())}
         >

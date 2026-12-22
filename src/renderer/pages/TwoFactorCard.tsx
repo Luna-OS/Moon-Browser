@@ -23,7 +23,7 @@ export function TwoFactorCard() {
         </span>
         <button
           type="button"
-          className="mb-btn"
+          className="mb-btn mb-btn-primary"
           onClick={() => void api.openUrl("moon://authenticator/", "foreground")}
         >
           Open two-factor codes
@@ -61,7 +61,7 @@ export function AddForm({
         onChange={(e) => setText(e.target.value)}
       />
       <div>
-        <button type="submit" className="mb-btn" disabled={!text.trim()}>
+        <button type="submit" className="mb-btn mb-btn-primary" disabled={!text.trim()}>
           Add
         </button>
       </div>
@@ -120,7 +120,7 @@ export function CreateForm({ onDone }: { onDone: () => void }) {
       <div className="flex flex-wrap gap-2">
         <PassphraseField label="Passphrase" value={a} onChange={setA} newPassword />
         <PassphraseField label="Repeat the passphrase" value={b} onChange={setB} newPassword />
-        <button type="submit" className="mb-btn" disabled={busy || !a || !b}>
+        <button type="submit" className="mb-btn mb-btn-primary" disabled={busy || !a || !b}>
           Set up
         </button>
       </div>
@@ -146,7 +146,7 @@ export function UnlockForm({ wait, onDone }: { wait: number; onDone: () => void 
   return (
     <form className="flex flex-wrap items-center gap-2 px-5 py-3.5" onSubmit={submit}>
       <PassphraseField label="Passphrase" value={pass} onChange={setPass} autoFocus />
-      <button type="submit" className="mb-btn" disabled={busy || !pass || wait > 0}>
+      <button type="submit" className="mb-btn mb-btn-primary" disabled={busy || !pass || wait > 0}>
         Unlock
       </button>
       {(error || wait > 0) && (
@@ -191,7 +191,7 @@ export function Manage() {
     >
       <PassphraseField label="Current passphrase" value={current} onChange={setCurrent} />
       <PassphraseField label="New passphrase" value={next} onChange={setNext} newPassword />
-      <button type="submit" className="mb-btn" disabled={!current || !next}>
+      <button type="submit" className="mb-btn mb-btn-primary" disabled={!current || !next}>
         Change
       </button>
       <button
@@ -218,12 +218,31 @@ export function Manage() {
 /** Luma's own passkeys (macOS, Linux; Windows keeps its own in Windows Hello). */
 export function PasskeyList() {
   const [list, reload] = useLive(api.passkeys, ["otp"]);
-  if (!list?.length) return null;
+  const windows = navigator.userAgent.includes("Windows");
   return (
-    <div className="border-t border-(--mb-border)">
-      <h3 className="m-0 px-5 pt-3 text-sm font-semibold">Passkeys</h3>
+    <div>
+      {windows ? (
+        <div className="flex flex-wrap items-center gap-3 px-5 py-3.5 text-sm">
+          <span className="min-w-60 flex-1 text-(--mb-text-muted)">
+            On Windows, Windows Hello keeps your passkeys. You find them in the Windows settings.
+          </span>
+          <button
+            type="button"
+            className="mb-btn mb-btn-ghost"
+            onClick={() => void api.systemPasskeys()}
+          >
+            Open the Windows settings
+          </button>
+        </div>
+      ) : (
+        !list?.length && (
+          <p className="m-0 px-5 py-3.5 text-sm text-(--mb-text-muted)">
+            No passkeys yet. Create one on a site that offers them: Luma keeps it here.
+          </p>
+        )
+      )}
       <ul className="m-0 list-none p-0" aria-label="Passkeys">
-        {list.map((p) => (
+        {(list ?? []).map((p) => (
           <li key={p.id} className="flex items-center gap-3 px-5 py-2 text-sm">
             <div className="min-w-0 flex-1">
               <div className="truncate">{p.rpId}</div>
@@ -276,7 +295,7 @@ export function Backup() {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className="mb-btn"
+          className="mb-btn mb-btn-primary"
           onClick={() =>
             void api.otpSaveBackup().then((ok) => {
               if (ok)
@@ -319,7 +338,7 @@ export function Backup() {
             onChange={setPass}
             autoFocus
           />
-          <button type="submit" className="mb-btn" disabled={!pass}>
+          <button type="submit" className="mb-btn mb-btn-primary" disabled={!pass}>
             Choose the backup…
           </button>
         </form>

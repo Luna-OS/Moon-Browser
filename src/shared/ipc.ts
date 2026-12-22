@@ -190,6 +190,8 @@ export type InternalMethod =
   | "passwords.remove"
   | "passwords.importCsv"
   | "passwords.export"
+  | "passwords.check"
+  | "passwords.leaks"
   | "otp.status"
   | "otp.create"
   | "otp.unlock"
@@ -206,6 +208,8 @@ export type InternalMethod =
   | "otp.passkeys"
   | "otp.removePasskey"
   | "otp.saveBackup"
+  | "otp.unmuteAll"
+  | "otp.systemPasskeys"
   | "otp.restoreBackup"
   | "ai.keyStatus"
   | "ai.setKey"
@@ -267,6 +271,8 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "passwords.remove",
     "passwords.importCsv",
     "passwords.export",
+    "passwords.check",
+    "passwords.leaks",
     "otp.status",
     // The API key is set and removed here too; the chat itself is the AI page's alone.
     "ai.keyStatus",
@@ -328,6 +334,7 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
   reading: [...COMMON, "reading.list", "reading.update", "reading.remove"],
   // The two-factor codes and passkeys: only their own page may touch them.
   authenticator: [
+    ...COMMON,
     "otp.status",
     "otp.create",
     "otp.unlock",
@@ -344,6 +351,8 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "otp.passkeys",
     "otp.removePasskey",
     "otp.saveBackup",
+    "otp.unmuteAll",
+    "otp.systemPasskeys",
     "otp.restoreBackup",
   ],
 };
@@ -403,6 +412,9 @@ export const OTP_FILL_CHANNEL = "moon:otp-fill";
 
 /** The web preload tells of a sign-in: { username, password } (password "" for a name-only step). */
 export const PASSWORD_SUBMIT_CHANNEL = "moon:passwords-submit";
+
+/** The words of the password list in pages, in Luma's language (PasswordLabels). */
+export const PASSWORD_LABELS_CHANNEL = "moon:passwords-labels";
 
 export type InternalEvent =
   | "settings"

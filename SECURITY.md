@@ -95,8 +95,9 @@ before its first start. Cookies are encrypted with a key kept in the macOS Keych
   in Firefox and Safari, because Electron has no account chooser behind it.
 - Luma itself only contacts the filter-list mirror (every few days), GitHub to look for a
   new release (every few hours; *Settings → Updates* switches it off) and, when extensions are
-  installed, Google's extension update server for them. There is no telemetry, crash reporting
-  or sync. Spell-check dictionaries (downloaded from Google on Linux) are only fetched if spell
+  installed, Google's extension update server for them. There is no telemetry or crash reporting,
+  and sync goes from your phone to your computer directly, never through a server. *Check for
+  leaks* asks Have I Been Pwned when clicked, with 5 of the 40 characters of a password's SHA-1. Spell-check dictionaries (downloaded from Google on Linux) are only fetched if spell
   checking is switched on.
 - Protected content (DRM, which Netflix, Disney+ and Spotify need) uses Google's Widevine
   module, which is closed source. Luma is built on castLabs' Electron for Content
@@ -218,8 +219,18 @@ checks an app or disk image from it before it first opens.
 
 ### Data at rest
 
-History, bookmarks and settings are plain JSON files in the profile folder, written atomically.
-Cookies are encrypted (see fuses). Luma stores **no passwords**. Private windows use an
+History, bookmarks, the reading list, open tabs, downloads and site permissions are sealed with
+the system's key store (Electron's `safeStorage`: DPAPI, the Keychain, the Linux keyring); where a
+Linux system has none, they are plain files. Settings are plain JSON. Cookies are encrypted (see
+fuses). Saved passwords are sealed the same way and never written without a key store; showing,
+copying or exporting one asks Touch ID or the vault's passphrase first (*Settings → Passwords*).
+
+Two-factor secrets and Luma's own passkeys (macOS, Linux) are in a vault of their own
+(`src/main/authenticator.ts`): AES-256-GCM under a key scrypt (N=2^17, r=8, p=1) makes from a
+passphrase that is stored nowhere, the key store's seal on top. It locks after five minutes
+without use, and with the screen. Web pages only ever get the one code they ask for, and only on
+the site the account belongs to. On Android the secrets are under a Keystore key that needs the
+fingerprint, face or screen lock. Private windows use an
 in-memory session that is wiped when the last private window closes. Optionally, cookies and
 site data are deleted whenever Luma closes.
 
@@ -227,8 +238,8 @@ site data are deleted whenever Luma closes.
 
 The importer only reads bookmarks and history, from browser profile folders it detected itself
 or that the user picked in a folder dialog; the settings page can't point it anywhere else. The
-history database is read from a temporary copy, read-only. Passwords, cookies and payment data are
-never imported.
+history database is read from a temporary copy, read-only. Passwords come only from Zen and
+Firefox profiles or a CSV file the user picks; cookies and payment data are never imported.
 
 ## Known limitations
 
@@ -248,8 +259,9 @@ never imported.
   of web pages in normal windows, before Luma Shield: block, allow, allowAllRequests,
   upgradeScheme, redirect and modifyHeaders. Redirects and header changes need host access to
   the request's site, as in Chrome.
-- `chrome.privacy` settings can be read but not changed: Luma has no password saving or
-  autofill of its own, so extensions (password managers turn these off) find them off already.
+- `chrome.privacy` settings can be read but not changed: extensions
+  (password managers turn password saving off) find it off already; *Settings → Passwords* has
+  the switch for Luma's own.
 - `chrome.proxy` sets the proxy of normal windows (the extension that set it last controls it,
   until it's switched off or removed); private windows always use the system's proxy. Native messaging starts the desktop apps registered for Google Chrome, only for the
   extensions those apps name, as Chrome does.

@@ -446,7 +446,7 @@ export default `
 443|Cookies und Websitedaten beim Schließen von Luma löschen
 444|Jeder Start ist ein Neustart: Du wirst von Websites abgemeldet.
 445|Immer an
-446|Jede Seite läuft in Chromiums Sandbox, gefährliche und betrügerische Websites aus den Filterlisten werden vor dem Laden gestoppt, Programme und Skripte werden erst nach deiner Bestätigung heruntergeladen, und Luma speichert keine Passwörter.
+446|Jede Seite läuft in Chromiums Sandbox, gefährliche und betrügerische Websites aus den Filterlisten werden vor dem Laden gestoppt, Programme und Skripte werden erst nach deiner Bestätigung heruntergeladen, und gespeicherte Passwörter bleiben verschlüsselt auf diesem Computer.
 447|Websites mit ausgeschaltetem Luma Shield
 448|Keine. Schalte den Schutz für eine Website über den Shield-Button in der Symbolleiste aus.
 449|Schutz wieder einschalten
@@ -889,4 +889,34 @@ export default `
 886|Aus einem Backup wiederherstellen
 887|Das ist kein Luma-Backup.
 888|Falsche Passphrase für dieses Backup.
+889|Auf dieser Seite nicht mehr fragen
+890|Der Schlüsselbund deines Systems hat die Datei nicht geöffnet. Erlaube Luma den Zugriff und versuche es noch einmal.
+891|Seiten ohne Codes
+892|Auf {0} Seiten fragt Luma nicht nach Codes.
+893|Wieder überall fragen
+894|Unter Windows bewahrt Windows Hello deine Passkeys auf. Du findest sie in den Windows-Einstellungen.
+895|Windows-Einstellungen öffnen
+896|Noch keine Passkeys. Erstelle einen auf einer Seite, die sie anbietet: Luma bewahrt ihn hier auf.
+897|deine gespeicherten Passwörter anzuzeigen
+898|Bist du es? Deine Passphrase zeigt die gespeicherten Passwörter.
+899|In Luma gespeichert
+900|(kein Name)
+901|Sicheres Passwort verwenden
+902|Vor dem Anzeigen von Passwörtern fragen
+903|Touch ID oder die Passphrase deiner Zwei-Faktor-Codes, bevor Luma ein gespeichertes Passwort anzeigt, kopiert oder exportiert. Gibt es beides nicht, wird nichts gefragt.
+904|Passwörter prüfen
+905|Auf Datenlecks prüfen
+906|Fragt Have I Been Pwned mit den ersten 5 Zeichen vom Hash jedes Passworts. Die Passwörter bleiben hier.
+907|Ein sicheres Passwort ist kopiert.
+908|Neues sicheres Passwort
+909|Geleakt
+910|Schwach
+911|Mehrfach verwendet
+912|{0} schwache und {1} mehrfach verwendete Passwörter. Sie stehen oben in der Liste: Ändere sie auf den Seiten.
+913|Keine schwachen oder mehrfach verwendeten Passwörter.
+914|{0} Passwörter stehen in bekannten Datenlecks. Ändere sie bald auf den Seiten.
+915|Nicht alle Passwörter konnten geprüft werden. Versuche es später noch einmal.
+916|Keins deiner Passwörter steht in einem bekannten Datenleck.
+917|möchte sich mit Apps auf diesem Computer und Geräten in deinem Netzwerk verbinden
+918|Apps und Geräte in der Nähe
 `;

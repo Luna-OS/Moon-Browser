@@ -44,7 +44,7 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section id={id} className={`mb-glass flex scroll-mt-6 flex-col ${className}`}>
+    <section id={id} className={`mb-glass flex scroll-mt-16 flex-col ${className}`}>
       {title && (
         <header className="border-b border-(--mb-border) px-5 py-3.5">
           <h2 className="m-0 text-[0.95rem] font-semibold">{title}</h2>

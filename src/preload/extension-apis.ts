@@ -138,6 +138,8 @@ function install(bridge: {
         Object.defineProperty(target, key, { value, enumerable: true });
       return target;
     };
+    /** credProps, for the sites that ask whether a passkey was made. */
+    const extensionResults = (c: Json) => (c.residentKey ? { credProps: { rk: true } } : {});
     const credentialFrom = (kind: "create" | "get", c: Json) => {
       const response =
         kind === "create"
@@ -146,7 +148,7 @@ function install(bridge: {
               attestationObject: buffer(c.attestationObject as string),
               getTransports: () => [...(c.transports as string[])],
               getAuthenticatorData: () => buffer(c.authenticatorData as string),
-              getPublicKey: () => null,
+              getPublicKey: () => (c.publicKey ? buffer(c.publicKey as string) : null),
               getPublicKeyAlgorithm: () => c.publicKeyAlgorithm,
             })
           : own(Object.create(AuthenticatorAssertionResponse.prototype) as object, {
@@ -162,7 +164,7 @@ function install(bridge: {
         type: "public-key",
         authenticatorAttachment: attachment,
         response,
-        getClientExtensionResults: () => ({}),
+        getClientExtensionResults: () => extensionResults(c),
         toJSON: () => ({
           id: c.id,
           rawId: c.id,
@@ -176,6 +178,7 @@ function install(bridge: {
                   authenticatorData: c.authenticatorData,
                   transports: c.transports,
                   publicKeyAlgorithm: c.publicKeyAlgorithm,
+                  ...(c.publicKey ? { publicKey: c.publicKey } : {}),
                 }
               : {
                   clientDataJSON: c.clientDataJSON,
@@ -183,7 +186,7 @@ function install(bridge: {
                   signature: c.signature,
                   userHandle: c.userHandle,
                 },
-          clientExtensionResults: {},
+          clientExtensionResults: extensionResults(c),
         }),
       });
     };

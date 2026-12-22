@@ -13,6 +13,7 @@ import type {
   McpServerStatus,
 } from "@shared/ai";
 import type { Bang } from "@shared/bangs";
+import type { LeakCheck, PasswordCheck } from "@shared/password-tools";
 import type { LoginSummary, PasswordStatus } from "@shared/passwords";
 import type { OtpEntry, OtpStatus } from "@shared/otp";
 import type { SearchEngine } from "@shared/engines";
@@ -77,7 +78,10 @@ export const api = {
   otpCreate: (pass: string) => m().invoke("otp.create", pass) as Promise<string | null>,
   otpUnlock: (pass: string) => m().invoke("otp.unlock", pass) as Promise<string | null>,
   otpLock: () => m().invoke("otp.lock") as Promise<void>,
-  otpList: () => m().invoke("otp.list") as Promise<OtpEntry[]>,
+  /** `active`: the person did something since the last call (the vault stays open). */
+  otpList: (active = false) => m().invoke("otp.list", active) as Promise<OtpEntry[]>,
+  otpUnmuteAll: () => m().invoke("otp.unmuteAll") as Promise<void>,
+  systemPasskeys: () => m().invoke("otp.systemPasskeys") as Promise<void>,
   otpAdd: (text: string) => m().invoke("otp.add", text) as Promise<OtpAdded>,
   otpImportFile: () => m().invoke("otp.importFile") as Promise<OtpAdded | null>,
   otpRemove: (id: string) => m().invoke("otp.remove", id) as Promise<void>,
@@ -179,6 +183,8 @@ export const api = {
       skipped: number;
       error?: string;
     } | null>,
+  checkPasswords: () => m().invoke("passwords.check") as Promise<PasswordCheck>,
+  findLeaks: () => m().invoke("passwords.leaks") as Promise<LeakCheck>,
   exportPasswords: () => m().invoke("passwords.export") as Promise<boolean>,
   dismissImportHint: () => m().invoke("import.dismissHint") as Promise<void>,
   // Luma AI. The key goes in and never comes back: pages only learn whether one is set.

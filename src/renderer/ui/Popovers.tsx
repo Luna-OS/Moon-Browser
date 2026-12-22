@@ -24,6 +24,7 @@ import {
   FolderIcon,
   HistoryIcon,
   InfoIcon,
+  ExternalIcon,
   LockIcon,
   MaskIcon,
   MicIcon,
@@ -555,6 +556,7 @@ const SITE_PERMISSIONS: Partial<Record<PermissionKind, { icon: ReactNode; label:
   geolocation: { icon: <PinIcon size={15} />, label: "Location" },
   notifications: { icon: <BellIcon size={15} />, label: "Notifications" },
   "clipboard-read": { icon: <ClipboardIcon size={15} />, label: "Read the clipboard" },
+  "local-network": { icon: <ExternalIcon size={15} />, label: "Apps and devices nearby" },
   popup: { icon: <PopupIcon size={15} />, label: "Pop-ups" },
 };
 

@@ -514,6 +514,7 @@ fun PasswordsPage(onClose: () -> Unit) {
 fun TwoFactorPage(
     onScan: () -> Unit,
     onImportFile: () -> Unit,
+    onBackup: () -> Unit,
     onAdd: (String) -> Unit,
     onSave: (List<io.lunaos.luma.core.OtpAccount>) -> Unit,
     onClose: () -> Unit,
@@ -535,8 +536,9 @@ fun TwoFactorPage(
     PageScaffold("Two-factor codes", onClose) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             ActionRow("Scan a QR code", "A site's setup code, or Google Authenticator's export (Transfer accounts → Export) shown on another phone.", onScan)
-            ActionRow("Import a file or picture", "Proton Authenticator or Aegis export (JSON, without password), or a picture of a QR code.", onImportFile)
+            ActionRow("Import a file or picture", "A Luma backup (.luma2fa, from your computer too), a Proton Authenticator or Aegis export (JSON, without password), or a picture of a QR code.", onImportFile)
             ActionRow("Paste a link", "otpauth://… or otpauth-migration://…") { pasting = true }
+            ActionRow("Save an encrypted backup", "Opens only with its passphrase, on another phone or in Luma on your computer.", onBackup)
         }
         HorizontalDivider(color = colors.border.copy(alpha = 0.5f))
         val sorted = accounts.sortedWith(compareBy({ it.issuer.ifEmpty { it.account }.lowercase() }, { it.account.lowercase() }))

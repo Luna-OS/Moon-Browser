@@ -14,6 +14,7 @@ import {
   coseAlgorithm,
   describeRequest,
   extensionRpId,
+  fromBase64Url,
   parseCreationOptions,
   parseRequestOptions,
   toBase64Url,
@@ -23,7 +24,9 @@ import {
 } from "@shared/webauthn";
 import { pageRpId } from "@shared/passkeys";
 import type { Browser } from "./browser";
+import { pageSignal } from "./page-ask";
 import type { Ask } from "./passkeys";
+import { publicKeySpki } from "./webauthn-key";
 // Loaded when first needed, and only where it's used: koffi's native part
 // ships with the Windows build only.
 import type { Cancelable, OptionsLayout, WindowsWebAuthn } from "./webauthn-win";
@@ -36,6 +39,11 @@ interface Attempt {
 }
 
 const hex = (hwnd: bigint) => (hwnd ? `0x${hwnd.toString(16)}` : "none");
+/** A new credential's public key for the page, base64url (null: no such form). */
+const spki = (authData: Uint8Array) => {
+  const der = publicKeySpki(authData);
+  return der && toBase64Url(der);
+};
 const live = (w: BrowserWindow | null | undefined) => (w && !w.isDestroyed() ? w : null);
 /** A window's HWND (0 for none). */
 const handleOf = (win: BrowserWindow | null): bigint => {
@@ -186,7 +194,7 @@ export class ExtensionWebAuthn {
   ): Promise<WebAuthnReply> {
     const api = await this.api();
     // Without the system's API (macOS, Linux): Luma's own passkeys.
-    if (!api) return this.withLumaPasskeys(extensionId, sender, kind, options, page);
+    if (!api) return this.withLumaPasskeys(extensionId, sender, kind, requestId, options, page);
     const gone = () => this.cancel(extensionId, requestId);
     const own = this.hwnd(sender);
     let log: AttemptLog[] = [];
@@ -259,6 +267,9 @@ export class ExtensionWebAuthn {
             transports: transportNames(result.transport),
             attachment: result.transport === 0x10 ? "platform" : "cross-platform",
             publicKeyAlgorithm: coseAlgorithm(result.authenticatorData) ?? req.algorithms[0],
+            publicKey: spki(result.authenticatorData),
+            // Windows keeps a passkey when it was asked to; "preferred" it doesn't tell.
+            ...(req.requireResidentKey ? { residentKey: true } : {}),
           },
         };
       }
@@ -322,9 +333,11 @@ export class ExtensionWebAuthn {
     extensionId: string,
     sender: WebContents,
     kind: "create" | "get",
+    requestId: unknown,
     options: unknown,
     page?: { origin: string },
   ): Promise<WebAuthnReply> {
+    const inFlight = `${extensionId} ${String(requestId)}`;
     try {
       const origin = page?.origin ?? `chrome-extension://${extensionId}`;
       const rpIdFor = (asked: unknown) => {
@@ -342,9 +355,9 @@ export class ExtensionWebAuthn {
       if (!win) throw new WebAuthnError("NotAllowedError", "No window to ask in.");
       const tab = this.browser.tabFor(sender.id);
       if (tab) win.command({ type: "activate", tabId: tab.id });
-      const gone = new AbortController();
-      const abort = () => gone.abort();
-      sender.once("destroyed", abort);
+      const gone = pageSignal(sender);
+      // The page gave up (AbortSignal): the question goes, too.
+      this.inFlight.set(inFlight, { cancel: gone.abort });
       const ask: Ask = (spec) => win.askFull(spec, gone.signal);
       try {
         const passkeys = this.browser.passkeys;
@@ -352,14 +365,17 @@ export class ExtensionWebAuthn {
           const req = parseCreationOptions(options);
           const rpId = rpIdFor(req.rpId);
           const clientData = clientDataJSON("webauthn.create", req.challenge, origin);
-          return { ok: true, credential: await passkeys.create(req, rpId, clientData, ask) };
+          const made = await passkeys.create(req, rpId, clientData, ask);
+          const publicKey = spki(fromBase64Url(made.authenticatorData, "authenticatorData"));
+          return { ok: true, credential: { ...made, publicKey, residentKey: true } };
         }
         const req = parseRequestOptions(options);
         const rpId = rpIdFor(req.rpId);
         const clientData = clientDataJSON("webauthn.get", req.challenge, origin);
         return { ok: true, credential: await passkeys.get(req, rpId, clientData, ask) };
       } finally {
-        if (!sender.isDestroyed()) sender.off("destroyed", abort);
+        gone.done();
+        this.inFlight.delete(inFlight);
       }
     } catch (err) {
       return err instanceof WebAuthnError

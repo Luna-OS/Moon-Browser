@@ -446,7 +446,7 @@ export default `
 443|Borrar cookies y datos de sitios al cerrar Luma
 444|Cada inicio es un inicio nuevo: se cerrará tu sesión en los sitios web.
 445|Siempre activo
-446|Cada página se ejecuta en el sandbox de Chromium, los sitios peligrosos y fraudulentos de las listas de filtros se detienen antes de cargar, los programas y scripts solo se descargan tras tu confirmación, y Luma no guarda contraseñas.
+446|Cada página se ejecuta en el sandbox de Chromium, los sitios peligrosos y fraudulentos de las listas de filtros se detienen antes de cargar, los programas y scripts solo se descargan tras tu confirmación, y las contraseñas guardadas permanecen cifradas en este ordenador.
 447|Sitios con Luma Shield desactivado
 448|Ninguno. Desactiva la protección para un sitio desde el botón de Shield en la barra de herramientas.
 449|Volver a activar la protección
@@ -889,4 +889,34 @@ export default `
 886|Restaurar desde una copia
 887|Esto no es una copia de Luma.
 888|Frase de contraseña incorrecta para esta copia.
+889|No volver a preguntar en este sitio
+890|El llavero del sistema no abrió el archivo. Permite que Luma lo use e inténtalo de nuevo.
+891|Sitios sin códigos
+892|Luma no pide códigos en {0} sitios.
+893|Volver a preguntar en todas partes
+894|En Windows, Windows Hello guarda tus llaves de acceso. Las encuentras en la configuración de Windows.
+895|Abrir la configuración de Windows
+896|Aún no hay llaves de acceso. Crea una en un sitio que las ofrezca: Luma la guarda aquí.
+897|mostrar tus contraseñas guardadas
+898|¿Eres tú? Tu frase de contraseña muestra las contraseñas guardadas.
+899|Guardado en Luma
+900|(sin nombre)
+901|Usar una contraseña segura
+902|Preguntar antes de mostrar contraseñas
+903|Touch ID, o la frase de contraseña de tus códigos de dos factores, antes de que Luma muestre, copie o exporte una contraseña guardada. Sin ninguno de los dos, no se pregunta nada.
+904|Comprobar contraseñas
+905|Buscar filtraciones
+906|Consulta Have I Been Pwned con los 5 primeros caracteres del hash de cada contraseña. Las contraseñas se quedan aquí.
+907|Se ha copiado una contraseña segura.
+908|Nueva contraseña segura
+909|Filtrada
+910|Débil
+911|Repetida
+912|{0} contraseñas débiles y {1} repetidas. Están arriba en la lista: cámbialas en sus sitios.
+913|Ninguna contraseña débil ni repetida.
+914|{0} contraseñas están en filtraciones conocidas. Cámbialas pronto en sus sitios.
+915|No se pudieron comprobar todas las contraseñas. Inténtalo más tarde.
+916|Ninguna de tus contraseñas está en una filtración conocida.
+917|quiere conectarse a apps de este ordenador y a dispositivos de tu red
+918|Apps y dispositivos cercanos
 `;

@@ -82,6 +82,7 @@ export function defaultSettings(platform: string): Settings {
     aiAskBeforeActing: true,
     aiMcpServer: false,
     savePasswords: true,
+    protectPasswords: true,
   };
 }
 
@@ -215,6 +216,7 @@ export function sanitizeSettings(input: unknown, platform: string): Settings {
     aiAskBeforeActing: bool(raw.aiAskBeforeActing, d.aiAskBeforeActing),
     aiMcpServer: bool(raw.aiMcpServer, d.aiMcpServer),
     savePasswords: bool(raw.savePasswords, d.savePasswords),
+    protectPasswords: bool(raw.protectPasswords, d.protectPasswords),
   };
 }
 

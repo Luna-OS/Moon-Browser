@@ -446,7 +446,7 @@ export default `
 443|Supprimer les cookies et données des sites à la fermeture de Luma
 444|Chaque démarrage est un nouveau départ : vous serez déconnecté des sites web.
 445|Toujours actif
-446|Chaque page s’exécute dans le bac à sable de Chromium, les sites dangereux et frauduleux des listes de filtres sont arrêtés avant de se charger, les programmes et scripts ne sont téléchargés qu’après votre confirmation, et Luma ne garde aucun mot de passe.
+446|Chaque page s’exécute dans le bac à sable de Chromium, les sites dangereux et frauduleux des listes de filtres sont arrêtés avant de se charger, les programmes et scripts ne sont téléchargés qu’après votre confirmation, et les mots de passe enregistrés restent chiffrés sur cet ordinateur.
 447|Sites avec Luma Shield désactivé
 448|Aucun. Désactivez la protection pour un site avec le bouton Shield dans la barre d’outils.
 449|Réactiver la protection
@@ -889,4 +889,34 @@ export default `
 886|Restaurer depuis une sauvegarde
 887|Ce n'est pas une sauvegarde Luma.
 888|Phrase secrète incorrecte pour cette sauvegarde.
+889|Ne plus demander sur ce site
+890|Le trousseau du système n'a pas ouvert le fichier. Autorisez Luma à l'utiliser, puis réessayez.
+891|Sites sans codes
+892|Luma ne demande pas de codes sur {0} sites.
+893|Redemander partout
+894|Sous Windows, Windows Hello conserve vos clés d'accès. Vous les trouvez dans les paramètres Windows.
+895|Ouvrir les paramètres Windows
+896|Pas encore de clés d'accès. Créez-en une sur un site qui en propose : Luma la garde ici.
+897|afficher vos mots de passe enregistrés
+898|Est-ce vous ? Votre phrase secrète affiche les mots de passe enregistrés.
+899|Enregistré dans Luma
+900|(sans nom)
+901|Utiliser un mot de passe fort
+902|Demander avant d'afficher les mots de passe
+903|Touch ID, ou la phrase secrète de vos codes à deux facteurs, avant que Luma affiche, copie ou exporte un mot de passe enregistré. Sans l'un ni l'autre, rien n'est demandé.
+904|Vérifier les mots de passe
+905|Rechercher les fuites
+906|Interroge Have I Been Pwned avec les 5 premiers caractères du hachage de chaque mot de passe. Les mots de passe restent ici.
+907|Un mot de passe fort est copié.
+908|Nouveau mot de passe fort
+909|Divulgué
+910|Faible
+911|Réutilisé
+912|{0} mots de passe faibles et {1} réutilisés. Ils sont en haut de la liste : changez-les sur leurs sites.
+913|Aucun mot de passe faible ou réutilisé.
+914|{0} mots de passe figurent dans des fuites connues. Changez-les vite sur leurs sites.
+915|Tous les mots de passe n'ont pas pu être vérifiés. Réessayez plus tard.
+916|Aucun de vos mots de passe ne figure dans une fuite connue.
+917|veut se connecter à des applications de cet ordinateur et à des appareils de votre réseau
+918|Applications et appareils à proximité
 `;

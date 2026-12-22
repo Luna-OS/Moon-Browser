@@ -20,6 +20,7 @@ import { OTP_FILL_CHANNEL } from "@shared/ipc";
 import { t } from "@shared/i18n";
 import { parseMigration, parseOtpauth, pageKeys, type OtpAccount } from "@shared/otp";
 import type { Browser } from "./browser";
+import { pageSignal } from "./page-ask";
 import type { Ask } from "./passkeys";
 
 /** Per tab: when it last asked, so a page can't keep opening dialogs. */
@@ -60,12 +61,12 @@ export function installOtpFill(browser: Browser): void {
     }
     if (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "localhost"))
       return null;
-    const gone = new AbortController();
+    const gone = pageSignal(event.sender);
     const ask: Ask = (spec) => {
       tab.window.command({ type: "activate", tabId: tab.id });
       return tab.window.askFull(spec, gone.signal);
     };
-    return { tab, host: url.hostname, ask };
+    return { tab, host: url.hostname, ask, done: gone.done };
   };
 
   /** The code to fill: one account's, the person picking among several. */
@@ -103,18 +104,48 @@ export function installOtpFill(browser: Browser): void {
     return chosen.code;
   };
 
+  /** Pages where the person said no: left alone until the page is loaded anew. */
+  const declined = new WeakSet<Electron.WebContents>();
+  const decline = (contents: Electron.WebContents) => {
+    declined.add(contents);
+    const again = (d: { isMainFrame: boolean; isSameDocument: boolean }) => {
+      if (!d.isMainFrame || d.isSameDocument) return;
+      declined.delete(contents);
+      contents.off("did-start-navigation", again);
+    };
+    if (!contents.isDestroyed()) contents.on("did-start-navigation", again);
+  };
+
   ipcMain.handle(OTP_FILL_CHANNEL, async (event, kind: unknown, value: unknown) => {
     const c = context(event);
     if (!c) return null;
+    try {
+      return await answer(event, c, kind, value);
+    } finally {
+      c.done();
+    }
+  });
+
+  const answer = async (
+    event: IpcMainInvokeEvent,
+    c: NonNullable<ReturnType<typeof context>>,
+    kind: unknown,
+    value: unknown,
+  ): Promise<string | null> => {
     const { tab, host, ask } = c;
     const now = Date.now();
     if (kind === "code") {
-      if (!vault.mayHaveCode(host)) return null;
+      if (declined.has(event.sender) || vault.isMuted(host) || !vault.mayHaveCode(host))
+        return null;
       // Asked a moment ago (and cancelled, or filled): not again right away.
       if (now - (lastAsked.get(tab.id) ?? 0) < 8000) return null;
       lastAsked.set(tab.id, now);
-      if (!vault.isUnlocked && !(await browser.passkeys.open(ask, host, "codes"))) return null;
-      return codeFor(host, ask);
+      const opened =
+        vault.isUnlocked ||
+        (await browser.passkeys.open(ask, host, "codes", () => vault.mute(host)));
+      const code = opened ? await codeFor(host, ask) : null;
+      if (!code && !event.sender.isDestroyed() && vault.mayHaveCode(host)) decline(event.sender);
+      return code;
     }
     if (kind !== "scan" && kind !== "link") return null;
     // A setup page: at most a few looks per page.
@@ -139,7 +170,7 @@ export function installOtpFill(browser: Browser): void {
     if (!fresh.length) return null;
     const first = fresh[0];
     const label = [first.issuer, first.account].filter(Boolean).join(" · ") || host;
-    const answer = await ask({
+    const reply = await ask({
       tone: "calm",
       glyph: "page",
       title: t("Add this two-factor account to Luma?"),
@@ -154,7 +185,10 @@ export function installOtpFill(browser: Browser): void {
       defaultId: 1,
       cancelId: 0,
     });
-    if (answer.response !== 1) return null;
+    if (reply.response !== 1) {
+      state.count = MAX_SCANS_PER_PAGE;
+      return null;
+    }
     if (!(await browser.passkeys.open(ask, host, "codes"))) return null;
     const site = pageKeys(host)?.site;
     const result = vault.add(text, site);
@@ -162,5 +196,5 @@ export function installOtpFill(browser: Browser): void {
     lastAsked.set(tab.id, Date.now());
     // The site wants the first code to confirm: it goes straight in.
     return codeFor(host, ask, result.ids[0]);
-  });
+  };
 }

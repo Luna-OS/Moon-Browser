@@ -35,6 +35,13 @@ export interface FillLogin {
   password: string;
 }
 
+/** The words on the list Luma shows at a sign-in field. */
+export interface PasswordLabels {
+  saved: string;
+  noName: string;
+  strong: string;
+}
+
 /** A login the page just signed in with, offered for saving. */
 export interface PasswordPrompt {
   id: number;
