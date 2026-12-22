@@ -81,6 +81,7 @@ export function ExtensionButtons({
               key={entry.id}
               type="button"
               className="mb-icon-btn relative"
+              data-extension={entry.id}
               aria-label={label}
               title={label}
               aria-pressed={

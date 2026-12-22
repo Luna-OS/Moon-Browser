@@ -76,7 +76,7 @@ and their place as the default browser.
   hints and to scripts. "Sign in with Google" on other sites opens Google's pop-up
 - **Tab groups** like Chrome's — right-click a tab → *Add tab to new group*, give the group a
   name and a colour, click its label to collapse it, drag tabs in and out, drag the label to move
-  the whole group. Extensions can use them through `chrome.tabGroups`.
+  the whole group, or right-click it to move the group to a window of its own. Extensions can use them through `chrome.tabGroups`.
 - **Tabs on the left or right** — or at the top, as you like (*Settings → Appearance → Tabs*, or
   right-click a tab). On the side, the bar holds everything: back, forward and reload, the address
   bar, pinned tabs as tiles, groups as folders, and the other buttons at its foot; pages sit beside
@@ -346,8 +346,8 @@ Chrome Web Store — and builds them on [Electron](https://www.electronjs.org), 
 same Chromium engine and security fixes but can be built on an ordinary machine in minutes
 instead of hours on a build farm. The trade-off: Electron's extension support covers the common
 Chrome extension APIs (pop-ups, side panels, content scripts, storage, tabs, windows, context
-menus, cookies, notifications, identity, native messaging, tab groups, `declarativeNetRequest`
-rules, proxy), not all of them — `chrome.webRequest` events are missing, for example. The most important extension, an ad
+menus, cookies, notifications, identity, native messaging, tab groups, keyboard shortcuts,
+`declarativeNetRequest` rules, proxy), not all of them — `chrome.webRequest` events are missing, for example. The most important extension, an ad
 blocker, is built in.
 
 ## Development

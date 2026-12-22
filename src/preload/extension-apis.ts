@@ -399,6 +399,16 @@ function install(bridge: {
     }
   }
 
+  // chrome.commands: electron-chrome-extensions names the commands, but no
+  // key runs them. Luma's do (src/shared/extension-keys.ts).
+  if ((manifest as { commands?: unknown }).commands) {
+    define("commands", {
+      // The mark keeps the library from putting its own in their place.
+      getAll: Object.assign(fn("commands.getAll"), { moonCommands: true }),
+      onCommand: event("commands.onCommand"),
+    });
+  }
+
   // chrome.runtime.connectNative / sendNativeMessage: talking to apps on the
   // computer (Claude Desktop, Claude Code), the hosts registered for Chrome.
   // Chromium's own versions exist with the permission, but go nowhere in

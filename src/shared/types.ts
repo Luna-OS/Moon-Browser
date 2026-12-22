@@ -560,6 +560,17 @@ export interface ExtensionInfo {
   damaged: boolean;
   /** The sites it can work on, and those it may ask for. */
   siteAccess: SiteAccessEntry[];
+  /** Its commands with a keyboard shortcut, or room for one. */
+  shortcuts: ExtensionShortcut[];
+}
+
+/** A command of an extension (chrome.commands) and the keys that run it. */
+export interface ExtensionShortcut {
+  name: string;
+  /** Empty for the toolbar button, which needs no words of the extension's. */
+  description: string;
+  /** As people read it: "Ctrl+Shift+Y", "⇧⌘Y", or "" for none. */
+  keys: string;
 }
 
 export interface ImportableProfile {

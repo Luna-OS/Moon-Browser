@@ -919,4 +919,14 @@ export default `
 916|Geen van je wachtwoorden staat in een bekend lek.
 917|wil verbinding maken met apps op deze computer en apparaten in je netwerk
 918|Apps en apparaten in de buurt
+919|De extensie openen
+920|Druk op de toetsen…
+921|Niet ingesteld
+922|Sneltoets wijzigen
+923|Sneltoets verwijderen
+924|Al in gebruik door {0}.
+925|Luma gebruikt deze toetsen zelf.
+926|Deze toetsen kunnen geen sneltoets zijn.
+927|Klik op de toetsen en druk dan op ⌘, ⌥ of ⌃ samen met een andere toets. Esc annuleert.
+928|Klik op de toetsen en druk dan op Ctrl of Alt samen met een andere toets. Esc annuleert.
 `;

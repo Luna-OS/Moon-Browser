@@ -15,5 +15,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       .query({ url: "http://127.0.0.1/*" })
       .then(([tab]) => chrome.tabs.sendMessage(tab.id, "anyone there?"));
 });
+// Its keyboard shortcut (chrome.commands) leaves a note. (Without Chromium's
+// sandbox, Electron gives service workers none of the APIs Luma adds.)
+chrome.commands?.onCommand.addListener(async (command, tab) => {
+  const keys = (await chrome.commands.getAll()).map((c) => `${c.name}=${c.shortcut}`);
+  chrome.storage.local.set({ command: { command, url: tab && tab.url, keys } });
+});
 // Shows up under "Errors" on moon://extensions.
 console.error("moon-test: an error the extensions page should list");

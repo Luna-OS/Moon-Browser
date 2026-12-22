@@ -919,4 +919,14 @@ export default `
 916|Keins deiner Passwörter steht in einem bekannten Datenleck.
 917|möchte sich mit Apps auf diesem Computer und Geräten in deinem Netzwerk verbinden
 918|Apps und Geräte in der Nähe
+919|Erweiterung öffnen
+920|Tasten drücken …
+921|Nicht festgelegt
+922|Tastenkürzel ändern
+923|Tastenkürzel entfernen
+924|Schon von {0} belegt.
+925|Diese Tasten nutzt Luma selbst.
+926|Diese Tasten gehen nicht als Tastenkürzel.
+927|Klick auf die Tasten und drück dann ⌘, ⌥ oder ⌃ zusammen mit einer anderen Taste. Esc bricht ab.
+928|Klick auf die Tasten und drück dann Strg oder Alt zusammen mit einer anderen Taste. Esc bricht ab.
 `;

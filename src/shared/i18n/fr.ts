@@ -919,4 +919,14 @@ export default `
 916|Aucun de vos mots de passe ne figure dans une fuite connue.
 917|veut se connecter à des applications de cet ordinateur et à des appareils de votre réseau
 918|Applications et appareils à proximité
+919|Ouvrir l’extension
+920|Appuyez sur les touches…
+921|Non défini
+922|Modifier le raccourci
+923|Supprimer le raccourci
+924|Déjà utilisé par {0}.
+925|Luma utilise déjà ces touches.
+926|Ces touches ne peuvent pas servir de raccourci.
+927|Cliquez sur les touches, puis appuyez sur ⌘, ⌥ ou ⌃ avec une autre touche. Échap annule.
+928|Cliquez sur les touches, puis appuyez sur Ctrl ou Alt avec une autre touche. Échap annule.
 `;

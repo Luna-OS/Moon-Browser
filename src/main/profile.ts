@@ -42,6 +42,8 @@ export interface ExtensionPrefs {
   proxy?: { id: string; value: unknown };
   /** Optional permissions people allowed (chrome.permissions.request), by extension. */
   granted: Record<string, PermissionSet>;
+  /** Keyboard shortcuts people chose, by extension and command; "" for none. */
+  shortcuts: Record<string, Record<string, string>>;
 }
 
 export interface UnpackedExtension {
@@ -68,6 +70,20 @@ function parseGranted(raw: unknown): Record<string, PermissionSet> {
   for (const [id, set] of Object.entries(raw).slice(0, 1000))
     if (/^[a-p]{32}$/.test(id) && isObj(set))
       out[id] = { permissions: list(set.permissions), origins: list(set.origins) };
+  return out;
+}
+
+function parseShortcuts(raw: unknown): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  if (!isObj(raw)) return out;
+  for (const [id, chosen] of Object.entries(raw).slice(0, 1000)) {
+    if (!/^[a-p]{32}$/.test(id) || !isObj(chosen)) continue;
+    const keys = Object.entries(chosen)
+      .filter((e): e is [string, string] => typeof e[1] === "string" && e[1].length <= 64)
+      .filter(([name]) => name.length <= 128 && name !== "__proto__")
+      .slice(0, 100);
+    out[id] = Object.fromEntries(keys);
+  }
   return out;
 }
 
@@ -375,6 +391,7 @@ export class Profile {
       unpacked: parseUnpacked(isObj(raw) ? raw.unpacked : null),
       versions: parseVersions(isObj(raw) ? raw.versions : null),
       granted: parseGranted(isObj(raw) ? raw.granted : null),
+      shortcuts: parseShortcuts(isObj(raw) ? raw.shortcuts : null),
       ...(isObj(raw) &&
       isObj(raw.proxy) &&
       typeof raw.proxy.id === "string" &&

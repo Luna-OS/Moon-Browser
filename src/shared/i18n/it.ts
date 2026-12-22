@@ -919,4 +919,14 @@ export default `
 916|Nessuna delle tue password è in una violazione nota.
 917|vuole connettersi ad app su questo computer e a dispositivi nella tua rete
 918|App e dispositivi vicini
+919|Apri l’estensione
+920|Premi i tasti…
+921|Non impostata
+922|Cambia la scorciatoia
+923|Rimuovi la scorciatoia
+924|Già usata da {0}.
+925|Luma usa già questi tasti.
+926|Questi tasti non possono essere una scorciatoia.
+927|Fai clic sui tasti, poi premi ⌘, ⌥ o ⌃ insieme a un altro tasto. Esc annulla.
+928|Fai clic sui tasti, poi premi Ctrl o Alt insieme a un altro tasto. Esc annulla.
 `;

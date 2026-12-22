@@ -56,6 +56,8 @@ export type ShortcutCommand =
   | { type: "screenshot"; mode: "visible" | "page" }
   /** The page in the interface's language, through Google Translate. */
   | { type: "translate" }
+  /** An extension's own shortcut (chrome.commands). */
+  | { type: "extensionCommand"; extensionId: string; name: string }
   | { type: "quit" };
 
 export type PaletteMode = "all" | "tabs";

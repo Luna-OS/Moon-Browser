@@ -18,6 +18,11 @@
   "background": {
     "service_worker": "background.js"
   },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Ctrl+Shift+Y" } },
+    "count": { "suggested_key": { "default": "Alt+Shift+K" }, "description": "Count up" },
+    "taken": { "suggested_key": { "default": "Ctrl+T" }, "description": "Luma's own key" }
+  },
   "permissions": [
     "storage",
     "tabs",

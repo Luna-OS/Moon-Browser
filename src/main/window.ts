@@ -35,6 +35,7 @@ import {
   INTERNAL_EVENT_CHANNEL,
   UI_CHANNELS,
   type Disposition,
+  type GroupAction,
   type OverlaySnapshot,
   type UiCommand,
   type UiEvent,
@@ -115,6 +116,8 @@ export interface WindowOptions {
   saved?: SavedWindow;
   /** A tab dragged out of another window: it moves in, page and all. */
   adopt?: Tab;
+  /** A whole tab group of another window moves in. */
+  adoptGroup?: { from: MoonWindow; id: number };
   /** Where the window goes (screen coordinates, DIP). */
   bounds?: Rect;
 }
@@ -301,7 +304,7 @@ export class MoonWindow {
     ui.on("will-navigate", (event) => event.preventDefault());
     ui.setWindowOpenHandler(() => ({ action: "deny" }));
     ui.on("before-input-event", (event, input) => {
-      const command = this.browser.shortcut(input);
+      const command = this.browser.shortcut(input, this);
       if (command) {
         event.preventDefault();
         this.command(command);
@@ -429,6 +432,12 @@ export class MoonWindow {
       }
     } else if (options.adopt?.moveTo(this)) {
       this.tabs.push(options.adopt);
+    } else if (options.adoptGroup) {
+      const { from, id } = options.adoptGroup;
+      const front = from.activeTab?.groupId === id ? from.activeTab : undefined;
+      this.receiveGroup(from, id);
+      if (front && this.tabs.includes(front)) this.activeId = front.id;
+      if (!this.tabs.length) this.tabs.push(new Tab(this, { url: NEWTAB_URL }));
     } else {
       for (const url of options.urls?.length ? options.urls : [NEWTAB_URL]) {
         this.tabs.push(new Tab(this, { url }));
@@ -999,6 +1008,46 @@ export class MoonWindow {
     return group;
   }
 
+  /**
+   * A group of another window moves into this one: its tabs, pages and all,
+   * with its name and colour. `index` is as for moveGroup. A tab whose page
+   * is asking something stays behind. Null if nothing can move.
+   */
+  receiveGroup(from: MoonWindow, id: number, index = -1): TabGroupInfo | null {
+    const group = from.group(id);
+    if (!group || from === this || from.isPrivate !== this.isPrivate) return null;
+    const groups = this.tabs.map((t) => t.groupId);
+    const at = groupMoveIndex(groups, this.tabs.filter((t) => t.pinned).length, index);
+    if (at === null)
+      throw new Error(
+        "Cannot move the group to an index among pinned tabs or inside another group.",
+      );
+    const members = from.tabs.filter((t) => t.groupId === id);
+    if (!members.some((t) => t.movable)) return null;
+    const moving = { ...group };
+    // The tab in front goes last: the others would each come to the front
+    // (and wake up) for a moment as the one before them leaves.
+    const front = from.activeTab;
+    const gone = new Set<Tab>();
+    for (const tab of [
+      ...members.filter((t) => t !== front),
+      ...members.filter((t) => t === front),
+    ])
+      if (tab.moveTo(this)) gone.add(tab);
+    if (from.group(id)) moving.id = MoonWindow.nextGroupId++; // some stayed behind
+    this.groups.push(moving);
+    const arrived = members.filter((t) => gone.has(t));
+    for (const tab of arrived) tab.groupId = moving.id;
+    this.tabs.splice(at, 0, ...arrived);
+    this.browser.extensions.groupChanged("onCreated", this, moving);
+    if (this.activeId >= 0) {
+      this.layout();
+      this.update();
+    }
+    this.browser.saveSessionSoon();
+    return moving;
+  }
+
   updateGroup(
     id: number,
     patch: { title?: string; color?: GroupColor; collapsed?: boolean },
@@ -1025,7 +1074,7 @@ export class MoonWindow {
     return group;
   }
 
-  private groupAction(id: number, action: "newTab" | "ungroup" | "close"): void {
+  private groupAction(id: number, action: GroupAction): void {
     const members = this.tabs.filter((t) => t.groupId === id);
     if (!members.length) return;
     if (action === "newTab") {
@@ -1033,6 +1082,14 @@ export class MoonWindow {
       this.openTab({ index: last + 1, groupId: id });
     } else if (action === "ungroup") {
       this.ungroupTabs(members);
+    } else if (action === "newWindow") {
+      if (members.length === this.tabs.length || !members.some((t) => t.movable)) return;
+      const { x, y, width, height } = this.win.getBounds();
+      this.browser.createWindow({
+        private: this.isPrivate,
+        adoptGroup: { from: this, id },
+        bounds: { x: x + 40, y: y + 40, width, height },
+      });
     } else {
       members.forEach((t) => t.close());
     }
@@ -1170,7 +1227,7 @@ export class MoonWindow {
     // Browser shortcuts work with the keyboard in the panel too.
     wc.on("before-input-event", (event, input) => {
       if (input.type === "keyDown" || input.type === "rawKeyDown") panel.lastGesture = Date.now();
-      const command = this.browser.shortcut(input);
+      const command = this.browser.shortcut(input, this);
       if (command) {
         event.preventDefault();
         this.command(command);
@@ -2320,6 +2377,9 @@ export class MoonWindow {
         break;
       case "toggleBookmarksBar":
         this.browser.updateSettings({ showBookmarksBar: !this.browser.settings.showBookmarksBar });
+        break;
+      case "extensionCommand":
+        this.browser.extensions.runCommand(this, cmd.extensionId, cmd.name);
         break;
       case "quit":
         app.quit();

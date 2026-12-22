@@ -571,7 +571,14 @@ if (process.platform === "linux") {
 }
 
 const args = [root];
-if (process.platform === "linux") args.push("--no-sandbox");
+/**
+ * On Linux, Chromium's sandbox needs a user who isn't root and a kernel that
+ * plays along: MOON_E2E_SANDBOX=1 says so (as on CI). Without it, the service
+ * workers of extensions lack the APIs Luma adds, and what needs them is left
+ * out below. Luma itself always runs in the sandbox.
+ */
+const sandboxed = process.platform !== "linux" || process.env.MOON_E2E_SANDBOX === "1";
+if (!sandboxed) args.push("--no-sandbox");
 // A stand-in camera and microphone, as CI machines have none (pages still
 // have to be allowed to use them).
 args.push("--use-fake-device-for-media-stream");
@@ -586,7 +593,7 @@ if (process.platform === "darwin") args.push("--use-mock-keychain");
  * waits for its own turn of the event loop, as real input does.
  */
 async function launch(options) {
-  const started = await electron.launch(options);
+  const started = await electron.launch({ chromiumSandbox: sandboxed, ...options });
   const evaluate = started.evaluate.bind(started);
   started.evaluate = (fn, arg) =>
     evaluate(
@@ -975,6 +982,47 @@ try {
     await waitFor(() => popupBounds().then((b) => b === null), "the pop-up to close");
   });
 
+  await check("an extension's keyboard shortcuts run its commands", async () => {
+    // The pop-up just closed: the focus coming back to the window would close
+    // the next one, too, if it were open already.
+    await waitFor(
+      () =>
+        app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getFocusedWindow()?.webContents.getURL().startsWith("moon://ui"),
+        ),
+      "the focus back in the window",
+      2_000,
+    ).catch(() => null);
+    // Its own command; the worker notes it with the tab and the keys it got.
+    if (sandboxed) await press("K", ["alt", "shift"]);
+    // The toolbar button's: the pop-up opens, and reads the note.
+    await press("Y", [MOD, "shift"]);
+    await waitFor(() => popupBounds(), "the pop-up to open by its shortcut");
+    const note = sandboxed
+      ? await waitFor(
+          () => inPopup("chrome.storage.local.get('command').then((r) => r.command)"),
+          "the command to reach the service worker",
+        )
+      : {
+          command: "count",
+          url: `${base}/`,
+          keys: await inPopup(
+            "chrome.commands.getAll().then((l) => l.map((c) => c.name + '=' + c.shortcut))",
+          ),
+        };
+    const mac = process.platform === "darwin";
+    const keys = [
+      `_execute_action=${mac ? "⇧⌘Y" : "Ctrl+Shift+Y"}`,
+      `count=${mac ? "⌥⇧K" : "Alt+Shift+K"}`,
+      // Luma keeps its own keys.
+      "taken=",
+    ];
+    if (note.command !== "count" || note.url !== `${base}/` || note.keys.join() !== keys.join())
+      throw new Error(JSON.stringify(note));
+    await inPopup("window.close()").catch(() => null);
+    await waitFor(() => popupBounds().then((b) => b === null), "the pop-up to close");
+  });
+
   await check("an extension asks for more access once, then copies and pastes", async () => {
     const button = await extensionButton();
     await ui.mouse.click(button.x, button.y);
@@ -1131,6 +1179,11 @@ try {
       BrowserWindow.getAllWindows()
         .find((w) => w.webContents.getURL().endsWith("/popup.html"))
         ?.destroy(),
+    );
+    // Until the toolbar knows, a click would count as closing the pop-up.
+    await waitFor(
+      async () => !(await ui.locator(`[data-extension="${EXTENSION_ID}"][aria-pressed]`).count()),
+      "the button to be up again",
     );
     // Now the button opens the side panel instead of the pop-up.
     await ui.mouse.click(button.x, button.y);
@@ -1495,6 +1548,72 @@ try {
       groupId,
     );
     await waitFor(() => chip.count().then((n) => n === 0), "the group to go");
+  });
+
+  await check("a whole tab group can move to a new window", async () => {
+    const before = await stripIds();
+    const urls = ["one", "two"].map((n) => `${base}/second?group=${n}`);
+    for (const url of urls)
+      await ui.evaluate(
+        (u) => window.moonUI.command({ type: "openUrl", url: u, disposition: "background" }),
+        url,
+      );
+    await waitFor(
+      async () =>
+        urls.every((u) => app.windows().some((p) => p.url() === u)) &&
+        (await stripIds()).length === before.length + 2,
+      "the two tabs",
+    );
+    const [a, b] = (await stripIds()).filter((id) => !before.includes(id)).map(Number);
+    await ui.evaluate((id) => window.moonUI.command({ type: "groupTab", tabId: id }), a);
+    const chip = ui.locator("[data-group-chip]");
+    await waitFor(() => chip.count().then((n) => n === 1), "the group's label");
+    const groupId = Number(await chip.getAttribute("data-group-chip"));
+    await ui.evaluate(
+      ([id, group]) => window.moonUI.command({ type: "groupTab", tabId: id, groupId: group }),
+      [b, groupId],
+    );
+    await ui.evaluate(
+      (group) => window.moonUI.command({ type: "groupUpdate", groupId: group, title: "Moon move" }),
+      groupId,
+    );
+    await waitFor(() => chip.textContent().then((t) => t.includes("Moon move")), "the name");
+    // What a page holds goes along: nothing loads again.
+    const pages = urls.map((u) => app.windows().find((p) => p.url() === u));
+    for (const page of pages) await page.evaluate(() => (window.kept = "yes"));
+    await chip.click({ button: "right" });
+    await ui
+      .getByRole("dialog", { name: "Edit tab group" })
+      .getByRole("button", { name: "Move to new window" })
+      .click();
+    const other = await waitFor(
+      () => app.windows().find((p) => p.url().startsWith("moon://ui") && p !== ui),
+      "the new window",
+    );
+    await waitFor(
+      async () =>
+        (await other.locator("[data-group-chip]").textContent())?.includes("Moon move") &&
+        (await other.locator('[role="tab"]').count()) === 2,
+      "the group in the new window",
+    );
+    if ((await stripIds()).join() !== before.join())
+      throw new Error(`left behind: ${(await stripIds()).join()}, before ${before.join()}`);
+    await waitFor(() => chip.count().then((n) => n === 0), "the group to be gone here");
+    for (const page of pages)
+      if ((await page.evaluate(() => window.kept)) !== "yes")
+        throw new Error("a page loaded again");
+    await new Promise((r) => setTimeout(r, 400));
+    await shot("03b-group-in-new-window");
+    await app.evaluate(({ BrowserWindow }) => {
+      const windows = BrowserWindow.getAllWindows().filter((w) =>
+        w.webContents.getURL().startsWith("moon://ui"),
+      );
+      windows
+        .sort((x, y) => x.id - y.id)
+        .at(-1)
+        .close();
+    });
+    await waitFor(() => other.isClosed(), "the new window to close");
   });
 
   await check("tabs can go on the left or right, with the toolbar in their bar", async () => {
@@ -2786,6 +2905,45 @@ try {
       )
     )
       throw new Error(`errors: ${JSON.stringify(result.errors)}`);
+  });
+  await check("an extension's shortcut can be changed, but not to one of Luma's", async () => {
+    const page = await waitFor(
+      () => app.windows().find((p) => p.url().startsWith("moon://extensions")),
+      "the extensions page",
+    );
+    const front = await ui
+      .locator('[role="tab"][aria-selected="true"]')
+      .getAttribute("data-tab-id");
+    const show = (id) =>
+      ui.evaluate((tabId) => window.moonUI.command({ type: "activate", tabId }), Number(id));
+    await show(
+      await ui.locator('[role="tab"][title="Extensions"]').first().getAttribute("data-tab-id"),
+    );
+    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    const row = page.getByRole("listitem").filter({ hasText: "Count up" });
+    const button = row.getByRole("button", { name: /\+K|K$|Press|\+J|J$/ });
+    await button.click();
+    await waitFor(
+      async () => (await button.textContent()) === "Press the keys…",
+      "the page to wait for keys",
+    );
+    const modifier = MOD === "meta" ? "Meta" : "Control";
+    await page.keyboard.press(`${modifier}+C`);
+    await waitFor(
+      () => page.getByRole("alert").filter({ hasText: "Luma uses these keys itself." }).count(),
+      "Luma's own keys to be refused",
+    );
+    await shot("09a-extension-shortcuts");
+    await page.keyboard.press("Alt+Shift+J");
+    await waitFor(
+      async () => /(Alt\+Shift\+|⌥⇧)J/.test((await button.textContent()) ?? ""),
+      "the new shortcut",
+    );
+    const list = await page.evaluate(() => window.moon.invoke("extensions.list"));
+    if (!/J$/.test(list[0].shortcuts.find((s) => s.name === "count").keys))
+      throw new Error(JSON.stringify(list[0].shortcuts));
+    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    await show(front);
   });
   await new Promise((r) => setTimeout(r, 500));
   await shot("09-extensions");

@@ -163,6 +163,13 @@ export const GlobeIcon = ({ size = 16 }: P) => (
   </Svg>
 );
 
+export const KeyboardIcon = ({ size = 16 }: P) => (
+  <Svg size={size}>
+    <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
+    <path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8" />
+  </Svg>
+);
+
 export const HistoryIcon = ({ size = 16 }: P) => (
   <Svg size={size}>
     <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />

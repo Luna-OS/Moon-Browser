@@ -60,6 +60,7 @@ const PERMISSION: Record<string, string> = {
   native: "nativeMessaging",
   // Needs none: what an extension may ask for is checked there.
   permissions: "",
+  commands: "",
 };
 
 /** The most an extension may put on the clipboard at once. */
@@ -368,7 +369,11 @@ export class ExtensionApis {
    * as it starts listening (its service worker starting up) within a minute.
    */
   emitSoon(id: string, name: string, ...args: unknown[]): void {
-    if (this.listeners.get(id)?.get(name)?.size) {
+    const hosts = this.listeners.get(id)?.get(name);
+    // A service worker that stopped meanwhile doesn't listen any more.
+    for (const h of hosts ?? [])
+      if ((h.kind === "frame" ? h.wc : h.worker).isDestroyed()) hosts?.delete(h);
+    if (hosts?.size) {
       this.emit(id, name, ...args);
       return;
     }
@@ -447,6 +452,8 @@ export class ExtensionApis {
     const [a, b, c] = args;
     const ext = this.browser.extensions;
     switch (name) {
+      case "commands.getAll":
+        return ext.commandsOf(id);
       case "sidePanel.setPanelBehavior":
         ext.setPanelBehavior(id, isObj(a) && a.openPanelOnActionClick === true);
         return undefined;
@@ -515,8 +522,14 @@ export class ExtensionApis {
         if (!found) throw new Error(`No group with id: ${String(a)}.`);
         const p = isObj(b) ? b : {};
         if (typeof p.index !== "number") throw new Error("tabGroups.move needs an index");
-        if (p.windowId !== undefined && p.windowId !== found.win.win.id)
-          throw new Error("Moving tab groups to another window isn't available in Luma.");
+        if (p.windowId !== undefined && p.windowId !== found.win.win.id) {
+          const windowId = num(p.windowId) ?? -1;
+          const target = this.targetWindow({ windowId });
+          if (!target) throw new Error(`No window with id: ${windowId}.`);
+          const moved = target.receiveGroup(found.win, found.group.id, p.index);
+          if (!moved) throw new Error("The group can't be moved right now.");
+          return groupInfo(target, moved);
+        }
         return groupInfo(found.win, found.win.moveGroup(found.group.id, p.index, false));
       }
       case "tabs.group":

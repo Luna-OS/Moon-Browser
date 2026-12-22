@@ -3,7 +3,7 @@
   "productName": "Moon Browser",
   "private": true,
   "type": "module",
-  "version": "0.1.87",
+  "version": "0.1.88",
   "description": "Luma – the web, calmly under the moon. A private, open-source Chromium browser.",
   "license": "GPL-3.0-or-later",
   "author": {
@@ -76,8 +76,11 @@
   "dependencies": {
     "@mozilla/readability": "0.6.0",
     "@noble/post-quantum": "0.7.1",
-    "dompurify": "3.5.1",
+    "dompurify": "3.5.2",
     "jsqr": "^1.4.0",
     "qrcode": "1.5.4"
+  },
+  "overrides": {
+    "adm-zip": "0.6.1"
   }
 }
