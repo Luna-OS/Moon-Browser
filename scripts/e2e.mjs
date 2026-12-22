@@ -2164,6 +2164,22 @@ try {
     await press("W", [MOD]);
   });
 
+  /**
+   * Closes the settings tab in front and waits until its page is gone: the
+   * next check looking for one would find it while it is still closing.
+   */
+  const closeSettings = async () => {
+    await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+    await waitFor(
+      () =>
+        app.evaluate(
+          ({ webContents }) =>
+            !webContents.getAllWebContents().some((w) => w.getURL().startsWith("moon://settings")),
+        ),
+      "the settings tab closed",
+    );
+  };
+
   await check("settings can be searched", async () => {
     await ui.evaluate(() =>
       window.moonUI.command({
@@ -2201,6 +2217,7 @@ try {
     const found = (await visible()).split(",");
     if (!found.includes("two-factor") || found.length > 3)
       throw new Error(`searching "two-factor" shows ${found}`);
+    await closeSettings();
   });
 
   await check("sync pairs a phone by QR code, and only that phone gets in", async () => {
@@ -2242,7 +2259,7 @@ try {
       );
       if (reached) throw new Error("sync listens without a keyring");
       await inSettings("window.moon.invoke('settings.set', { syncEnabled: false })");
-      await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+      await closeSettings();
       return;
     }
     let code;
@@ -2395,17 +2412,7 @@ try {
     const removed = await post("/luma-sync", seal(message()), { "x-luma-device": id });
     if (removed.status !== 403) throw new Error(`a removed device got ${removed.status}`);
     await inSettings("window.moon.invoke('settings.set', { syncEnabled: false })");
-    // Gone for good before the next check looks for the settings page: it
-    // would find this one while it is still closing.
-    const settingsPages = () =>
-      app.evaluate(
-        ({ webContents }) =>
-          webContents.getAllWebContents().filter((w) => w.getURL().startsWith("moon://settings"))
-            .length,
-      );
-    const open = await settingsPages();
-    await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
-    await waitFor(async () => (await settingsPages()) < open, "the settings tab closed");
+    await closeSettings();
   });
 
   await check("a bang opens its site in a new tab", async () => {
