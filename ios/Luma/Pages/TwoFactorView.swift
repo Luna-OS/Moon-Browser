@@ -168,7 +168,7 @@ struct TwoFactorPage: View {
                 .foregroundStyle(Color.lumaTextMuted)
                 .multilineTextAlignment(.center)
             buttons()
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.lumaProminent)
                 .padding(.top, 6)
         }
         .padding(32)
@@ -194,7 +194,7 @@ struct TwoFactorPage: View {
                     Button { panel = .scan } label: {
                         Label("Scan QR Code", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.lumaProminent)
                     Button { showsFiles = true } label: {
                         Label("Import a File", systemImage: "folder").frame(maxWidth: .infinity)
                     }
@@ -290,7 +290,7 @@ struct TwoFactorPage: View {
             Button { deleting = account } label: {
                 Label("Delete", systemImage: "trash")
             }
-            .tint(Color.lumaDanger)
+            .tint(Color.red)
         }
         .contextMenu {
             Button { copy(account) } label: {

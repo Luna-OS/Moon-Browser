@@ -84,7 +84,7 @@ struct BrowserView: View {
             Button("New Tab") {
                 chrome.openNewTab(in: tabs, isPrivate: tabs.isPrivateMode)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.lumaProminent)
             if tabs.isPrivateMode {
                 Button("Leave Private Mode") {
                     tabs.isPrivateMode = false

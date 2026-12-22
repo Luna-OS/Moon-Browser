@@ -134,7 +134,7 @@ struct BookmarksView: View {
             } label: {
                 Label("Edit", systemImage: "pencil")
             }
-            .tint(Color.lumaAccent)
+            .tint(Color.lumaSwipe)
         }
         .contextMenu {
             Button {

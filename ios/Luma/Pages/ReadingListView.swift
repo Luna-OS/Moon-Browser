@@ -78,7 +78,7 @@ struct ReadingListView: View {
             } label: {
                 Label(item.readAt == nil ? "Read" : "Unread", systemImage: item.readAt == nil ? "checkmark" : "circle")
             }
-            .tint(Color.lumaAccent)
+            .tint(Color.lumaSwipe)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {

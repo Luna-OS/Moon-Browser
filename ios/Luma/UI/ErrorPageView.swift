@@ -49,7 +49,7 @@ struct ErrorPageView: View {
                 Label("Retry", systemImage: "arrow.clockwise")
                     .frame(minWidth: 160)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.lumaProminent)
             .controlSize(.large)
             if error.canTryHTTP {
                 Button("Continue with HTTP") {

@@ -6,7 +6,7 @@ import XCTest
 /// `TEST_RUNNER_LUMA_SHOTS`), a picture of each goes into that folder.
 @MainActor
 final class LookTests: XCTestCase {
-    private func show<Page: View>(_ name: String, _ page: Page, tabs: TabManager? = nil, seconds: Double = 0.8) async throws {
+    private func show<Page: View>(_ name: String, _ page: Page, tabs: TabManager? = nil, isDark: Bool = true) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert
@@ -21,12 +21,12 @@ final class LookTests: XCTestCase {
             .environmentObject(DownloadManager.shared)
             .environmentObject(ContentBlocker.shared)
             .environment(\.scenePhase, .active)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(isDark ? .dark : .light)
             .tint(Color.lumaAccent))
-        window.overrideUserInterfaceStyle = .dark
+        window.overrideUserInterfaceStyle = isDark ? .dark : .light
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+        try await Task.sleep(nanoseconds: 800_000_000)
         XCTAssertGreaterThan(window.bounds.width, 100)
         guard let folder = ProcessInfo.processInfo.environment["LUMA_SHOTS"], !folder.isEmpty else { return }
         let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
@@ -41,12 +41,14 @@ final class LookTests: XCTestCase {
         let vault = OtpVault(keys: MemoryOtpKeys(), file: file)
         try await vault.open(reason: "")
         try await show("codes-empty", NavigationStack { TwoFactorPage(vault: vault) })
+        try await vault.open(reason: "")
+        try await show("codes-empty-day", NavigationStack { TwoFactorPage(vault: vault) }, isDark: false)
         // The page locks when it goes.
         try await vault.open(reason: "")
-        let secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
-        try vault.add(["GitHub", "Discord", "Proton", "Bank"].compactMap {
-            Otp.make(issuer: $0, account: "luna@example.com", secret: secret)
-        })
+        let accounts = ["GitHub": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", "Discord": "KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU",
+                        "Proton": "MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK", "Bank": "NBSWY3DPO5XXE3DENBSWY3DPO5XXE3DE"]
+        try vault.add(accounts.compactMap { Otp.make(issuer: $0.key, account: "luna@example.com", secret: $0.value) })
+        XCTAssertEqual(vault.accounts?.count, 4)
         try await show("codes", NavigationStack { TwoFactorPage(vault: vault) })
     }
 
