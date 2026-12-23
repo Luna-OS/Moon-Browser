@@ -292,11 +292,12 @@ const server = createServer((req, res) => {
     return;
   }
   // A light page whose text field is black on black, as on sites with a
-  // half-done dark mode: for dark websites and readable typing.
+  // half-done dark mode, and a dark part with a see-through list: for dark
+  // websites, readable typing and readable lists.
   if (req.url === "/form") {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(
-      '<!doctype html><title>Form</title><body style="background:#fff;color:#000"><p>Sign up</p><input id="f" style="color:#000;background:#000"></body>',
+      '<!doctype html><title>Form</title><body style="background:#fff;color:#000"><p>Sign up</p><input id="f" style="color:#000;background:#000"><div style="background:#141030;color-scheme:dark"><select id="s" style="background:rgba(185,174,251,.07);color:#fbf7f0"><option>Deutschland<option>Frankreich</select></div></body>',
     );
     return;
   }
@@ -1942,7 +1943,7 @@ try {
     },
   );
 
-  await check("dark websites, readable typing and screenshots", async () => {
+  await check("dark websites, readable typing and lists, and screenshots", async () => {
     const page = (code) =>
       app.evaluate(
         ({ webContents }, code) =>
@@ -1965,6 +1966,13 @@ try {
         "important",
       "readable colours in the field",
     );
+    // An open list, which Chromium paints on white: Luma gives it the field's colour.
+    if (process.platform !== "darwin") {
+      const list = "document.getElementById('s')";
+      await page(`${list}.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); 1`);
+      const colour = await page(`getComputedStyle(${list}.options[1]).backgroundColor`);
+      if (colour !== "rgb(32, 27, 62)") throw new Error(`the list is painted ${colour}`);
+    }
     // Dark websites: the light page goes dark, and back.
     await ui.evaluate(() => window.moonUI.command({ type: "forceDark" }));
     await waitFor(
