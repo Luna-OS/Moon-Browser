@@ -15,6 +15,7 @@ import { showPageMenu } from "./context-menu";
 import { axoScript } from "./perplexity/axo";
 import { isPerplexity, PERPLEXITY_CSS } from "./perplexity/theme";
 import { FIELD_CONTRAST_SCRIPT, FIELD_CONTRAST_WORLD } from "./field-contrast";
+import { SELECT_CONTRAST_SCRIPT } from "./select-contrast";
 import { FORCE_DARK_CSS, FORCE_DARK_WORLD, LIGHT_PAGE_SCRIPT } from "./force-dark";
 import { MAX_FAVICON_LENGTH, type SavedTab } from "./profile";
 import { extractScript, parseArticle, READER_WORLD, readerableScript } from "./reader";
@@ -25,6 +26,11 @@ import { youtubeLook } from "./youtube/theme";
 
 const ZOOM_STEPS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
 const GESTURE_WINDOW = 5_000;
+/** Keeps what pages show readable; macOS shows lists in its own menu. */
+const READABLE_SCRIPT =
+  process.platform === "darwin"
+    ? FIELD_CONTRAST_SCRIPT
+    : `${FIELD_CONTRAST_SCRIPT};\n${SELECT_CONTRAST_SCRIPT}`;
 
 export interface TabInit {
   url?: string;
@@ -752,17 +758,18 @@ export class Tab {
       if (!css) return;
       void wc.insertCSS(css, { cssOrigin: "author" }).catch(() => undefined);
     });
-    // Typing is always readable (field-contrast.ts): in the page, and in its
-    // frames once they are there (sign-in and payment forms live in frames).
+    // Typing (field-contrast.ts) and open lists (select-contrast.ts) are always
+    // readable: in the page, and in its frames once they are there (sign-in and
+    // payment forms live in frames).
     wc.on("dom-ready", () => {
       void wc
-        .executeJavaScriptInIsolatedWorld(FIELD_CONTRAST_WORLD, [{ code: FIELD_CONTRAST_SCRIPT }])
+        .executeJavaScriptInIsolatedWorld(FIELD_CONTRAST_WORLD, [{ code: READABLE_SCRIPT }])
         .catch(() => undefined);
     });
     wc.on("did-finish-load", () => {
       for (const frame of wc.mainFrame.framesInSubtree) {
         if (frame === wc.mainFrame) continue;
-        frame.executeJavaScript(FIELD_CONTRAST_SCRIPT).catch(() => undefined);
+        frame.executeJavaScript(READABLE_SCRIPT).catch(() => undefined);
       }
     });
     // Light pages dark (Settings → Appearance): checked once the page has a

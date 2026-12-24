@@ -34,11 +34,18 @@ struct LumaApp: App {
                     await shield.prepare()
                 }
                 .onOpenURL { url in
-                    tabs.open(externalURL: url)
+                    if Otp.isSetupLink(url.absoluteString) {
+                        OtpVault.shared.receive(link: url.absoluteString)
+                    } else {
+                        tabs.open(externalURL: url)
+                    }
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background {
+                        OtpVault.shared.lock()
                         tabs.saveSession()
+                    } else if phase == .active {
+                        SyncService.shared.syncSoon(tabs: tabs)
                     }
                 }
         }

@@ -450,7 +450,8 @@ body {
     border-color: color-mix(in srgb, var(--color-lavender-400) 70%, transparent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-lavender-400) 20%, transparent);
   }
-  select.mb-input option {
+  /* Chromium paints an open list on white unless its entries have a colour. */
+  select option {
     background: var(--mb-solid);
     color: var(--mb-text);
   }

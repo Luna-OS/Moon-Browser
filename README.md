@@ -236,8 +236,8 @@ Installers for **Windows** (`.exe`, x64; runs on ARM64 through Windows' emulatio
 (`.dmg`, for Apple Silicon and for Intel Macs) and **Linux** (`.AppImage`, `.deb`, `.rpm`) are
 published on the [Releases](https://github.com/Luna-OS/Moon-Browser/releases) page.
 **Android** gets an APK there too (`Luma-Android-<version>.apk`, Android 10 or newer). It can become your
-default browser; see [android/README.md](android/README.md). An iPhone and iPad version is in
-[ios/](ios/README.md).
+default browser; see [android/README.md](android/README.md). The **iPhone and iPad** version
+comes through TestFlight; see [ios/README.md](ios/README.md).
 
 - **Windows:** run **Luma Setup** (`luma-<version>-setup-x64.exe`) — in Luma's own look
   (the night sky of the new tab page, cards and switches as in its settings), the moon waxes

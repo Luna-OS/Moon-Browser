@@ -4,42 +4,38 @@ import UIKit
 @MainActor
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
 
     init() {}
+
+    /// A section shows while the search is empty or every word of it starts a word here.
+    private func shows(_ keywords: String) -> Bool {
+        SettingsSearch.matches(query, keywords)
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                SettingsAppearanceSection()
-                SettingsSearchSection()
-                SettingsShieldSection()
-                SettingsPrivacySection()
-                Section {
-                    NavigationLink {
-                        SiteListView()
-                    } label: {
-                        Label("Websites", systemImage: "globe")
-                            .foregroundStyle(Color.lumaText)
-                    }
-                } footer: {
-                    Text("Text size and permissions you set for single sites.")
+                if shows(SettingsSearch.appearance) { SettingsAppearanceSection() }
+                if shows(SettingsSearch.search) { SettingsSearchSection() }
+                if shows(SettingsSearch.shield) { SettingsShieldSection() }
+                if shows(SettingsSearch.privacy) { SettingsPrivacySection() }
+                if shows(SettingsSearch.websites) { websites }
+                if shows(SettingsSearch.passwords) { passwords }
+                if shows(SettingsSearch.codes) { codes }
+                if shows(SettingsSearch.sync) { sync }
+                if shows(SettingsSearch.tabs) { SettingsTabsSection() }
+                if shows(SettingsSearch.defaultBrowser) { SettingsDefaultBrowserSection() }
+                if shows(SettingsSearch.about) { SettingsAboutSection() }
+                if !SettingsSearch.all.contains(where: { shows($0) }) {
+                    Text("No setting found for “\(query)”.")
+                        .foregroundStyle(Color.lumaTextMuted)
+                        .listRowBackground(Color.lumaSolid)
                 }
-                Section {
-                    NavigationLink {
-                        PasswordsView()
-                    } label: {
-                        Label("Passwords", systemImage: "key")
-                            .foregroundStyle(Color.lumaText)
-                    }
-                } footer: {
-                    Text("Logins Luma saved in your keychain and fills in for you.")
-                }
-                SettingsTabsSection()
-                SettingsDefaultBrowserSection()
-                SettingsAboutSection()
             }
             .pagesListBackground()
             .pagesNavigation(title: "Settings")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search settings"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
@@ -49,6 +45,59 @@ struct SettingsView: View {
             }
         }
         .tint(Color.lumaAccent)
+    }
+
+    private func page<Destination: View>(_ title: String, _ image: String, footer: String,
+                                         @ViewBuilder destination: @escaping () -> Destination) -> some View {
+        Section {
+            NavigationLink(destination: destination) {
+                Label(title, systemImage: image)
+                    .foregroundStyle(Color.lumaText)
+            }
+        } footer: {
+            Text(footer)
+        }
+        .listRowBackground(Color.lumaSolid)
+    }
+
+    private var websites: some View {
+        page("Websites", "globe", footer: "Text size and permissions you set for single sites.") { SiteListView() }
+    }
+
+    private var passwords: some View {
+        page("Passwords", "key", footer: "Logins Luma saved in your keychain and fills in for you.") { PasswordsView() }
+    }
+
+    private var codes: some View {
+        page("Two-Factor Codes", "lock.shield",
+             footer: "The codes of your authenticator app, encrypted on this device and filled in for you.") { TwoFactorPage() }
+    }
+
+    private var sync: some View {
+        page("Sync", "arrow.triangle.2.circlepath",
+             footer: "Bookmarks, reading list and tabs, exchanged with Luma on your computer over your own Wi-Fi.") { SyncView() }
+    }
+}
+
+/// What each section of the settings is found by.
+enum SettingsSearch {
+    static let appearance = "Appearance theme dark light night day automatic address bar bottom top colour color"
+    static let search = "Search engine custom bangs suggestions Google DuckDuckGo Startpage Ecosia Bing Brave"
+    static let shield = "Luma Shield block ads trackers adblock cookie banners annoyances exceptions filter lists update rules"
+    static let privacy = "Privacy HTTPS first secure tracking parameters links Global Privacy Control pop-ups popups clear browsing data history cookies site data closes"
+    static let websites = "Websites sites text size zoom permissions camera microphone location"
+    static let passwords = "Passwords logins keychain autofill fill save import Chrome Face ID"
+    static let codes = "Two-Factor Codes 2FA two factor authenticator one-time QR code Google Proton backup import passphrase Face ID"
+    static let sync = "Sync computer desktop PC Mac Windows pair pairing QR code bookmarks reading list tabs Wi-Fi"
+    static let tabs = "Tabs restore launch start shortcuts new tab page desktop sites iPad"
+    static let defaultBrowser = "Default browser open links apps"
+    static let about = "About version license source code GitHub GPL"
+    static let all = [appearance, search, shield, privacy, websites, passwords, codes, sync, tabs, defaultBrowser, about]
+
+    static func matches(_ query: String, _ keywords: String) -> Bool {
+        let words = CoreStorage.fold(keywords).split { !$0.isLetter && !$0.isNumber }
+        return CoreStorage.fold(query).split { !$0.isLetter && !$0.isNumber }
+            .allSatisfy { part in words.contains { $0.hasPrefix(part) } }
     }
 }
 

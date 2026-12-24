@@ -232,7 +232,8 @@ Two-factor secrets and Luma's own passkeys (macOS, Linux) are in a vault of thei
 passphrase that is stored nowhere, the key store's seal on top. It locks after five minutes
 without use, and with the screen. Web pages only ever get the one code they ask for, and only on
 the site the account belongs to. On Android the secrets are under a Keystore key that needs the
-fingerprint, face or screen lock. Private windows use an
+fingerprint, face or screen lock; on the iPhone and iPad under a keychain key that needs Face ID,
+Touch ID or the passcode and never leaves the device. Private windows use an
 in-memory session that is wiped when the last private window closes. Optionally, cookies and
 site data are deleted whenever Luma closes.
 

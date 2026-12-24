@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 @MainActor
 struct BookmarksView: View {
@@ -9,6 +10,8 @@ struct BookmarksView: View {
     @State private var query: String = ""
     @State private var editMode: EditMode = .inactive
     @State private var editing: Bookmark?
+    @State private var showsImporter = false
+    @State private var notice: String?
 
     private let onOpen: (URL) -> Void
 
@@ -26,6 +29,14 @@ struct BookmarksView: View {
                     prompt: Text("Search bookmarks")
                 )
                 .toolbar { toolbarContent }
+                .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.html]) { result in
+                    if case .success(let url) = result {
+                        Task { await importBookmarks(from: url) }
+                    }
+                }
+                .alert(notice ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+                    Button("OK", role: .cancel) {}
+                }
                 .sheet(item: $editing) { bookmark in
                     BookmarkEditor(bookmark: bookmark) { updated in
                         store.update(updated)
@@ -123,7 +134,7 @@ struct BookmarksView: View {
             } label: {
                 Label("Edit", systemImage: "pencil")
             }
-            .tint(Color.lumaAccent)
+            .tint(Color.lumaSwipe)
         }
         .contextMenu {
             Button {
@@ -160,6 +171,18 @@ struct BookmarksView: View {
                 }
             }
         }
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button {
+                    showsImporter = true
+                } label: {
+                    Label("Import Bookmarks (HTML)", systemImage: "square.and.arrow.down")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .accessibilityLabel("More")
+        }
         ToolbarItem(placement: .confirmationAction) {
             Button("Done") {
                 dismiss()
@@ -168,6 +191,18 @@ struct BookmarksView: View {
     }
 
     // MARK: Actions
+
+    /// The bookmark file every browser exports.
+    private func importBookmarks(from url: URL) async {
+        guard let html = await PickedFile.readText(url) else {
+            notice = "The file couldn't be read."
+            return
+        }
+        let found = ChromeImport.bookmarks(html)
+        let count = store.add(found.map { (title: $0.title, url: $0.url) })
+        notice = found.isEmpty ? "There are no bookmarks in this file."
+            : count == 0 ? "These bookmarks are already here." : "\(count) bookmarks imported."
+    }
 
     private func activate(_ bookmark: Bookmark) {
         if isEditing {

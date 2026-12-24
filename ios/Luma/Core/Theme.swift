@@ -46,6 +46,10 @@ extension Color {
     static let lumaBorderStrong = dynamicColor(
         dark: UIColor(hex: 0xB9AEFB, alpha: 0.36), light: UIColor(hex: 0x3B2E6B, alpha: 0.32))
     static let lumaAccent = dynamicColor(dark: UIColor(hex: 0xD6CFFD), light: UIColor(hex: 0x5B4BC4))
+    /// Text on the accent (or danger) colour, which is light at night.
+    static let lumaOnAccent = dynamicColor(dark: UIColor(hex: 0x0B0920), light: UIColor(hex: 0xFFFFFF))
+    /// Behind the white symbols of swipe actions.
+    static let lumaSwipe = Color(UIColor(hex: 0x5B4BC4))
     static let lumaSolid = dynamicColor(dark: UIColor(hex: 0x141030), light: UIColor(hex: 0xFFFFFF))
     static let lumaPopover = dynamicColor(dark: UIColor(hex: 0x181338), light: UIColor(hex: 0xFFFFFF))
     static let lumaInset = dynamicColor(
@@ -115,4 +119,33 @@ extension View {
     func lumaGlass(cornerRadius: CGFloat = 20) -> some View {
         modifier(LumaGlass(cornerRadius: cornerRadius))
     }
+}
+
+/// The page's main button. The system's own writes white on the accent
+/// colour, which can't be read on Luma's lavender.
+struct LumaProminentButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
+
+    /// As round as the system's buttons beside it: capsules since iOS 26.
+    private var radius: CGFloat {
+        if #available(iOS 26, *) { return 100 }
+        return 12
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .fontWeight(.semibold)
+            .foregroundStyle(Color.lumaOnAccent)
+            .padding(.horizontal, controlSize == .large ? 20 : 16)
+            .padding(.vertical, controlSize == .large ? 14 : 9)
+            .background(configuration.role == .destructive ? Color.lumaDanger : Color.lumaAccent,
+                        in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
+            .contentShape(Rectangle())
+    }
+}
+
+extension ButtonStyle where Self == LumaProminentButtonStyle {
+    static var lumaProminent: LumaProminentButtonStyle { LumaProminentButtonStyle() }
 }

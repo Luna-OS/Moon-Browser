@@ -24,6 +24,11 @@ final class PasswordAgent: NSObject, WKScriptMessageHandler {
         owners.setObject(tab, forKey: webView)
     }
 
+    /// The tab a web view belongs to.
+    func tab(for webView: WKWebView) -> Tab? {
+        owners.object(forKey: webView)
+    }
+
     /// Adds the script to a web view's scripts (again after they were all removed).
     static func installScript(in controller: WKUserContentController) {
         controller.addUserScript(WKUserScript(source: pageScript,

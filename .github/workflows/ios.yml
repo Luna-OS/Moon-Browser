@@ -9,19 +9,32 @@ on:
   pull_request:
     paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Mac to build on (Intel when Apple-silicon runners are short)"
+        type: choice
+        options: [macos-latest, macos-15-intel]
+        default: macos-latest
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v5
+      # App Store Connect only takes apps made with the newest iOS SDK, and not
+      # every runner has that Xcode selected.
+      - name: Select the newest Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
       - name: Generate the Xcode project
         run: |
           brew install xcodegen
@@ -43,9 +56,19 @@ jobs:
                       best = (version, phones[0]["udid"])
           print(best[1])
           ')"
+          mkdir -p "$RUNNER_TEMP/shots"
+          TEST_RUNNER_LUMA_SHOTS="$RUNNER_TEMP/shots" \
           xcodebuild test -project Luma.xcodeproj -scheme Luma \
             -destination "platform=iOS Simulator,id=$udid" \
             CODE_SIGNING_ALLOWED=NO -quiet
+      # What the pages look like (LumaTests/LookTests.swift).
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: luma-ios-pictures
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Build for iPhone and iPad (device, unsigned)
         run: |
           set -o pipefail

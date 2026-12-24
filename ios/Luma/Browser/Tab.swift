@@ -35,6 +35,9 @@ final class Tab: NSObject, ObservableObject, Identifiable {
     /// The tab group it is in (see `TabManager.groups`); set by `TabManager`.
     @Published var groupID: UUID?
 
+    /// The workspace it is in (see `TabManager.workspaces`); set by `TabManager`.
+    var workspaceID = Workspace.mainID
+
     /// Set by `TabManager`; used for popups and "open in new tab".
     weak var manager: TabManager?
 
@@ -235,6 +238,18 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         return ReaderArticle.parse(result, url: current)
     }
 
+    /// What the page says it is about, for the reading list.
+    func pageExcerpt() async -> String {
+        guard let wv = webViewStorage, wv.url != nil, loadError == nil else { return "" }
+        let text = await evaluate("""
+        (() => {
+          const m = document.querySelector('meta[name="description"], meta[property="og:description"]');
+          return ((m && m.getAttribute('content')) || '').trim().slice(0, 400);
+        })()
+        """, in: wv)
+        return text as? String ?? ""
+    }
+
     // MARK: - Translation
 
     /// The page's text pieces to translate (remembered on the page, by position).
@@ -350,6 +365,7 @@ final class Tab: NSObject, ObservableObject, Identifiable {
             wv.uiDelegate = nil
             wv.scrollView.refreshControl = nil
             wv.removeFromSuperview()
+            OtpAgent.shared.forget(wv)
         }
         webViewStorage = nil
         pendingRestoreURL = nil
@@ -426,8 +442,9 @@ final class Tab: NSObject, ObservableObject, Identifiable {
             configuration.preferences.isElementFullscreenEnabled = true
             configuration.preferences.javaScriptCanOpenWindowsAutomatically = !settings.blockPopups
             configuration.defaultWebpagePreferences.preferredContentMode = isDesktopSite ? .desktop : .mobile
-            // Saving and filling in passwords (popups share their opener's handler).
+            // Saving and filling in passwords and codes (popups share their opener's handler).
             PasswordAgent.installHandler(in: configuration.userContentController)
+            OtpAgent.installHandler(in: configuration.userContentController)
         }
         adoptedConfiguration = nil
 
@@ -541,7 +558,10 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         if let source = PageScripts.locationBlock(sites: blocked) {
             controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
+        controller.addUserScript(WKUserScript(source: PageScripts.fieldContrast, injectionTime: .atDocumentStart,
+                                              forMainFrameOnly: false, in: .defaultClient))
         PasswordAgent.installScript(in: controller)
+        if !isPrivate { OtpAgent.installScript(in: controller) }
     }
 
     /// Luma Shield: rule lists are attached per tab and dropped while the main frame is on an allowlisted site.
@@ -757,7 +777,7 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         if url == nil, let wv = webViewStorage, wv.backForwardList.currentItem == nil,
            sharesContentController, let manager, manager.isPopupTab(self) {
             // A popup that only existed to start a download.
-            manager.close(self)
+            manager.close(self, remember: false)
         }
     }
 
@@ -802,6 +822,16 @@ extension Tab: WKNavigationDelegate {
         let scheme = (target.scheme ?? "").lowercased()
         let userInitiated = navigationAction.navigationType == .linkActivated
         let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? false
+
+        // A site's two-factor setup link: Luma can keep it (after a tap, not in private tabs).
+        if !isPrivate, Otp.isSetupLink(target.absoluteString), !Otp.importText(target.absoluteString).accounts.isEmpty,
+           let page = webView.url, page.scheme?.lowercased() == "https", let host = page.host {
+            decisionHandler(.cancel, preferences)
+            if userInitiated {
+                OtpAgent.shared.offerSetup(target.absoluteString, host: host, tab: self, webView: webView, link: target)
+            }
+            return
+        }
 
         // tel:, mailto:, itms-apps:, other apps … only after a tap, never silently from a script.
         if !Tab.webSchemes.contains(scheme) && scheme != "javascript" {
@@ -935,7 +965,8 @@ extension Tab: WKUIDelegate {
     }
 
     func webViewDidClose(_ webView: WKWebView) {
-        manager?.close(self)
+        // The page closed itself (a sign-in window, say): nothing to bring back.
+        manager?.close(self, remember: false)
     }
 
     func webView(_ webView: WKWebView,
@@ -1043,6 +1074,12 @@ extension Tab: WKUIDelegate {
                                     image: UIImage(systemName: "moon.stars")) { _ in
                 self?.manager?.newTab(url: link, isPrivate: true, select: !fromPrivate)
             })
+            if !fromPrivate {
+                actions.append(UIAction(title: "Add to Reading List", image: UIImage(systemName: "text.badge.plus")) { _ in
+                    ReadingStore.shared.add(url: link.absoluteString, title: "")
+                    ChromeHaptics.success()
+                })
+            }
             actions.append(UIAction(title: "Copy Link", image: UIImage(systemName: "doc.on.doc")) { _ in
                 UIPasteboard.general.url = link
             })

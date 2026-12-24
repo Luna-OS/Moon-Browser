@@ -174,3 +174,20 @@ struct TabGroup: Identifiable, Codable, Hashable {
         return trimmed.isEmpty ? "\(color.name) group" : trimmed
     }
 }
+
+/// A workspace: a set of tabs of its own (as on the computer and on Android).
+/// There are none until a second one is made; the first one's id is "".
+struct Workspace: Identifiable, Codable, Hashable {
+    static let mainID = ""
+
+    var id: String
+    var name: String
+    var color: TabGroupColor
+}
+
+/// A tab closed lately, to open again.
+struct ClosedTab: Identifiable, Hashable {
+    let id = UUID()
+    var url: URL
+    var title: String
+}

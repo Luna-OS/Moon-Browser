@@ -3,7 +3,7 @@ import UIKit
 
 /// The sheets the browser chrome can present (Area D pages + the share sheet).
 enum ChromeSheet: String, Identifiable {
-    case bookmarks, history, downloads, settings, share, site, reader
+    case bookmarks, reading, history, downloads, codes, settings, share, site, reader
     var id: String { rawValue }
 }
 
@@ -115,6 +115,17 @@ final class BrowserChromeModel: ObservableObject {
     func translate(tab: Tab) {
         isEditingAddress = false
         translateRequest += 1
+    }
+
+    // MARK: Reading list
+
+    func addToReadingList(tab: Tab) {
+        guard let url = tab.url?.absoluteString else { return }
+        let title = tab.displayTitle
+        ChromeHaptics.success()
+        Task { @MainActor in
+            ReadingStore.shared.add(url: url, title: title, excerpt: await tab.pageExcerpt())
+        }
     }
 
     // MARK: Sheets

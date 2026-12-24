@@ -8,6 +8,9 @@ final class BookmarkStore: ObservableObject {
 
     @Published private(set) var bookmarks: [Bookmark] = []
 
+    /// Told of every address removed by hand (sync remembers it).
+    var onRemoved: ((String) -> Void)?
+
     private let fileURL: URL?
 
     /// `fileURL` nil keeps everything in memory (tests, previews).
@@ -33,8 +36,9 @@ final class BookmarkStore: ObservableObject {
     @discardableResult
     func toggle(title: String, url: String) -> Bool {
         if let existing = index(of: url) {
-            bookmarks.remove(at: existing)
+            let removed = bookmarks.remove(at: existing)
             save()
+            onRemoved?(removed.url)
             return false
         }
         add(title: title, url: url)
@@ -47,21 +51,28 @@ final class BookmarkStore: ObservableObject {
         changed.url = bookmark.url.trimmingCharacters(in: .whitespacesAndNewlines)
         if changed.url.isEmpty { changed.url = bookmarks[i].url }
         changed.title = Self.cleanTitle(bookmark.title, url: changed.url)
+        let old = bookmarks[i].url
+        // For sync, another address is another bookmark.
+        if changed.url != old { changed.addedAt = Date() }
         bookmarks[i] = changed
         save()
+        if changed.url != old { onRemoved?(old) }
     }
 
     func remove(id: UUID) {
         guard let i = bookmarks.firstIndex(where: { $0.id == id }) else { return }
-        bookmarks.remove(at: i)
+        let removed = bookmarks.remove(at: i)
         save()
+        onRemoved?(removed.url)
     }
 
     func remove(atOffsets offsets: IndexSet) {
         let valid = offsets.filter { $0 >= 0 && $0 < bookmarks.count }
         guard !valid.isEmpty else { return }
+        let removed = valid.map { bookmarks[$0].url }
         for i in valid.sorted(by: >) { bookmarks.remove(at: i) }
         save()
+        for url in removed { onRemoved?(url) }
     }
 
     func move(fromOffsets: IndexSet, toOffset: Int) {
@@ -73,6 +84,36 @@ final class BookmarkStore: ObservableObject {
         var result = bookmarks
         for i in valid.reversed() { result.remove(at: i) }
         result.insert(contentsOf: moving, at: target - before)
+        bookmarks = result
+        save()
+    }
+
+    /// Adds many at once (an import), without those already there. Returns how many were new.
+    @discardableResult
+    func add(_ links: [(title: String, url: String)]) -> Int {
+        var known = Set(bookmarks.map { Self.key($0.url) })
+        let fresh = links.filter { !$0.url.isEmpty && known.insert(Self.key($0.url)).inserted }
+        guard !fresh.isEmpty else { return 0 }
+        bookmarks += fresh.map { Bookmark(title: Self.cleanTitle($0.title, url: $0.url), url: $0.url) }
+        save()
+        return fresh.count
+    }
+
+    /// The list as sync merged it. The order here stays; new ones come at the end.
+    func replaceAll(_ list: [Bookmark]) {
+        let merged = Dictionary(list.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+        var result = bookmarks.compactMap { mine -> Bookmark? in
+            guard let theirs = merged[mine.url] else { return nil }
+            var changed = mine
+            changed.title = Self.cleanTitle(theirs.title, url: mine.url)
+            changed.addedAt = theirs.addedAt
+            return changed
+        }
+        let known = Set(result.map(\.url))
+        result += list.filter { !known.contains($0.url) }.map {
+            Bookmark(id: $0.id, title: Self.cleanTitle($0.title, url: $0.url), url: $0.url, addedAt: $0.addedAt)
+        }
+        guard result != bookmarks else { return }
         bookmarks = result
         save()
     }
