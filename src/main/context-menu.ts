@@ -11,6 +11,9 @@ import {
 } from "electron";
 import { searchUrl } from "@shared/engines";
 import { isInternalUrl } from "@shared/internal";
+import { stripTrackingParams } from "@shared/security";
+import { textFragmentUrl } from "@shared/text-fragment";
+import { PICKER_WORLD } from "./hide-element";
 import { asIs } from "./i18n";
 import type { Tab } from "./tab";
 
@@ -18,6 +21,43 @@ const trimmed = (text: string, max = 32) => {
   const t = text.replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 };
+
+/**
+ * The selection as whole words: a link to a passage finds nothing that
+ * starts or ends inside a word.
+ */
+const WHOLE_WORDS = `(() => {
+  const selection = getSelection();
+  if (!selection || !selection.rangeCount) return "";
+  const range = selection.getRangeAt(0);
+  const word = /[\\p{L}\\p{N}\\p{M}_]/u;
+  const text = selection.toString();
+  let before = "";
+  let after = "";
+  const start = range.startContainer;
+  const end = range.endContainer;
+  if (start.nodeType === 3 && word.test(text[0] || "")) {
+    let i = range.startOffset;
+    while (i > 0 && before.length < 50 && word.test(start.data[i - 1])) before = start.data[--i] + before;
+  }
+  if (end.nodeType === 3 && word.test(text[text.length - 1] || "")) {
+    let i = range.endOffset;
+    while (i < end.length && after.length < 50 && word.test(end.data[i])) after += end.data[i++];
+  }
+  return before + text + after;
+})()`;
+
+async function copyPassageLink(tab: Tab, selection: string): Promise<void> {
+  const wc = tab.wc;
+  if (!wc) return;
+  const url = stripTrackingParams(tab.url) ?? tab.url;
+  const words: unknown = await wc
+    .executeJavaScriptInIsolatedWorld(PICKER_WORLD, [{ code: WHOLE_WORDS }])
+    .catch(() => "");
+  const text = typeof words === "string" && words.trim() ? words : selection;
+  await clipboard.writeText(textFragmentUrl(url, text.slice(0, 20_000)));
+  tab.window.notify("Link copied.");
+}
 
 export function showPageMenu(tab: Tab, params: ContextMenuParams): void {
   const wc = tab.wc;
@@ -34,6 +74,7 @@ export function showPageMenu(tab: Tab, params: ContextMenuParams): void {
   const link = params.linkURL && /^(https?|file|moon):/i.test(params.linkURL) ? params.linkURL : "";
   if (link) {
     const web = !isInternalUrl(link);
+    const cleanLink = stripTrackingParams(link);
     section([
       {
         label: "Open link in new tab",
@@ -51,6 +92,11 @@ export function showPageMenu(tab: Tab, params: ContextMenuParams): void {
       },
       { label: "Save link as…", visible: web, click: () => wc.downloadURL(link) },
       { label: "Copy link address", click: () => void clipboard.writeText(link) },
+      {
+        label: "Copy link without tracking",
+        visible: cleanLink !== null,
+        click: () => void clipboard.writeText(cleanLink ?? link),
+      },
     ]);
   }
 
@@ -130,6 +176,11 @@ export function showPageMenu(tab: Tab, params: ContextMenuParams): void {
         label: `Search ${engine.name} for “${trimmed(text)}”`,
         click: () => win.openTab({ url: searchUrl(engine, text), openerId: tab.id }),
       },
+      {
+        label: "Copy link to this passage",
+        visible: /^https?:/.test(tab.url) && params.frame === wc.mainFrame,
+        click: () => void copyPassageLink(tab, text),
+      },
     ]);
   }
 
@@ -146,11 +197,25 @@ export function showPageMenu(tab: Tab, params: ContextMenuParams): void {
         visible: /^https?:/.test(tab.url),
         click: () => wc.downloadURL(tab.url),
       },
+      {
+        label: "Save as PDF",
+        visible: /^https?:/.test(tab.url),
+        click: () => void browser.savePdf(tab),
+      },
       { label: "Print…", click: () => wc.print() },
       {
         label: "View page source",
         visible: /^https?:/.test(tab.url),
         click: () => win.openTab({ url: `view-source:${tab.url}`, openerId: tab.id }),
+      },
+    ]);
+  }
+
+  if (/^https?:/.test(tab.url) && !params.isEditable && !params.selectionText.trim()) {
+    section([
+      {
+        label: "Hide this part of the page…",
+        click: () => void browser.hideElement(tab, { x: params.x, y: params.y }),
       },
     ]);
   }

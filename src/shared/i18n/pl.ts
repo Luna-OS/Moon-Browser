@@ -929,4 +929,35 @@ export default `
 926|Te klawisze nie mogą być skrótem.
 927|Kliknij klawisze, a potem naciśnij ⌘, ⌥ lub ⌃ razem z innym klawiszem. Esc anuluje.
 928|Kliknij klawisze, a potem naciśnij Ctrl lub Alt razem z innym klawiszem. Esc anuluje.
+929|Większy
+930|Mniejszy
+931|Odtwórz
+932|Wybierz, co ukryć
+933|Tej części strony nie można ukryć.
+934|Ukryto w tej witrynie. Luma Shield pokaże to ponownie.
+935|Ukryj tę część strony…
+936|Ukryj część tej strony
+937|1 część tej witryny jest ukryta
+938|Ukryte części tej witryny: {0}
+939|Pokaż ponownie
+940|Zapisano jako PDF w pobranych plikach.
+941|Nie udało się zapisać strony jako PDF.
+942|Zapisz jako PDF
+943|Kopiuj link bez śledzenia
+944|Kopiuj link do tego fragmentu
+945|Skopiowano link.
+946|Skopiowano adres.
+947|Kopiuj adres strony
+948|Kod QR tej strony
+949|Adres jest za długi na kod QR.
+950|Skieruj na niego aparat telefonu, aby otworzyć tam stronę.
+951|Odtwarzane w kartach
+952|Nic nie jest odtwarzane.
+953|Dodane zakładki: {0}.
+954|Zapisano zakładki. Każda przeglądarka otworzy ten plik.
+955|Importuj zakładki
+956|Eksportuj zakładki
+957|Plik zakładek (HTML)
+958|To nie jest plik zakładek.
+959|Ten plik jest za duży
 `;

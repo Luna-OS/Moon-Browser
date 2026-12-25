@@ -929,4 +929,35 @@ export default `
 926|Diese Tasten gehen nicht als Tastenkürzel.
 927|Klick auf die Tasten und drück dann ⌘, ⌥ oder ⌃ zusammen mit einer anderen Taste. Esc bricht ab.
 928|Klick auf die Tasten und drück dann Strg oder Alt zusammen mit einer anderen Taste. Esc bricht ab.
+929|Größer
+930|Kleiner
+931|Abspielen
+932|Wähle aus, was weg soll
+933|Dieser Teil der Seite lässt sich nicht ausblenden.
+934|Auf dieser Website ausgeblendet. Luma Shield zeigt es wieder.
+935|Diesen Teil der Seite ausblenden …
+936|Teil dieser Seite ausblenden
+937|1 Teil dieser Website ist ausgeblendet
+938|{0} Teile dieser Website sind ausgeblendet
+939|Wieder zeigen
+940|Als PDF in deinen Downloads gespeichert.
+941|Die Seite konnte nicht als PDF gespeichert werden.
+942|Als PDF speichern
+943|Link ohne Tracking kopieren
+944|Link zu dieser Textstelle kopieren
+945|Link kopiert.
+946|Adresse kopiert.
+947|Adresse der Seite kopieren
+948|QR-Code für diese Seite
+949|Die Adresse ist zu lang für einen QR-Code.
+950|Halte die Handykamera darauf, um die Seite dort zu öffnen.
+951|Läuft in deinen Tabs
+952|Gerade läuft nichts.
+953|{0} Lesezeichen hinzugefügt.
+954|Lesezeichen gespeichert. Jeder Browser kann diese Datei öffnen.
+955|Lesezeichen importieren
+956|Lesezeichen exportieren
+957|Lesezeichen-Datei (HTML)
+958|Das ist keine Lesezeichen-Datei.
+959|Diese Datei ist zu groß
 `;

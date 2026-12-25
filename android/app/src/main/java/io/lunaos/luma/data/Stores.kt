@@ -2,6 +2,7 @@ package io.lunaos.luma.data
 
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import io.lunaos.luma.core.HideElement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -262,6 +263,39 @@ class ReadingStore(file: File?, cipher: StoreCipher? = null) : JsonListStore<Rea
     }
 
     fun contains(url: String) = items.any { it.url == url }
+}
+
+/** A part of a website hidden by hand (core/HideElement.kt). */
+@Serializable
+data class HiddenPart(val site: String, val selector: String)
+
+/** What is hidden on each site; from private tabs only until they are closed. */
+class HiddenPartStore(file: File?, cipher: StoreCipher? = null) : JsonListStore<HiddenPart>(file, HiddenPart.serializer(), cipher) {
+    private val fromPrivate: SnapshotStateList<HiddenPart> = mutableStateListOf()
+
+    fun on(site: String, private: Boolean): List<String> =
+        (if (private) items + fromPrivate else items).filter { it.site == site }.mapNotNull { HideElement.safeSelector(it.selector) }
+
+    /** False when the selector can't be used. */
+    fun add(site: String, selector: String?, private: Boolean): Boolean {
+        val part = HiddenPart(site, HideElement.safeSelector(selector) ?: return false)
+        if (part in items || (private && part in fromPrivate)) return true
+        if (private) {
+            fromPrivate.add(part)
+        } else {
+            items.add(part)
+            while (items.size > 5000) items.removeAt(0)
+            changed()
+        }
+        return true
+    }
+
+    fun clear(site: String, private: Boolean) {
+        if (private) fromPrivate.removeAll { it.site == site }
+        if (items.removeAll { it.site == site }) changed()
+    }
+
+    fun forgetPrivate() = fromPrivate.clear()
 }
 
 /** A bookmark or reading list entry removed here, for sync (it doesn't come back). */

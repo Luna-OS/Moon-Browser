@@ -1,4 +1,4 @@
-import { renameSync } from "node:fs";
+import { readFileSync, renameSync } from "node:fs";
 import { rename } from "node:fs/promises";
 
 /**
@@ -29,6 +29,27 @@ export async function replaceFile(tmp: string, target: string): Promise<void> {
   return rename(tmp, target);
 }
 
+/** Holds everything up for `ms`: only for the moments nothing else could go on. */
+const pause = (ms: number): void => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+};
+
+/**
+ * Reads a file at start-up, when Luma would go on without it: one held open
+ * for a moment is waited for, up to two seconds.
+ */
+export function readFileSettledSync(file: string): Buffer {
+  for (const wait of [...WAITS_SYNC, 300, 500, 700]) {
+    try {
+      return readFileSync(file);
+    } catch (err) {
+      if (!heldOpen(err)) throw err;
+    }
+    pause(wait);
+  }
+  return readFileSync(file);
+}
+
 export function replaceFileSync(tmp: string, target: string): void {
   for (const wait of WAITS_SYNC) {
     try {
@@ -36,7 +57,7 @@ export function replaceFileSync(tmp: string, target: string): void {
     } catch (err) {
       if (!heldOpen(err)) throw err;
     }
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
+    pause(wait);
   }
   renameSync(tmp, target);
 }

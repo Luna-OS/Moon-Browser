@@ -41,6 +41,47 @@ describe("a JSON store", () => {
   });
 });
 
+describe("a store whose file can't be read", () => {
+  const parse = (raw: unknown) => (Array.isArray(raw) ? (raw as string[]) : []);
+  const dir = () => mkdtempSync(join(tmpdir(), "moon-damaged-"));
+  const asideIn = (folder: string) => readdirSync(folder).filter((f) => f.includes(".unreadable-"));
+
+  it("keeps a copy of a damaged file before writing over it", () => {
+    const file = join(dir(), "downloads.json");
+    writeFileSync(file, '["https://half.exam');
+    const store = JsonStore.load(file, parse);
+    expect(store.get()).toEqual([]);
+    store.set(["https://new.example"]);
+    store.flush();
+    const [aside] = asideIn(dirname(file));
+    expect(readFileSync(join(dirname(file), aside), "utf8")).toBe('["https://half.exam');
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(["https://new.example"]);
+    // Only once: the file is Luma's again.
+    store.set([]);
+    store.flush();
+    expect(asideIn(dirname(file))).toHaveLength(1);
+  });
+
+  it("goes on with the spare copy of the last start", () => {
+    const file = join(dir(), "bookmarks.json");
+    writeFileSync(file, JSON.stringify(["https://kept.example"]));
+    JsonStore.load(file, parse, { spare: true });
+    expect(existsSync(`${file}.bak`)).toBe(true);
+    writeFileSync(file, "\0\0\0\0"); // what a power cut leaves behind
+    const store = JsonStore.load(file, parse, { spare: true });
+    expect(store.get()).toEqual(["https://kept.example"]);
+    store.flush();
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(["https://kept.example"]);
+  });
+
+  it("makes no spare copy where nobody asked for one", () => {
+    const file = join(dir(), "history.json");
+    writeFileSync(file, "[]");
+    JsonStore.load(file, parse);
+    expect(readdirSync(dirname(file))).toEqual(["history.json"]);
+  });
+});
+
 describe("a sealed store", () => {
   /** A stand-in for the keyring: AES-GCM with a key of its own. */
   const cipher = (key = randomBytes(32)): StoreCipher => ({
@@ -94,8 +135,52 @@ describe("a sealed store", () => {
     const other = JsonStore.load(file, parse);
     other.seal(cipher()); // a new keyring: can't open it
     expect(other.get()).toEqual([]);
-    const aside = readdirSync(dirname(file)).filter((f) => f.includes(".unreadable-"));
-    expect(aside).toHaveLength(1);
+    const aside = () => readdirSync(dirname(file)).filter((f) => f.includes(".unreadable-"));
+    // Nothing is touched while there is nothing new to save…
+    other.flush();
+    expect(aside()).toHaveLength(0);
+    // …and a copy is kept once there is.
+    other.set(["https://new.example"]);
+    other.flush();
+    expect(aside()).toHaveLength(1);
+  });
+
+  it("takes the spare copy with it when it encrypts", () => {
+    const file = join(dir(), "bookmarks.json");
+    const key = cipher();
+    writeFileSync(file, JSON.stringify(["https://kept.example"]));
+    const first = JsonStore.load(file, parse, { spare: true });
+    first.seal(key);
+    first.flush();
+    // Nothing is left that anyone could read.
+    expect(readdirSync(dirname(file))).toEqual(["bookmarks.json.enc"]);
+    const second = JsonStore.load(file, parse, { spare: true });
+    second.seal(key);
+    writeFileSync(`${file}.enc`, "damaged");
+    const third = JsonStore.load(file, parse, { spare: true });
+    third.seal(key);
+    expect(third.get()).toEqual(["https://kept.example"]);
+    for (const name of readdirSync(dirname(file)))
+      expect(readFileSync(join(dirname(file), name)).toString("latin1")).not.toContain("kept.ex");
+  });
+
+  it("changes nothing while the keyring says no", () => {
+    const file = join(dir(), "bookmarks.json");
+    const key = cipher();
+    const first = JsonStore.load(file, parse);
+    first.seal(key);
+    first.set(["https://kept.example"]);
+    first.flush();
+    const no = () => {
+      throw new Error("denied");
+    };
+    const denied = JsonStore.load(file, parse);
+    denied.seal({ encrypt: no, decrypt: no });
+    denied.set(["https://lost.example"]);
+    denied.flush();
+    const again = JsonStore.load(file, parse);
+    again.seal(key);
+    expect(again.get()).toEqual(["https://kept.example"]);
   });
 
   it("stays plain where the system has no keyring", () => {

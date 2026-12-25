@@ -929,4 +929,35 @@ export default `
 926|Deze toetsen kunnen geen sneltoets zijn.
 927|Klik op de toetsen en druk dan op ⌘, ⌥ of ⌃ samen met een andere toets. Esc annuleert.
 928|Klik op de toetsen en druk dan op Ctrl of Alt samen met een andere toets. Esc annuleert.
+929|Groter
+930|Kleiner
+931|Afspelen
+932|Kies wat je wilt verbergen
+933|Dit deel van de pagina kan niet worden verborgen.
+934|Verborgen op deze site. Luma Shield toont het weer.
+935|Dit deel van de pagina verbergen…
+936|Een deel van deze pagina verbergen
+937|1 deel van deze site is verborgen
+938|{0} delen van deze site zijn verborgen
+939|Weer tonen
+940|Als pdf opgeslagen in je downloads.
+941|De pagina kon niet als pdf worden opgeslagen.
+942|Opslaan als pdf
+943|Link zonder tracking kopiëren
+944|Link naar deze passage kopiëren
+945|Link gekopieerd.
+946|Adres gekopieerd.
+947|Adres van de pagina kopiëren
+948|QR-code voor deze pagina
+949|Het adres is te lang voor een QR-code.
+950|Richt de camera van je telefoon erop om de pagina daar te openen.
+951|Speelt in je tabbladen
+952|Er wordt niets afgespeeld.
+953|{0} bladwijzers toegevoegd.
+954|Bladwijzers opgeslagen. Elke browser kan dit bestand openen.
+955|Bladwijzers importeren
+956|Bladwijzers exporteren
+957|Bladwijzerbestand (HTML)
+958|Dit is geen bladwijzerbestand.
+959|Dit bestand is te groot
 `;

@@ -25,6 +25,7 @@ import {
   PAGE_GESTURE_CHANNEL,
   TIKTOK_THEME_CHANNEL,
   type InternalEvent,
+  type MediaAction,
 } from "@shared/ipc";
 import { memoryBudgetKB, tabsToSleepForMemory } from "@shared/memory-saver";
 import { mergeSettings } from "@shared/settings";
@@ -34,6 +35,7 @@ import { isTranslated, translateUrl } from "@shared/translate";
 import { isTikTok, isTikTokTheme, tiktokPrefs } from "@shared/tiktok";
 import type {
   ClearDataOptions,
+  MediaInfo,
   ReaderArticle,
   RecentlyClosed,
   ResolvedTheme,
@@ -48,6 +50,8 @@ import { DnsBridge } from "./dns-bridge";
 import type { EngineSettings } from "./engine-settings";
 import { Downloads } from "./downloads";
 import { Extensions } from "./extensions";
+import { HiddenElements } from "./hide-element";
+import { pdfName, savePagePdf } from "./page-pdf";
 import { Permissions } from "./permissions";
 import { profileCipher } from "./profile-cipher";
 import { readerUrl } from "./reader";
@@ -76,10 +80,20 @@ interface ClosedTab {
   saved: SavedTab;
 }
 
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
 export class Browser {
   readonly profile: Profile;
   readonly adblock: Adblocker;
   readonly permissions: Permissions;
+  /** Parts of websites hidden by hand. */
+  readonly hidden: HiddenElements;
   readonly downloads: Downloads;
   readonly importer: Importer;
   readonly updater: Updater;
@@ -137,6 +151,7 @@ export class Browser {
     const { protectedContent, hardwareAcceleration, webgpuEverywhere } = this.settings;
     this.startedWith = { protectedContent, hardwareAcceleration, webgpuEverywhere };
     this.permissions = new Permissions(this);
+    this.hidden = new HiddenElements(this.profile.hidden);
     this.downloads = new Downloads(this);
     this.importer = new Importer(this.profile, this.passwords.store);
     this.extensions = new Extensions(this);
@@ -274,10 +289,13 @@ export class Browser {
         this.updateSettings({ tiktokTheme: theme });
     });
     this.permissions.listen();
-    this.adblock.registerCosmeticHandlers((event, url) => {
-      const tab = this.tabFor(event.sender.id);
-      return !!tab && this.protectionActive(tab.url.startsWith("http") ? tab.url : url);
-    });
+    this.adblock.registerCosmeticHandlers(
+      (event, url) => {
+        const tab = this.tabFor(event.sender.id);
+        return !!tab && this.protectionActive(tab.url.startsWith("http") ? tab.url : url);
+      },
+      (event) => void this.tabFor(event.sender.id)?.applyHidden(true),
+    );
     // The blocker's lists and the extensions load side by side. Windows
     // open only after both, so no page loads before the blocker is ready.
     void this.mcp.apply();
@@ -412,6 +430,7 @@ export class Browser {
       // The private session ends with its last window: wipe it.
       const ses = this.privateSes;
       this.privateSes = null;
+      this.hidden.forgetPrivate();
       void ses.clearStorageData();
       void ses.clearCache();
       void ses.clearAuthCache();
@@ -610,6 +629,82 @@ export class Browser {
       protectionAllowlist: list.includes(site) ? list.filter((s) => s !== site) : [...list, site],
     });
     tab.reload();
+  }
+
+  /** Lets the person choose a part of the tab's page, and hides it on its site from now on. */
+  async hideElement(tab: Tab, at: { x: number; y: number } | null = null): Promise<void> {
+    const site = protectionSiteOf(tab.url);
+    if (!site) return;
+    const selector = await tab.pickElement(at);
+    if (selector === null) return;
+    const isPrivate = tab.window.isPrivate;
+    if (!this.hidden.add(site, selector, isPrivate)) {
+      tab.window.notify("This part of the page can't be hidden.");
+      return;
+    }
+    await this.hiddenChanged(site);
+    tab.window.notify("Hidden on this site. Luma Shield shows it again.");
+  }
+
+  /** Shows again what was hidden on the tab's site. */
+  async showHidden(tab: Tab): Promise<void> {
+    const site = protectionSiteOf(tab.url);
+    if (!site) return;
+    this.hidden.clear(site, tab.window.isPrivate);
+    await this.hiddenChanged(site);
+  }
+
+  private async hiddenChanged(site: string): Promise<void> {
+    const tabs = this.allTabs().filter((t) => protectionSiteOf(t.url) === site);
+    await Promise.all(tabs.map((t) => t.applyHidden()));
+    this.updateAllWindows();
+  }
+
+  /** The tab's page as a PDF in the downloads folder. */
+  async savePdf(tab: Tab): Promise<void> {
+    const wc = tab.wc;
+    if (!wc || wc.isDestroyed()) return;
+    const folder = this.settings.downloadDir || app.getPath("downloads");
+    const url = tab.url;
+    try {
+      const file = await savePagePdf(wc, folder, pdfName(tab.title, hostOf(url)));
+      this.downloads.addFile(file.path, url, file.size, tab.window.isPrivate);
+      tab.window.notify("Saved as a PDF in your downloads.");
+    } catch (err) {
+      console.warn("[moon] the page can't be saved as a PDF:", err);
+      tab.window.notify("The page could not be saved as a PDF.");
+    }
+  }
+
+  /** What plays in the tabs a window may know of: all normal ones, or all private ones. */
+  media(isPrivate: boolean): MediaInfo[] {
+    return this.allTabs()
+      .filter((t) => t.media && t.window.isPrivate === isPrivate)
+      .map((t) => ({
+        tabId: t.id,
+        title: t.title || hostOf(t.url),
+        site: hostOf(t.url).replace(/^www\./, ""),
+        favicon: t.favicon,
+        playing: t.media!.playing,
+        controllable: t.media!.controllable,
+        muted: t.muted,
+      }));
+  }
+
+  /** The media panel's buttons, for a tab in any window of the same kind. */
+  mediaAction(from: MoonWindow, tabId: number, action: MediaAction): void {
+    const tab = this.tabById(tabId);
+    if (!tab || tab.window.isPrivate !== from.isPrivate) return;
+    if (action === "toggle") void tab.toggleMedia();
+    else if (action === "mute") tab.toggleMute();
+    else {
+      tab.window.activate(tab.id);
+      if (tab.window !== from) {
+        if (tab.window.win.isMinimized()) tab.window.win.restore();
+        tab.window.win.focus();
+      }
+    }
+    this.updateAllWindows();
   }
 
   /** A screenshot of the tab's page: to the clipboard and the downloads folder. */

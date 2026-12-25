@@ -72,6 +72,25 @@ export class Downloads {
     return [...running, ...this.browser.profile.downloads.get().filter((d) => !ids.has(d.id))];
   }
 
+  /** A file Luma made itself (a page as a PDF): listed like a finished download. */
+  addFile(path: string, url: string, size: number, isPrivate: boolean): void {
+    const info: DownloadInfo = {
+      id: randomUUID(),
+      filename: basename(path),
+      path,
+      url,
+      state: "completed",
+      received: size,
+      total: size,
+      paused: false,
+      startTime: Date.now(),
+    };
+    this.recentIds = [info.id, ...this.recentIds].slice(0, 30);
+    if (isPrivate) this.privateFinished.set(info.id, info);
+    else this.browser.profile.saveDownload(info);
+    this.changed();
+  }
+
   action(id: string, action: DownloadAction): void {
     const running = this.active.get(id);
     const info = this.find(id);

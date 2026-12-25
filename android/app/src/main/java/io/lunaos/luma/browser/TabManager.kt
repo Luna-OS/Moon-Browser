@@ -39,6 +39,7 @@ import androidx.webkit.WebViewFeature
 import io.lunaos.luma.LumaApp
 import io.lunaos.luma.R
 import io.lunaos.luma.core.FieldContrast
+import io.lunaos.luma.core.HideElement
 import io.lunaos.luma.core.Omnibox
 import io.lunaos.luma.core.OmniboxResult
 import io.lunaos.luma.core.TrackingParams
@@ -499,6 +500,7 @@ class TabManager(private val host: BrowserHost) {
 
     /** The private cookies, storage and cache go with the last private tab. */
     private fun forgetPrivateData() {
+        app.hidden.forgetPrivate()
         if (!privateTabsSupported) return
         main.post {
             runCatching { ProfileStore.getInstance().deleteProfile(PRIVATE_PROFILE) }
@@ -564,6 +566,62 @@ class TabManager(private val host: BrowserHost) {
 
     // endregion
 
+    // region Hidden parts of websites
+
+    private fun siteOf(tab: Tab): String? = tab.url?.takeIf { it.startsWith("http") }?.let { Tab.hostOf(it) }?.removePrefix("www.")
+
+    /** What is hidden on the tab's site. */
+    fun hiddenOn(tab: Tab): List<String> = siteOf(tab)?.let { app.hidden.on(it, tab.isPrivate) }.orEmpty()
+
+    private fun applyHidden(tab: Tab, view: WebView, always: Boolean = false) {
+        val site = siteOf(tab) ?: return
+        val parts = app.hidden.on(site, tab.isPrivate)
+        if (parts.isNotEmpty() || always) view.evaluateJavascript(HideElement.apply(site, parts), null)
+    }
+
+    private fun hiddenChanged(site: String) {
+        for (tab in tabs + privateTabs) if (siteOf(tab) == site) tab.webView?.let { applyHidden(tab, it, always = true) }
+    }
+
+    /** Lets the person tap a part of the page, and hides it from now on. */
+    fun hidePart(tab: Tab) {
+        val wv = tab.webView ?: return
+        val site = siteOf(tab) ?: return
+        wv.evaluateJavascript(HideElement.START, null)
+        fun ask() {
+            main.postDelayed({
+                // Another tab, or closed: the picker goes.
+                if (tab.webView !== wv) return@postDelayed
+                if (selectedTab !== tab) {
+                    wv.evaluateJavascript(HideElement.STOP, null)
+                    return@postDelayed
+                }
+                wv.evaluateJavascript(HideElement.ANSWER) { result ->
+                    val picked = HideElement.parseAnswer(result)
+                    when {
+                        picked == null -> ask()
+                        picked.selector == null || siteOf(tab) != site -> Unit
+                        app.hidden.add(site, picked.selector, tab.isPrivate) -> {
+                            hiddenChanged(site)
+                            host.notify("Hidden. Luma Shield shows it again.")
+                        }
+                        else -> host.notify("This part of the page can't be hidden.")
+                    }
+                }
+            }, 250)
+        }
+        ask()
+    }
+
+    /** Shows again what was hidden on the tab's site. */
+    fun showHidden(tab: Tab) {
+        val site = siteOf(tab) ?: return
+        app.hidden.clear(site, tab.isPrivate)
+        hiddenChanged(site)
+    }
+
+    // endregion
+
     // region Clients
 
     private inner class Client(private val tab: Tab) : WebViewClient() {
@@ -620,7 +678,12 @@ class TabManager(private val host: BrowserHost) {
             updateNavigation(view)
         }
 
+        override fun onPageCommitVisible(view: WebView, url: String) {
+            applyHidden(tab, view)
+        }
+
         override fun onPageFinished(view: WebView, url: String) {
+            applyHidden(tab, view)
             tab.isLoading = false
             tab.progress = 100
             // Where WebView can't add scripts at the start, once loaded (main frame).

@@ -170,12 +170,17 @@ export class Adblocker {
    * Cosmetic filtering: the Shield preload in each page asks for element
    * hiding rules and scriptlets for its URL, then for the generic rules
    * matching classes and ids that show up in the page. `allowed(sender)`
-   * decides whether blocking is active for that page at all.
+   * decides whether blocking is active for that page at all; `started` hears
+   * of every page's start, before anything of it shows.
    */
-  registerCosmeticHandlers(allowed: (event: IpcMainInvokeEvent, url: string) => boolean): void {
+  registerCosmeticHandlers(
+    allowed: (event: IpcMainInvokeEvent, url: string) => boolean,
+    started: (event: IpcMainInvokeEvent) => void,
+  ): void {
     ipcMain.handle(
       COSMETICS_CHANNEL,
       (event, url: unknown, found?: { classes?: unknown; ids?: unknown }) => {
+        if (found === undefined) started(event);
         if (!this.engine || typeof url !== "string" || !/^https?:/.test(url)) return;
         if (!allowed(event, url)) return;
         const key = `${event.processId}:${event.frameId}`;

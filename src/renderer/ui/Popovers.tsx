@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { formatBytes, formatNumber } from "@shared/format";
 import type { DownloadInfo, PermissionKind, SiteDecision, WindowState } from "@shared/types";
+import { Favicon } from "@theme/Favicon";
 import {
   BellIcon,
   CameraShotIcon,
@@ -19,6 +20,7 @@ import {
   CodeIcon,
   DownloadIcon,
   ExpandIcon,
+  EyeOffIcon,
   FileIcon,
   FindIcon,
   FolderIcon,
@@ -40,6 +42,7 @@ import {
   SettingsIcon,
   ShieldIcon,
   SparkleIcon,
+  SpeakerIcon,
   SplitIcon,
   StarIcon,
   TabIcon,
@@ -60,6 +63,8 @@ export type PopoverKind =
   | "bookmark"
   | "ai"
   | "site"
+  | "media"
+  | "qr"
   | "workspaces";
 
 const run = (cmd: UiCommand) => void ui.command(cmd);
@@ -712,6 +717,34 @@ export function ShieldPanel({ state, onClose }: { state: WindowState; onClose: (
               }}
             />
           </label>
+          <div className="flex items-center gap-2 px-1">
+            <button
+              type="button"
+              className="mb-btn mb-btn-ghost mb-btn-sm"
+              onClick={() => {
+                onClose();
+                run({ type: "hideElement" });
+              }}
+            >
+              <EyeOffIcon /> Hide a part of this page
+            </button>
+          </div>
+          {protection.hidden > 0 && (
+            <div className="flex items-center gap-2 px-1 text-xs text-(--mb-text-muted)">
+              <span className="flex-1">
+                {protection.hidden === 1
+                  ? "1 part of this site is hidden"
+                  : `${protection.hidden} parts of this site are hidden`}
+              </span>
+              <button
+                type="button"
+                className="mb-btn mb-btn-ghost mb-btn-sm"
+                onClick={() => run({ type: "showHidden" })}
+              >
+                Show again
+              </button>
+            </div>
+          )}
           {!protection.adblock && (
             <p className="m-0 px-1 text-xs text-(--mb-warning)">
               Ad blocking is switched off in Settings.
@@ -729,6 +762,83 @@ export function ShieldPanel({ state, onClose }: { state: WindowState; onClose: (
       >
         Privacy settings
       </button>
+    </div>
+  );
+}
+
+/** What plays in the tabs: pause, sound, and the way to the tab. */
+export function MediaPanel({ state, onClose }: { state: WindowState; onClose: () => void }) {
+  return (
+    <div className="flex flex-col gap-1 p-1">
+      <div className="mb-eyebrow px-2 pt-1 pb-1.5">Playing in your tabs</div>
+      {state.media.length === 0 && (
+        <p className="m-0 px-2 pb-2 text-sm text-(--mb-text-muted)">Nothing is playing.</p>
+      )}
+      {state.media.map((m) => (
+        <div
+          key={m.tabId}
+          className="flex items-center gap-2 rounded-[0.6rem] px-2 py-1.5 hover:bg-(--mb-hover)"
+        >
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left text-inherit"
+            title="Switch to tab"
+            onClick={() => {
+              onClose();
+              run({ type: "media", tabId: m.tabId, action: "show" });
+            }}
+          >
+            <Favicon src={m.favicon} url="" size={16} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[0.8125rem]" translate="no">
+                {m.title}
+              </span>
+              <span className="block truncate text-xs text-(--mb-text-muted)" translate="no">
+                {m.site}
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="mb-icon-btn h-7! w-7!"
+            aria-label={m.muted ? "Unmute tab" : "Mute tab"}
+            title={m.muted ? "Unmute tab" : "Mute tab"}
+            onClick={() => run({ type: "media", tabId: m.tabId, action: "mute" })}
+          >
+            <SpeakerIcon size={15} muted={m.muted} />
+          </button>
+          {m.controllable && (
+            <button
+              type="button"
+              className="mb-icon-btn h-7! w-7!"
+              aria-label={m.playing ? "Pause" : "Play"}
+              title={m.playing ? "Pause" : "Play"}
+              onClick={() => run({ type: "media", tabId: m.tabId, action: "toggle" })}
+            >
+              {m.playing ? <PauseIcon /> : <PlayIcon />}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The page's address as a QR code: the phone's camera opens it there. */
+export function QrPanel({ image, url }: { image: string; url: string }) {
+  return (
+    <div className="flex flex-col items-center gap-2.5 p-3 text-center">
+      <img
+        src={image}
+        width={232}
+        height={232}
+        alt="QR code for this page"
+        className="rounded-[0.8rem] bg-white"
+      />
+      <span className="max-w-full truncate text-xs text-(--mb-text-muted)" translate="no">
+        {url}
+      </span>
+      <span className="text-sm">Point your phone's camera at it to open the page there.</span>
     </div>
   );
 }

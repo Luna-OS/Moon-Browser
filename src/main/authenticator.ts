@@ -30,7 +30,7 @@ import {
   scrypt,
   timingSafeEqual,
 } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import {
   accountMatches,
@@ -46,7 +46,7 @@ import {
 } from "@shared/otp";
 import { t } from "@shared/i18n";
 import { profilePath } from "./paths";
-import { replaceFileSync } from "./replace-file";
+import { readFileSettledSync, replaceFileSync } from "./replace-file";
 
 export const MIN_PASSPHRASE = 8;
 const KDF = { N: 2 ** 17, r: 8, p: 1 } as const;
@@ -186,7 +186,7 @@ export class Authenticator {
 
   private read(): Stored | null {
     if (!existsSync(this.file)) return null;
-    const raw = readFileSync(this.file);
+    const raw = readFileSettledSync(this.file);
     // "{" first: written without a keyring (the passphrase still seals it).
     const text = raw[0] === 0x7b ? raw.toString("utf8") : safeStorage.decryptString(raw);
     return JSON.parse(text) as Stored;

@@ -8,6 +8,7 @@ import {
   ForwardIcon,
   HomeIcon,
   MenuIcon,
+  MusicIcon,
   PipIcon,
   PuzzleIcon,
   ReloadIcon,
@@ -31,7 +32,9 @@ import {
   AssistantMenu,
   DownloadsPanel,
   MainMenu,
+  MediaPanel,
   Popover,
+  QrPanel,
   ShieldPanel,
   SitePanel,
   type PopoverKind,
@@ -63,6 +66,7 @@ function Browser({ state }: { state: WindowState }) {
     overflowFrom?: number;
     /** The star's editor: the page was just bookmarked. */
     added?: boolean;
+    qr?: { image: string; url: string };
   } | null>(null);
   const [dropdown, setDropdown] = useState(false);
   const [palette, setPalette] = useState<PaletteMode | null>(null);
@@ -141,6 +145,15 @@ function Browser({ state }: { state: WindowState }) {
               kind: "bookmark",
               anchor: star.getBoundingClientRect(),
               added: star.getAttribute("aria-pressed") !== "true",
+            });
+        }
+        if (event.type === "qrCode") {
+          const button = document.querySelector("[data-main-menu]");
+          if (button)
+            setPopover({
+              kind: "qr",
+              anchor: button.getBoundingClientRect(),
+              qr: { image: event.image, url: event.url },
             });
         }
         if (event.type === "editGroup") {
@@ -291,6 +304,19 @@ function Browser({ state }: { state: WindowState }) {
           <span className="mb-shield-count">{tab.blocked > 99 ? "99+" : tab.blocked}</span>
         )}
       </button>
+      {state.media.some((m) => m.tabId !== state.activeId) && (
+        <button
+          type="button"
+          className="mb-icon-btn"
+          data-media-button
+          aria-label="Playing in your tabs"
+          title="Playing in your tabs"
+          aria-expanded={popover?.kind === "media"}
+          onClick={toggle("media")}
+        >
+          <MusicIcon />
+        </button>
+      )}
       {tab?.audible && (
         <button
           type="button"
@@ -387,6 +413,7 @@ function Browser({ state }: { state: WindowState }) {
       <button
         type="button"
         className="mb-icon-btn"
+        data-main-menu
         aria-label="Menu"
         title="Menu"
         aria-expanded={popover?.kind === "menu"}
@@ -574,6 +601,26 @@ function Browser({ state }: { state: WindowState }) {
           <AssistantMenu state={state} onClose={closePopover} />
         </Popover>
       )}
+      {popover?.kind === "media" && (
+        <Popover
+          anchor={popover.anchor}
+          width={340}
+          label="Playing in your tabs"
+          onClose={closePopover}
+        >
+          <MediaPanel state={state} onClose={closePopover} />
+        </Popover>
+      )}
+      {popover?.kind === "qr" && popover.qr && (
+        <Popover
+          anchor={popover.anchor}
+          width={280}
+          label="QR code for this page"
+          onClose={closePopover}
+        >
+          <QrPanel image={popover.qr.image} url={popover.qr.url} />
+        </Popover>
+      )}
       {popover && popover.kind === "workspaces" && (
         <Popover
           anchor={popover.anchor}
@@ -590,7 +637,9 @@ function Browser({ state }: { state: WindowState }) {
         popover.kind !== "group" &&
         popover.kind !== "bookmarkFolder" &&
         popover.kind !== "bookmark" &&
-        popover.kind !== "ai" && (
+        popover.kind !== "ai" &&
+        popover.kind !== "media" &&
+        popover.kind !== "qr" && (
           <Popover
             anchor={popover.anchor}
             align={popover.kind === "site" ? "left" : "right"}

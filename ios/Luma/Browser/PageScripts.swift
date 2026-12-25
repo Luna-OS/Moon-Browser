@@ -104,17 +104,34 @@ enum PageScripts {
     (() => {
       if (window.__lumaFieldContrast) return;
       window.__lumaFieldContrast = true;
+      // Computed colours are rgb() or color(srgb …); a canvas knows the others
+      // (oklch, lab, …).
+      let paint;
+      const drawn = (c) => {
+        try {
+          if (!paint) {
+            const canvas = typeof OffscreenCanvas === "function"
+              ? new OffscreenCanvas(1, 1)
+              : Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
+            paint = canvas.getContext("2d", { willReadFrequently: true });
+          }
+          paint.clearRect(0, 0, 1, 1);
+          paint.fillStyle = "transparent";
+          paint.fillStyle = c;
+          paint.fillRect(0, 0, 1, 1);
+          const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+          return { r, g, b, a: a / 255 };
+        } catch {
+          return null;
+        }
+      };
       const parse = (c) => {
         if (!c) return null;
-        let m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-        if (m) {
-          const h = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1];
-          return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
-        }
-        m = c.match(/rgba?\(([^)]+)\)/);
-        if (!m) return null;
-        const p = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat);
-        return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+        const m = c.match(/^(rgba?|color)\((?:srgb )?([-\d.,/\se]+)\)$/);
+        if (!m) return drawn(c);
+        const p = m[2].split(/[\s,/]+/).filter(Boolean).map(parseFloat);
+        const k = m[1] === "color" ? 255 : 1;
+        return { r: p[0] * k, g: p[1] * k, b: p[2] * k, a: p.length > 3 ? p[3] : 1 };
       };
       const lum = (c) => {
         const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
@@ -125,7 +142,11 @@ enum PageScripts {
           const c = parse(getComputedStyle(e).backgroundColor);
           if (c && c.a > 0.5) return c;
         }
-        return { r: 255, g: 255, b: 255, a: 1 };
+        // Nothing painted behind it: the page itself, dark where the page says so.
+        const scheme = getComputedStyle(document.documentElement).colorScheme || "";
+        const dark = scheme === "dark" ||
+          (scheme.includes("dark") && matchMedia("(prefers-color-scheme: dark)").matches);
+        return dark ? { r: 18, g: 18, b: 18, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
       };
       const FIELD = 'input, textarea, [contenteditable=""], [contenteditable="true"]';
       const NOT_TEXT = /^(checkbox|radio|range|color|file|submit|button|image|reset|hidden)$/i;

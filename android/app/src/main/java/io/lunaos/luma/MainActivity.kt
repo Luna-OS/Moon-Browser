@@ -72,6 +72,7 @@ import io.lunaos.luma.ui.TwoFactorPage
 import io.lunaos.luma.core.Otp
 import io.lunaos.luma.core.OtpAccount
 import io.lunaos.luma.core.OtpBackup
+import io.lunaos.luma.core.TrackingParams
 import io.lunaos.luma.data.OtpVault
 import io.lunaos.luma.ui.ReaderScreen
 import io.lunaos.luma.ui.ReadingListPage
@@ -862,6 +863,9 @@ class MainActivity : FragmentActivity(), BrowserHost {
                             }
                         }
                         TextButton(onClick = { close(); copy(link) }) { Text("Copy Link") }
+                        TrackingParams.strip(link)?.let { clean ->
+                            TextButton(onClick = { close(); copy(clean) }) { Text("Copy Link Without Tracking") }
+                        }
                         TextButton(onClick = { close(); share(link, link) }) { Text("Share Link") }
                     }
                     val image = menu.imageUrl

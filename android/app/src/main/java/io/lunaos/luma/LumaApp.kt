@@ -8,6 +8,7 @@ import io.lunaos.luma.data.HistoryStore
 import io.lunaos.luma.data.KeystoreCipher
 import io.lunaos.luma.data.NeverSaveStore
 import io.lunaos.luma.data.PasswordStore
+import io.lunaos.luma.data.HiddenPartStore
 import io.lunaos.luma.data.ReadingStore
 import io.lunaos.luma.data.SearchHistoryStore
 import io.lunaos.luma.data.StoreCipher
@@ -26,6 +27,9 @@ class LumaApp : Application() {
     lateinit var searches: SearchHistoryStore
         private set
     lateinit var reading: ReadingStore
+        private set
+    /** Parts of websites hidden by hand. */
+    lateinit var hidden: HiddenPartStore
         private set
     /** Saved passwords; null where the Keystore can't encrypt them (then none are kept). */
     var passwords: PasswordStore? = null
@@ -52,6 +56,7 @@ class LumaApp : Application() {
         history = HistoryStore(File(data, "history.json"), cipher)
         searches = SearchHistoryStore(File(data, "searches.json"), cipher)
         reading = ReadingStore(File(data, "reading.json"), cipher)
+        hidden = HiddenPartStore(File(data, "hidden-parts.json"), cipher)
         syncRemoved = TombstoneStore(File(data, "sync-removed.json"), cipher)
         cipher?.let {
             passwords = PasswordStore(File(data, "passwords.json"), it)
@@ -73,6 +78,7 @@ class LumaApp : Application() {
         history.flush()
         searches.flush()
         reading.flush()
+        hidden.flush()
         syncRemoved.flush()
         passwords?.flush()
         neverSave?.flush()

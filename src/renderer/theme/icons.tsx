@@ -318,6 +318,29 @@ export const CoffeeIcon = ({ size = 15 }: P) => (
   </Svg>
 );
 
+export const EyeOffIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <path d="M4 4l16 16M9.9 5.7A9.6 9.6 0 0 1 12 5.5c5 0 8.5 4.5 9.5 6.5a16 16 0 0 1-2.7 3.6M6.3 7.6A16 16 0 0 0 2.5 12c1 2 4.5 6.5 9.5 6.5a9.3 9.3 0 0 0 4-.9M10 10a2.9 2.9 0 0 0 4 4" />
+  </Svg>
+);
+
+export const MusicIcon = ({ size = 16 }: P) => (
+  <Svg size={size}>
+    <path d="M9 18V6l11-2v12" />
+    <circle cx="6.5" cy="18" r="2.5" />
+    <circle cx="17.5" cy="16" r="2.5" />
+  </Svg>
+);
+
+export const QrIcon = ({ size = 15 }: P) => (
+  <Svg size={size}>
+    <rect x="4" y="4" width="6" height="6" rx="1" />
+    <rect x="14" y="4" width="6" height="6" rx="1" />
+    <rect x="4" y="14" width="6" height="6" rx="1" />
+    <path d="M14 14h2v2M20 14v2M14 20h2M20 18v2h-2" />
+  </Svg>
+);
+
 export const PipIcon = ({ size = 16 }: P) => (
   <Svg size={size}>
     <rect x="3" y="5" width="18" height="14" rx="2" />

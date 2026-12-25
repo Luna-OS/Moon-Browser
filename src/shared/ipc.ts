@@ -49,6 +49,17 @@ export type UiCommand =
   | { type: "findInPage"; text: string; forward: boolean; findNext: boolean }
   | { type: "stopFind" }
   | { type: "toggleProtection" }
+  /** Lets the person choose a part of the page, and hides it on this site. */
+  | { type: "hideElement" }
+  /** Shows everything hidden on this site again. */
+  | { type: "showHidden" }
+  /** The page as a PDF in the downloads folder. */
+  | { type: "savePdf" }
+  /** Copies the page's address, without what only follows people around. */
+  | { type: "copyAddress" }
+  /** The page's address as a QR code, to go on with on the phone. */
+  | { type: "qrCode" }
+  | { type: "media"; tabId: number; action: MediaAction }
   | { type: "sitePermission"; kind: PermissionKind; decision: SiteDecision }
   | { type: "split"; tabId?: number }
   /** A tab dragged out of the tabs and let go there (screen coordinates). */
@@ -96,6 +107,9 @@ export type UiCommand =
 
 export type GroupAction = "newTab" | "newWindow" | "ungroup" | "close";
 
+/** The media panel: pause or go on, sound off or on, go to the tab. */
+export type MediaAction = "toggle" | "mute" | "show";
+
 export type DownloadAction = "open" | "show" | "cancel" | "pause" | "resume" | "remove";
 
 /** Messages from the main process to the browser UI. */
@@ -107,6 +121,8 @@ export type UiEvent =
   | { type: "editGroup"; groupId: number }
   /** Open the editor of the page's bookmark (after the star or Ctrl+D). */
   | { type: "showBookmark" }
+  /** Show the page's address as a QR code (a data: image). */
+  | { type: "qrCode"; image: string; url: string }
   /** A short message in the address bar for a few seconds. */
   | { type: "notice"; text: string }
   /** Open the command palette (Ctrl+Shift+P), or its tab search (Ctrl+Shift+E). */
@@ -153,6 +169,8 @@ export type InternalMethod =
   | "bookmarks.remove"
   | "bookmarks.addFolder"
   | "bookmarks.showBar"
+  | "bookmarks.export"
+  | "bookmarks.importFile"
   | "downloads.list"
   | "downloads.action"
   | "downloads.clear"
@@ -302,6 +320,8 @@ export const PAGE_METHODS: Record<InternalPage, readonly InternalMethod[]> = {
     "bookmarks.remove",
     "bookmarks.addFolder",
     "bookmarks.showBar",
+    "bookmarks.export",
+    "bookmarks.importFile",
   ],
   downloads: [...COMMON, "downloads.list", "downloads.action", "downloads.clear"],
   extensions: [

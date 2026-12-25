@@ -94,7 +94,10 @@ jobs:
           - os: windows-latest
             targets: --win nsis --x64
           # Both Mac builds, as released: signed ad hoc, as without a Developer ID.
-          - os: macos-latest
+          # On an Intel Mac: GitHub often has no Apple Silicon one free for
+          # hours, and gives up on the job then. The release starts the Apple
+          # Silicon app itself (mac-package.yml).
+          - os: macos-15-intel
             targets: --mac dmg zip --arm64 --x64
     runs-on: ${{ matrix.os }}
     steps:
@@ -228,6 +231,8 @@ jobs:
           LUMA_APP="$PWD/old/Luma.app" LUMA_RELEASES="file://$PWD/feed" bash scripts/update-mac.sh | grep -q "up to date"
 
           app="release/mac-arm64/Luma.app"
+          # An Intel Mac can't run that one: it starts its own.
+          if [ "$(uname -m)" = x86_64 ]; then app="release/mac/Luma.app"; fi
           exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")"
           "$exe" > app.log 2>&1 &
           sleep 20

@@ -13,6 +13,7 @@ import {
   TrashIcon,
 } from "@theme/icons";
 import { shortHost } from "@shared/display";
+import { t } from "@shared/i18n";
 import { shortcutHint } from "@shared/shortcuts";
 import { api, useLive } from "./api";
 import { Card, EmptyState, PageShell } from "./ui";
@@ -26,6 +27,8 @@ export function BookmarksPage() {
   const [editing, setEditing] = useState<string | null>(null);
   /** The folder on show; null is the bookmarks bar. */
   const [folder, setFolder] = useState<string | null>(null);
+  /** How the last import or export of a file went. */
+  const [fileNote, setFileNote] = useState("");
 
   const all = bookmarks ?? [];
   // A folder that was deleted meanwhile: back to the bar.
@@ -73,6 +76,29 @@ export function BookmarksPage() {
               />
             </label>
           )}
+          <button
+            type="button"
+            className="mb-btn mb-btn-ghost"
+            onClick={() =>
+              void api.importBookmarkFile().then((r) => {
+                if (r) setFileNote(r.error ?? t("{0} bookmarks added.", r.added));
+              })
+            }
+          >
+            Import from a file…
+          </button>
+          <button
+            type="button"
+            className="mb-btn mb-btn-ghost"
+            disabled={all.length === 0}
+            onClick={() =>
+              void api.exportBookmarks().then((saved) => {
+                if (saved) setFileNote("Bookmarks saved. Every browser can open this file.");
+              })
+            }
+          >
+            Export…
+          </button>
           <button type="button" className="mb-btn mb-btn-ghost" onClick={() => newFolder(here)}>
             <PlusIcon size={15} />{" "}
             {here === null ? "New folder" : `New folder in “${hereTitle || "Folder"}”`}
@@ -80,6 +106,11 @@ export function BookmarksPage() {
         </>
       }
     >
+      {fileNote && (
+        <p className="m-0 text-sm text-(--mb-text-muted)" role="status">
+          {fileNote}
+        </p>
+      )}
       <label
         className="mb-glass flex h-11 items-center gap-2.5 px-4"
         style={{ borderRadius: "0.9rem" }}

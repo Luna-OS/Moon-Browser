@@ -1,0 +1,124 @@
+name: Mac package
+
+# Luma for the Mac as released: Apple Silicon and Intel, each a .dmg to
+# install and a .zip that installed copies update from (both named in
+# latest-mac.yml). Either kind of Mac builds both.
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: "The kind of Mac to build on"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # Luma Shield's engine (native/shield) is Rust, built by npm run build.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            native/shield
+            installer
+      - run: npm ci
+      - run: npm run build
+      # Luma Setup's moon window (installer/): the Mac app's update window.
+      - run: bash scripts/build-mac-setup.sh
+
+      # Verified Media Path, as on Windows: build/fuses.cjs signs with the
+      # same EVS account, before the app is code-signed.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --upgrade castlabs-evs
+      # Without an Apple Developer ID (secrets CSC_LINK and CSC_KEY_PASSWORD;
+      # notarized with APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and
+      # APPLE_TEAM_ID) the app is signed ad hoc: it runs, but macOS asks
+      # once before the first start, and updates are downloaded by hand.
+      - name: Package
+        env:
+          EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+          EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Luma's own signing certificate (a .p12, base64): without an Apple
+          # Developer ID, it keeps the app's signature the same from version
+          # to version, so macOS remembers "Always Allow" for the Keychain
+          # (Luma's encryption key) instead of asking after every update.
+          MAC_SIGN_P12: ${{ secrets.MAC_SIGN_P12 }}
+          MAC_SIGN_PASSWORD: ${{ secrets.MAC_SIGN_PASSWORD }}
+        run: |
+          if [ -n "$CSC_LINK" ]; then
+            npx electron-builder --mac --publish never -c.mac.identity="Developer ID Application"
+          elif [ -n "$MAC_SIGN_P12" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            kc="$RUNNER_TEMP/luma-sign.keychain-db"; kcpass="$(openssl rand -hex 16)"
+            printf '%s' "$MAC_SIGN_P12" | base64 -D > "$RUNNER_TEMP/sign.p12"
+            security create-keychain -p "$kcpass" "$kc"
+            security set-keychain-settings -lut 3600 "$kc"
+            security unlock-keychain -p "$kcpass" "$kc"
+            security import "$RUNNER_TEMP/sign.p12" -k "$kc" -P "$MAC_SIGN_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kcpass" "$kc" > /dev/null
+            security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+            # trusted for code signing on this runner only, so codesign and
+            # electron-builder accept it as an identity
+            security find-certificate -c "Luma Release Signing" -p "$kc" > "$RUNNER_TEMP/sign.pem"
+            sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/sign.pem"
+            rm -f "$RUNNER_TEMP/sign.p12"
+            LUMA_SELF_SIGNED=1 npx electron-builder --mac --publish never -c.mac.identity="Luma Release Signing"
+            codesign -dvv "release/mac-arm64/Luma.app" 2>&1 | grep -q "Authority=Luma Release Signing"
+          else
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            npx electron-builder --mac --publish never
+            echo "::warning::macOS build signed ad hoc (no Apple Developer ID): not notarized; Luma installs its updates itself (src/main/mac-update.ts)."
+          fi
+          if [ -z "$EVS_ACCOUNT_NAME" ]; then
+            echo "::warning::Not signed for Verified Media Path (no EVS secrets): Netflix plays in lower resolution on macOS."
+          fi
+
+      # The signature must hold, and the app must start.
+      - name: Check the apps
+        run: |
+          for app in release/mac*/"Luma.app"; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+          done
+          app="release/mac-arm64/Luma.app"
+          # An Intel Mac can't run that one: it starts its own.
+          if [ "$(uname -m)" = x86_64 ]; then app="release/mac/Luma.app"; fi
+          exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")"
+          "$exe" > app.log 2>&1 &
+          sleep 20
+          if ! pgrep -f "$exe" > /dev/null; then
+            echo "Luma exited during start-up:"; cat app.log
+            exit 1
+          fi
+          pkill -f "$exe" || true
+
+      - name: Checksums
+        working-directory: release
+        run: shasum -a 256 *.dmg *.zip > ../checksums-mac.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: luma-mac
+          path: |
+            release/*.dmg
+            release/*.dmg.blockmap
+            release/*.zip
+            release/*.zip.blockmap
+            release/latest-mac.yml
+            checksums-mac.txt
+          if-no-files-found: error

@@ -62,9 +62,11 @@ import { descendantsOf, folderChoices } from "@shared/bookmarks";
 import { type DialogAnswer, DialogQueue, type DialogSpec } from "@shared/dialogs";
 import { t } from "@shared/i18n";
 import { resolveInput } from "@shared/omnibox";
+import { stripTrackingParams } from "@shared/security";
 import { withTimeout } from "@shared/timeout";
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import QRCode from "qrcode";
 import { OPENABLE_FILES } from "@shared/files";
 import { TabGhost } from "./tab-ghost";
 import {
@@ -1634,7 +1636,9 @@ export class MoonWindow {
         adblock: settings.adblock,
         siteAllowed: !!site && settings.protectionAllowlist.includes(site),
         site: site ?? "",
+        hidden: site ? this.browser.hidden.list(site, this.isPrivate).length : 0,
       },
+      media: this.browser.media(this.isPrivate),
       site:
         active && asksPermissions(originOf(active.url))
           ? {
@@ -1895,6 +1899,23 @@ export class MoonWindow {
       this.bookmarksChanged();
     }
     this.send({ type: "showBookmark" });
+  }
+
+  /** The page's address as a QR code under the address bar: the phone goes on with it. */
+  private async showQrCode(tab: Tab): Promise<void> {
+    if (!/^https?:/.test(tab.url)) return;
+    const url = stripTrackingParams(tab.url) ?? tab.url;
+    try {
+      const image = await QRCode.toDataURL(url, {
+        errorCorrectionLevel: "L",
+        margin: 2,
+        width: 480,
+      });
+      this.send({ type: "qrCode", image, url });
+    } catch {
+      // More than a QR code can hold.
+      this.notify("The address is too long for a QR code.");
+    }
   }
 
   private bookmarksChanged(): void {
@@ -2514,6 +2535,27 @@ export class MoonWindow {
         break;
       case "toggleProtection":
         if (tab) this.browser.toggleProtection(tab);
+        break;
+      case "hideElement":
+        if (tab) void this.browser.hideElement(tab);
+        break;
+      case "showHidden":
+        if (tab) void this.browser.showHidden(tab);
+        break;
+      case "savePdf":
+        if (tab) void this.browser.savePdf(tab);
+        break;
+      case "copyAddress":
+        if (tab && !isNewTabUrl(tab.url)) {
+          void clipboard.writeText(stripTrackingParams(tab.url) ?? tab.url);
+          this.notify("Address copied.");
+        }
+        break;
+      case "qrCode":
+        if (tab) void this.showQrCode(tab);
+        break;
+      case "media":
+        this.browser.mediaAction(this, cmd.tabId, cmd.action);
         break;
       case "sitePermission":
         if (tab) this.browser.permissions.setSite(tab, cmd.kind, cmd.decision);

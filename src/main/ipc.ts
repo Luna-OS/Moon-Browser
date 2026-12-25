@@ -39,6 +39,7 @@ import { inlineCompletion, suggest } from "@shared/suggest";
 import type { AboutInfo, ClearDataOptions, PermissionKind, Suggestion } from "@shared/types";
 import { SITE_KINDS } from "./permissions";
 import type { Browser } from "./browser";
+import { exportBookmarkFile, importBookmarkFile } from "./bookmark-files";
 import { exportPasswordFile, importPasswordFile } from "./password-files";
 import { t } from "@shared/i18n";
 import { checkPasswords } from "@shared/password-tools";
@@ -109,6 +110,11 @@ export function validateCommand(raw: unknown): UiCommand | null {
     case "stop":
     case "stopFind":
     case "toggleProtection":
+    case "hideElement":
+    case "showHidden":
+    case "savePdf":
+    case "copyAddress":
+    case "qrCode":
     case "unsplit":
     case "focusPage":
     case "installUpdate":
@@ -135,6 +141,10 @@ export function validateCommand(raw: unknown): UiCommand | null {
     case "screenshot":
       return c.mode === "visible" || c.mode === "page"
         ? { type: "screenshot", mode: c.mode }
+        : null;
+    case "media":
+      return isNum(c.tabId) && ["toggle", "mute", "show"].includes(c.action as string)
+        ? { type: "media", tabId: c.tabId, action: c.action as "toggle" }
         : null;
     case "reopenClosed":
       return isNum(c.id) ? { type: "reopenClosed", id: c.id } : null;
@@ -774,6 +784,15 @@ function internalMethods(browser: Browser): Record<TabMethod, Handler> {
     },
     "bookmarks.showBar": (_tab, visible) => {
       if (typeof visible === "boolean") browser.updateSettings({ showBookmarksBar: visible });
+    },
+    "bookmarks.export": (tab) => exportBookmarkFile(tab.window.win, profile),
+    "bookmarks.importFile": async (tab) => {
+      const result = await importBookmarkFile(tab.window.win, profile);
+      if (result?.added) {
+        browser.notifyInternal("bookmarks");
+        browser.updateAllWindows();
+      }
+      return result;
     },
     "bookmarks.remove": (_tab, id) => {
       if (isStr(id, 64)) profile.removeBookmark(id);
