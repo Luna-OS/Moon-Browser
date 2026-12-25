@@ -12,5 +12,9 @@ describe("a PDF's name", () => {
     expect(pdfName("???", "")).toBe("Luma.pdf");
     expect(pdfName("con", "")).toBe("_con.pdf");
     expect(pdfName("x".repeat(500), "").length).toBe(124);
+    // Three or four bytes a character, where a name may have 255.
+    const long = pdfName("月".repeat(100), "");
+    expect(long).toBe(`${"月".repeat(66)}.pdf`);
+    expect(pdfName("🌙".repeat(100), "")).toBe(`${"🌙".repeat(50)}.pdf`);
   });
 });

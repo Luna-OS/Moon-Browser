@@ -3,16 +3,32 @@ import type { WebContents } from "electron";
 import { mkdir, writeFile } from "node:fs/promises";
 import { uniquePath } from "./downloads";
 
+/** The most bytes of a name: systems take 255, and " (12).pdf" may follow. */
+const MAX_BYTES = 200;
+
+/** The start of `text` that fits, cut between whole characters. */
+function fitting(text: string): string {
+  let out = "";
+  let bytes = 0;
+  for (const char of text) {
+    bytes += Buffer.byteLength(char);
+    if (bytes > MAX_BYTES) break;
+    out += char;
+  }
+  return out;
+}
+
 /** A file name from a page's title, that every system takes. */
 export function pdfName(title: string, fallback: string): string {
   const clean = (text: string) =>
-    text
-      // eslint-disable-next-line no-control-regex
-      .replace(/[\u0000-\u001f\u007f<>:"/\\|?*\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 120)
-      .replace(/^[. ]+|[. ]+$/g, "");
+    fitting(
+      text
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\u0000-\u001f\u007f<>:"/\\|?*\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 120),
+    ).replace(/^[. ]+|[. ]+$/g, "");
   let name = clean(title) || clean(fallback) || "Luma";
   // Names Windows keeps for itself.
   if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name)) name = `_${name}`;

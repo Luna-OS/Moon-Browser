@@ -27,11 +27,15 @@ const script = (action: "look" | "pause" | "play") => `(() => {
   return { playing: all.some(heard), held: all.some(held) };
 })()`;
 
-async function inFrame(frame: WebFrameMain, code: string): Promise<MediaFound> {
+async function inFrame(
+  frame: WebFrameMain,
+  action: "look" | "pause" | "play",
+): Promise<MediaFound> {
   // Pages answer this: only yes or no is taken from it. A frame that hangs
-  // is not waited for.
+  // is not waited for. Only going on, which the person asked for, counts as
+  // their click there: anything else would let the page open windows by itself.
   const answer: unknown = await Promise.race([
-    frame.executeJavaScript(code, true).catch(() => null),
+    frame.executeJavaScript(script(action), action === "play").catch(() => null),
     new Promise((resolve) => setTimeout(resolve, 1500, null)),
   ]);
   const found = (answer ?? {}) as Record<string, unknown>;
@@ -40,9 +44,7 @@ async function inFrame(frame: WebFrameMain, code: string): Promise<MediaFound> {
 
 export async function lookAtMedia(wc: WebContents): Promise<MediaFound> {
   if (wc.isDestroyed()) return { playing: false, held: false };
-  const found = await Promise.all(
-    wc.mainFrame.framesInSubtree.map((f) => inFrame(f, script("look"))),
-  );
+  const found = await Promise.all(wc.mainFrame.framesInSubtree.map((f) => inFrame(f, "look")));
   return { playing: found.some((f) => f.playing), held: found.some((f) => f.held) };
 }
 
@@ -50,12 +52,12 @@ export async function lookAtMedia(wc: WebContents): Promise<MediaFound> {
 export async function controlMedia(wc: WebContents, action: "pause" | "play"): Promise<MediaFound> {
   if (wc.isDestroyed()) return { playing: false, held: false };
   const frames = wc.mainFrame.framesInSubtree;
-  if (action === "pause") await Promise.all(frames.map((f) => inFrame(f, script("pause"))));
+  if (action === "pause") await Promise.all(frames.map((f) => inFrame(f, "pause")));
   else {
     // One thing goes on, not one in every frame.
     for (const frame of frames)
-      if ((await inFrame(frame, script("look"))).held) {
-        await inFrame(frame, script("play"));
+      if ((await inFrame(frame, "look")).held) {
+        await inFrame(frame, "play");
         break;
       }
   }

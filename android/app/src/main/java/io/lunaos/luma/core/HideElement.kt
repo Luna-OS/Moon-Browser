@@ -252,8 +252,8 @@ object HideElement {
     private const val TEXTS =
         """{ hint: "Tap what to hide", larger: "Larger", smaller: "Smaller", hide: "Hide", cancel: "Cancel" }"""
 
-    /** Starts the picker, which waits for a tap. Its answer is fetched with [ANSWER]. */
-    const val START = "(() => { delete window.__lumaPicked; ($PICKER)($TEXTS, null)" +
+    /** Starts the picker (once: one that is open stays), which waits for a tap. Its answer is fetched with [ANSWER]. */
+    const val START = "(() => { if (window.__lumaPicker) return; delete window.__lumaPicked; ($PICKER)($TEXTS, null)" +
         ".then((s) => { window.__lumaPicked = { selector: s }; }, () => { window.__lumaPicked = { selector: null }; }); })()"
 
     /** The picker's answer, or null while the person is still choosing. */
