@@ -15,7 +15,7 @@
  */
 import { ipcMain, safeStorage, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { t } from "@shared/i18n";
 import {
@@ -39,7 +39,7 @@ import {
 } from "@shared/passwords";
 import type { Browser } from "./browser";
 import { profilePath } from "./paths";
-import { replaceFileSync } from "./replace-file";
+import { readFileSettledSync, replaceFileSync } from "./replace-file";
 
 interface StoredPasswords {
   version: 1;
@@ -76,7 +76,7 @@ export class PasswordStore {
     if (!existsSync(this.file)) return this.data;
     try {
       const raw = JSON.parse(
-        safeStorage.decryptString(readFileSync(this.file)),
+        safeStorage.decryptString(readFileSettledSync(this.file)),
       ) as Partial<StoredPasswords>;
       if (Array.isArray(raw.logins))
         this.data.logins = raw.logins.filter(

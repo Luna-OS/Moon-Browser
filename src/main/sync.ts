@@ -11,7 +11,7 @@
  * system's keyring; without one, there is no pairing at all.
  */
 import { safeStorage } from "electron";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { networkInterfaces, hostname } from "node:os";
 import { randomUUID } from "node:crypto";
@@ -32,7 +32,7 @@ import {
 } from "@shared/sync";
 import type { Browser } from "./browser";
 import { profilePath } from "./paths";
-import { replaceFileSync } from "./replace-file";
+import { readFileSettledSync, replaceFileSync } from "./replace-file";
 import {
   b64u,
   newPairing,
@@ -83,6 +83,8 @@ export class SyncService {
   private readonly seen = new Map<string, number>();
   private failures: number[] = [];
   private lockedUntil = 0;
+  /** There is a file, but this run couldn't open it: a copy is kept before it is written over. */
+  private unreadable = false;
 
   constructor(private readonly browser: Browser) {}
 
@@ -104,10 +106,11 @@ export class SyncService {
     let stored: Stored = { id: randomUUID(), devices: [] };
     if (existsSync(this.file) && this.canEncrypt()) {
       try {
-        const raw = JSON.parse(safeStorage.decryptString(readFileSync(this.file))) as Stored;
+        const raw = JSON.parse(safeStorage.decryptString(readFileSettledSync(this.file))) as Stored;
         if (typeof raw.id === "string" && Array.isArray(raw.devices)) stored = raw;
       } catch (err) {
-        console.warn("[sync] the paired devices can't be read; pair again:", err);
+        console.warn("[sync] the paired devices can't be read:", err);
+        this.unreadable = true;
       }
     }
     this.data = stored;
@@ -116,8 +119,13 @@ export class SyncService {
 
   private save(): void {
     if (!this.data || !this.canEncrypt()) return;
+    const sealed = safeStorage.encryptString(JSON.stringify(this.data));
+    if (this.unreadable) {
+      copyFileSync(this.file, `${this.file}.unreadable-${Date.now()}`);
+      this.unreadable = false;
+    }
     const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, safeStorage.encryptString(JSON.stringify(this.data)), { mode: 0o600 });
+    writeFileSync(tmp, sealed, { mode: 0o600 });
     replaceFileSync(tmp, this.file);
   }
 

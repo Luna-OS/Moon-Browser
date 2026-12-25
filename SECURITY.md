@@ -221,11 +221,16 @@ checks an app or disk image from it before it first opens.
 
 ### Data at rest
 
-History, bookmarks, the reading list, open tabs, downloads and site permissions are sealed with
-the system's key store (Electron's `safeStorage`: DPAPI, the Keychain, the Linux keyring); where a
-Linux system has none, they are plain files. Settings are plain JSON. Cookies are encrypted (see
-fuses). Saved passwords are sealed the same way and never written without a key store; showing,
-copying or exporting one asks Touch ID or the vault's passphrase first (*Settings → Passwords*).
+History, bookmarks, the reading list, open tabs, downloads, site permissions and what you hid on
+websites are sealed with the system's key store (Electron's `safeStorage`: DPAPI, the Keychain,
+the Linux keyring); where a Linux system has none, they are plain files. Settings are plain JSON.
+Cookies are encrypted (see fuses). Saved passwords are sealed the same way and never written
+without a key store; showing, copying or exporting one asks Touch ID or the vault's passphrase
+first (*Settings → Passwords*).
+
+A file Luma can't read at start-up — held by a virus scanner, or damaged — is never written over:
+a copy is put aside first. Bookmarks, the reading list and settings also keep one second copy, at
+most a day old, sealed exactly like the first.
 
 Two-factor secrets and Luma's own passkeys (macOS, Linux) are in a vault of their own
 (`src/main/authenticator.ts`): AES-256-GCM under a key scrypt (N=2^17, r=8, p=1) makes from a

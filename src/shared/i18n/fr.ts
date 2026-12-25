@@ -929,4 +929,35 @@ export default `
 926|Ces touches ne peuvent pas servir de raccourci.
 927|Cliquez sur les touches, puis appuyez sur ⌘, ⌥ ou ⌃ avec une autre touche. Échap annule.
 928|Cliquez sur les touches, puis appuyez sur Ctrl ou Alt avec une autre touche. Échap annule.
+929|Plus grand
+930|Plus petit
+931|Lire
+932|Choisissez ce qu’il faut masquer
+933|Cette partie de la page ne peut pas être masquée.
+934|Masqué sur ce site. Luma Shield l’affiche à nouveau.
+935|Masquer cette partie de la page…
+936|Masquer une partie de cette page
+937|1 partie de ce site est masquée
+938|{0} parties de ce site sont masquées
+939|Afficher à nouveau
+940|Enregistré en PDF dans vos téléchargements.
+941|La page n’a pas pu être enregistrée en PDF.
+942|Enregistrer en PDF
+943|Copier le lien sans pistage
+944|Copier le lien vers ce passage
+945|Lien copié.
+946|Adresse copiée.
+947|Copier l’adresse de la page
+948|Code QR de cette page
+949|L’adresse est trop longue pour un code QR.
+950|Visez-le avec l’appareil photo du téléphone pour y ouvrir la page.
+951|Lecture dans vos onglets
+952|Rien n’est en cours de lecture.
+953|{0} favoris ajoutés.
+954|Favoris enregistrés. Tous les navigateurs peuvent ouvrir ce fichier.
+955|Importer des favoris
+956|Exporter les favoris
+957|Fichier de favoris (HTML)
+958|Ce n’est pas un fichier de favoris.
+959|Ce fichier est trop volumineux
 `;

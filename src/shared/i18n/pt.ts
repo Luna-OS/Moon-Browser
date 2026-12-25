@@ -929,4 +929,35 @@ export default `
 926|Essas teclas não podem ser um atalho.
 927|Clique nas teclas e pressione ⌘, ⌥ ou ⌃ junto com outra tecla. Esc cancela.
 928|Clique nas teclas e pressione Ctrl ou Alt junto com outra tecla. Esc cancela.
+929|Maior
+930|Menor
+931|Reproduzir
+932|Escolha o que ocultar
+933|Esta parte da página não pode ser ocultada.
+934|Oculto neste site. O Luma Shield mostra de novo.
+935|Ocultar esta parte da página…
+936|Ocultar uma parte desta página
+937|1 parte deste site está oculta
+938|{0} partes deste site estão ocultas
+939|Mostrar de novo
+940|Salvo como PDF nos seus downloads.
+941|Não foi possível salvar a página como PDF.
+942|Salvar como PDF
+943|Copiar link sem rastreamento
+944|Copiar link para este trecho
+945|Link copiado.
+946|Endereço copiado.
+947|Copiar o endereço da página
+948|Código QR desta página
+949|O endereço é longo demais para um código QR.
+950|Aponte a câmera do celular para abrir a página nele.
+951|Tocando nas suas abas
+952|Nada está tocando.
+953|{0} favoritos adicionados.
+954|Favoritos salvos. Qualquer navegador pode abrir este arquivo.
+955|Importar favoritos
+956|Exportar favoritos
+957|Arquivo de favoritos (HTML)
+958|Isto não é um arquivo de favoritos.
+959|Este arquivo é grande demais
 `;

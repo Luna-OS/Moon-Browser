@@ -929,4 +929,35 @@ export default `
 926|Estas teclas no pueden ser un atajo.
 927|Haz clic en las teclas y pulsa ⌘, ⌥ o ⌃ junto con otra tecla. Esc cancela.
 928|Haz clic en las teclas y pulsa Ctrl o Alt junto con otra tecla. Esc cancela.
+929|Más grande
+930|Más pequeño
+931|Reproducir
+932|Elige qué ocultar
+933|Esta parte de la página no se puede ocultar.
+934|Oculto en este sitio. Luma Shield lo vuelve a mostrar.
+935|Ocultar esta parte de la página…
+936|Ocultar una parte de esta página
+937|1 parte de este sitio está oculta
+938|{0} partes de este sitio están ocultas
+939|Volver a mostrar
+940|Guardado como PDF en tus descargas.
+941|No se pudo guardar la página como PDF.
+942|Guardar como PDF
+943|Copiar enlace sin rastreo
+944|Copiar enlace a este pasaje
+945|Enlace copiado.
+946|Dirección copiada.
+947|Copiar la dirección de la página
+948|Código QR de esta página
+949|La dirección es demasiado larga para un código QR.
+950|Apunta con la cámara del móvil para abrir la página allí.
+951|Reproduciéndose en tus pestañas
+952|No se está reproduciendo nada.
+953|{0} marcadores añadidos.
+954|Marcadores guardados. Cualquier navegador puede abrir este archivo.
+955|Importar marcadores
+956|Exportar marcadores
+957|Archivo de marcadores (HTML)
+958|Esto no es un archivo de marcadores.
+959|Este archivo es demasiado grande
 `;

@@ -929,4 +929,35 @@ export default `
 926|Questi tasti non possono essere una scorciatoia.
 927|Fai clic sui tasti, poi premi ⌘, ⌥ o ⌃ insieme a un altro tasto. Esc annulla.
 928|Fai clic sui tasti, poi premi Ctrl o Alt insieme a un altro tasto. Esc annulla.
+929|Più grande
+930|Più piccolo
+931|Riproduci
+932|Scegli cosa nascondere
+933|Questa parte della pagina non si può nascondere.
+934|Nascosto su questo sito. Luma Shield lo mostra di nuovo.
+935|Nascondi questa parte della pagina…
+936|Nascondi una parte di questa pagina
+937|1 parte di questo sito è nascosta
+938|{0} parti di questo sito sono nascoste
+939|Mostra di nuovo
+940|Salvata come PDF nei tuoi download.
+941|Impossibile salvare la pagina come PDF.
+942|Salva come PDF
+943|Copia link senza tracciamento
+944|Copia link a questo passaggio
+945|Link copiato.
+946|Indirizzo copiato.
+947|Copia l’indirizzo della pagina
+948|Codice QR di questa pagina
+949|L’indirizzo è troppo lungo per un codice QR.
+950|Inquadralo con la fotocamera del telefono per aprire lì la pagina.
+951|In riproduzione nelle tue schede
+952|Nessuna riproduzione in corso.
+953|{0} segnalibri aggiunti.
+954|Segnalibri salvati. Ogni browser può aprire questo file.
+955|Importa segnalibri
+956|Esporta segnalibri
+957|File di segnalibri (HTML)
+958|Questo non è un file di segnalibri.
+959|Questo file è troppo grande
 `;

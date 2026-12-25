@@ -30,6 +30,15 @@ describe("readable typing", () => {
     expect(el.style.getPropertyValue("color")).toBe("rgb(17, 17, 17)");
   });
 
+  it("knows the dark page behind a see-through field", () => {
+    document.documentElement.style.colorScheme = "dark";
+    const el = field(
+      '<input style="color: rgb(240, 240, 240); background-color: rgba(0, 0, 0, 0)">',
+    );
+    expect(el.style.color).toBe("rgb(240, 240, 240)");
+    document.documentElement.style.colorScheme = "";
+  });
+
   it("leaves readable fields and other inputs alone", () => {
     expect(
       field('<input style="color: rgb(20, 20, 20); background-color: rgb(255, 255, 255)">').style
@@ -42,8 +51,15 @@ describe("readable typing", () => {
   });
 });
 
-describe("the Android copy", () => {
-  it("is the same script as on the desktop", async () => {
+describe("the copies in the apps", () => {
+  it("are the same script as on the desktop (iPhone)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const swift = readFileSync(`${process.cwd()}/ios/Luma/Browser/PageScripts.swift`, "utf8");
+    const copy = /static let fieldContrast = #"""\n([\s\S]*?)\n {4}"""#/.exec(swift)?.[1];
+    expect(copy?.replace(/^ {4}/gm, "")).toBe(FIELD_CONTRAST_SCRIPT);
+  });
+
+  it("are the same script as on the desktop (Android)", async () => {
     const { readFileSync } = await import("node:fs");
     const kotlin = readFileSync(
       `${process.cwd()}/android/app/src/main/java/io/lunaos/luma/core/FieldContrast.kt`,

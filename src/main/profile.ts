@@ -14,6 +14,7 @@ import {
   repairTree,
 } from "@shared/bookmarks";
 import type { PermissionSet } from "@shared/extensions";
+import { parseHiddenElements, type HiddenElementsMap } from "@shared/hidden-elements";
 import type { ImportedNode } from "@shared/import";
 import { sanitizeSettings } from "@shared/settings";
 import type {
@@ -356,6 +357,8 @@ export class Profile {
   readonly downloads: JsonStore<DownloadInfo[]>;
   readonly permissions: JsonStore<PermissionMap>;
   readonly zoom: JsonStore<Record<string, number>>;
+  /** Parts of websites hidden by hand (src/main/hide-element.ts). */
+  readonly hidden: JsonStore<HiddenElementsMap>;
   /** Extensions the user switched off, and the ones not shown in the toolbar. */
   readonly extensions: JsonStore<ExtensionPrefs>;
   readonly session: JsonStore<SavedSession>;
@@ -371,17 +374,22 @@ export class Profile {
   private topSitesCache: { key: string; sites: HistoryEntry[] } | null = null;
 
   constructor(readonly platform: string) {
-    this.settings = JsonStore.load(profilePath("settings.json"), (raw) =>
-      sanitizeSettings(raw, platform),
+    this.settings = JsonStore.load(
+      profilePath("settings.json"),
+      (raw) => sanitizeSettings(raw, platform),
+      { spare: true },
     );
     this.history = JsonStore.load(profilePath("history.json"), parseHistory, {
       serialize: (m) => [...m.values()],
       delay: 3000,
     });
-    this.bookmarks = JsonStore.load(profilePath("bookmarks.json"), parseBookmarks);
+    this.bookmarks = JsonStore.load(profilePath("bookmarks.json"), parseBookmarks, {
+      spare: true,
+    });
     this.downloads = JsonStore.load(profilePath("downloads.json"), parseDownloads);
     this.permissions = JsonStore.load(profilePath("permissions.json"), parsePermissions);
     this.zoom = JsonStore.load(profilePath("zoom.json"), parseZoom);
+    this.hidden = JsonStore.load(profilePath("hidden-elements.json"), parseHiddenElements);
     const ids = (v: unknown) =>
       Array.isArray(v) ? v.filter((s): s is string => typeof s === "string").slice(0, 1000) : [];
     this.extensions = JsonStore.load(profilePath("extensions.json"), (raw): ExtensionPrefs => ({
@@ -402,7 +410,7 @@ export class Profile {
     }));
     this.session = JsonStore.load(profilePath("session.json"), parseSession, { delay: 2000 });
     this.searches = JsonStore.load(profilePath("searches.json"), parseSearches);
-    this.reading = JsonStore.load(profilePath("reading.json"), parseReading);
+    this.reading = JsonStore.load(profilePath("reading.json"), parseReading, { spare: true });
     this.syncRemoved = JsonStore.load(profilePath("sync-removed.json"), (raw) => {
       const r = isObj(raw) ? raw : {};
       const tombs = (v: unknown): Tombstone[] =>
@@ -433,7 +441,7 @@ export class Profile {
   /**
    * Keeps what tells about the person encrypted from now on: the history,
    * the bookmarks, the open tabs, the searches, the downloads, the sites'
-   * permissions and zoom levels. Called once the app is ready (the keyring
+   * permissions, zoom levels and hidden parts. Called once the app is ready (the keyring
    * isn't before). Settings and counters stay plain: they are needed before
    * that, and say nothing about where anyone went.
    */
@@ -444,6 +452,7 @@ export class Profile {
       this.downloads,
       this.permissions,
       this.zoom,
+      this.hidden,
       this.session,
       this.searches,
       this.reading,
@@ -462,6 +471,7 @@ export class Profile {
       this.downloads,
       this.permissions,
       this.zoom,
+      this.hidden,
       this.extensions,
       this.session,
       this.stats,

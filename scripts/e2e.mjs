@@ -49,6 +49,11 @@ const PAGES = {
     <p><button id="signin" onclick="window.open('/signin', 'signin', 'width=420,height=520')">Continue with an account</button>
       <a id="source" href="/second" target="_blank">A source</a></p>
     <script>addEventListener("message", (e) => { document.body.dataset.signedIn = e.data; });</script></body>`,
+  // Something to hide, under a policy that lets no foreign style or script in.
+  "/parts": `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; require-trusted-types-for 'script'"><title>Parts of a page</title><body style="margin:0;font:16px sans-serif">
+    <p id="story">The moon rises over the well-known hills.</p>
+    <main><section class="promo x9f3k2"><div><b>Buy now</b></div></section><section class="promo"><p>Second</p></section></main></body>`,
+  "/song": `<!doctype html><title>Moon song</title><body><audio id="song" src="/tone.wav" loop></audio></body>`,
   // The window a sign-in opens: it reports back to the page that opened it, and closes.
   "/signin": `<!doctype html><title>Sign-in window</title><body style="padding:2rem"><h1>Signing in…</h1>
     <script>setTimeout(() => { opener?.postMessage("yes", "*"); setTimeout(() => close(), 300); }, 600);</script></body>`,
@@ -299,6 +304,27 @@ const server = createServer((req, res) => {
     res.end(
       '<!doctype html><title>Form</title><body style="background:#fff;color:#000"><p>Sign up</p><input id="f" style="color:#000;background:#000"><div style="background:#141030;color-scheme:dark"><select id="s" style="background:rgba(185,174,251,.07);color:#fbf7f0"><option>Deutschland<option>Frankreich</select></div></body>',
     );
+    return;
+  }
+  if (req.url === "/tone.wav") {
+    // Ten seconds of a quiet tone.
+    const samples = 80_000;
+    const wav = Buffer.alloc(44 + samples);
+    wav.write("RIFF", 0);
+    wav.writeUInt32LE(36 + samples, 4);
+    wav.write("WAVEfmt ", 8);
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(8000, 24);
+    wav.writeUInt32LE(8000, 28);
+    wav.writeUInt16LE(1, 32);
+    wav.writeUInt16LE(8, 34);
+    wav.write("data", 36);
+    wav.writeUInt32LE(samples, 40);
+    for (let i = 0; i < samples; i++) wav[44 + i] = 128 + Math.round(20 * Math.sin(i / 3));
+    res.writeHead(200, { "content-type": "audio/wav", "content-length": wav.length });
+    res.end(wav);
     return;
   }
   if (req.url === "/shield-hop") {
@@ -1996,6 +2022,146 @@ try {
         }),
       "the screenshot on the clipboard",
     );
+    await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+  });
+
+  /** Runs code in the page whose address ends in `path`, or sends it input. */
+  const onPage = (path, code) =>
+    app.evaluate(
+      ({ webContents }, [path, code]) =>
+        webContents
+          .getAllWebContents()
+          .find((w) => w.getURL().endsWith(path))
+          ?.executeJavaScript(code, true),
+      [path, code],
+    );
+  const inputOn = (path, events) =>
+    app.evaluate(
+      ({ webContents }, [path, events]) => {
+        const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith(path));
+        for (const event of events) wc.sendInputEvent(event);
+      },
+      [path, events],
+    );
+  // The window's state as the interface gets it, kept up to date from here on.
+  await ui.evaluate(() => {
+    window.moonUI.onState((state) => (window.e2eState = state));
+  });
+  const windowState = () => ui.evaluate(() => window.e2eState);
+
+  await check("parts of a website are hidden by hand, and shown again", async () => {
+    const run = (command) => ui.evaluate((c) => window.moonUI.command(c), command);
+    await run({ type: "openUrl", url: `${base}/parts`, disposition: "foreground" });
+    await waitFor(
+      async () => (await onPage("/parts", "document.readyState")) === "complete",
+      "the page",
+    );
+    const picking = () => onPage("/parts", `document.documentElement.childElementCount > 2`);
+    const displays = () =>
+      onPage(
+        "/parts",
+        `[...document.querySelectorAll(".promo")].map((e) => getComputedStyle(e).display).join()`,
+      );
+    const key = (keyCode) =>
+      inputOn("/parts", [
+        { type: "keyDown", keyCode },
+        { type: "keyUp", keyCode },
+      ]);
+    await run({ type: "hideElement" });
+    await waitFor(picking, "the picker");
+    const at = await onPage(
+      "/parts",
+      `(() => { const r = document.querySelector("b").getBoundingClientRect();
+        return { x: Math.round(r.x + 6), y: Math.round(r.y + 6) }; })()`,
+    );
+    await inputOn("/parts", [
+      { type: "mouseMove", ...at },
+      { type: "mouseDown", button: "left", clickCount: 1, ...at },
+      { type: "mouseUp", button: "left", clickCount: 1, ...at },
+    ]);
+    await new Promise((r) => setTimeout(r, 200));
+    await shot("16-hide-part");
+    await key("Return");
+    await waitFor(async () => (await displays()) === "none,block", "the advert hidden, whole");
+    await waitFor(
+      async () => (await windowState())?.protection.hidden === 1,
+      "Luma Shield to know of it",
+    );
+    // Escape changes nothing, and the page comes up again without the part.
+    await run({ type: "hideElement" });
+    await waitFor(picking, "the picker again");
+    await key("Escape");
+    await waitFor(async () => !(await picking()), "the picker gone");
+    await run({ type: "reload" });
+    await new Promise((r) => setTimeout(r, 400));
+    await waitFor(async () => (await displays()) === "none,block", "it hidden after a reload");
+    await ui.getByRole("button", { name: "Luma Shield" }).click();
+    await shot("16b-hidden-parts");
+    await ui.getByRole("button", { name: "Show again" }).click();
+    await waitFor(async () => (await displays()) === "block,block", "everything back");
+    await ui.keyboard.press("Escape");
+  });
+
+  await check("a page as a PDF, its address and its QR code", async () => {
+    const run = (command) => ui.evaluate((c) => window.moonUI.command(c), command);
+    await run({ type: "savePdf" });
+    const file = await waitFor(
+      async () => (await windowState())?.downloads.find((d) => d.filename.startsWith("Parts of")),
+      "the PDF among the downloads",
+    );
+    try {
+      if ((await readFile(file.path)).subarray(0, 5).toString() !== "%PDF-")
+        throw new Error("that is no PDF");
+    } finally {
+      await rm(file.path, { force: true });
+    }
+    await run({ type: "copyAddress" });
+    await waitFor(
+      async () => (await app.evaluate(({ clipboard }) => clipboard.readText())) === `${base}/parts`,
+      "the address on the clipboard",
+    );
+    await run({ type: "qrCode" });
+    await ui.getByRole("img", { name: "QR code for this page" }).waitFor({ timeout: 5000 });
+    await shot("16c-qr-code");
+    await ui.keyboard.press("Escape");
+  });
+
+  await check("the media button pauses what plays in another tab", async () => {
+    await ui.evaluate(
+      (url) => window.moonUI.command({ type: "openUrl", url, disposition: "background" }),
+      `${base}/song`,
+    );
+    await waitFor(
+      async () => (await onPage("/song", "document.readyState")) === "complete",
+      "the song's page",
+    );
+    await onPage("/song", `document.getElementById("song").play().then(() => 1)`);
+    const button = ui.getByRole("button", { name: "Playing in your tabs" });
+    try {
+      await button.waitFor({ timeout: 6000 });
+    } catch {
+      // A machine without sound: Chromium never calls the tab audible there.
+      await app.evaluate(({ webContents }) => {
+        const wc = webContents.getAllWebContents().find((w) => w.getURL().endsWith("/song"));
+        wc.emit("audio-state-changed", { audible: true });
+      });
+      await button.waitFor({ timeout: 5000 });
+    }
+    await button.click();
+    const panel = ui.getByRole("dialog", { name: "Playing in your tabs" });
+    await panel.getByText("Moon song").waitFor({ timeout: 5000 });
+    await shot("16d-media");
+    await panel.getByRole("button", { name: "Pause", exact: true }).click();
+    await waitFor(() => onPage("/song", `document.getElementById("song").paused`), "the pause");
+    await panel.getByRole("button", { name: "Play", exact: true }).click();
+    await waitFor(() => onPage("/song", `!document.getElementById("song").paused`), "it to go on");
+    await panel.getByRole("button", { name: /Moon song/ }).click();
+    await waitFor(async () => {
+      const state = await windowState();
+      return state.tabs.find((t) => t.id === state.activeId)?.title === "Moon song";
+    }, "the song's tab in front");
+    await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
+    await waitFor(async () => (await windowState()).media.length === 0, "nothing left playing");
     await ui.evaluate(() => window.moonUI.command({ type: "closeTab" }));
   });
 

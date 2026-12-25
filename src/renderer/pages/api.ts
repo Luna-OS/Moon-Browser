@@ -132,6 +132,9 @@ export const api = {
   showBookmarksBar: (visible: boolean) => m().invoke("bookmarks.showBar", visible) as Promise<void>,
   addBookmarkFolder: (title: string, parent: string | null) =>
     m().invoke("bookmarks.addFolder", title, parent) as Promise<Bookmark>,
+  exportBookmarks: () => m().invoke("bookmarks.export") as Promise<boolean>,
+  importBookmarkFile: () =>
+    m().invoke("bookmarks.importFile") as Promise<{ added: number; error?: string } | null>,
   removeBookmark: (id: string) => m().invoke("bookmarks.remove", id) as Promise<void>,
   downloads: () => m().invoke("downloads.list") as Promise<DownloadInfo[]>,
   downloadAction: (id: string, action: DownloadAction) =>

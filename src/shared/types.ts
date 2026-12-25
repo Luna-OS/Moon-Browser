@@ -332,6 +332,19 @@ export interface Rect {
   height: number;
 }
 
+/** A tab that plays something, for the media button. */
+export interface MediaInfo {
+  tabId: number;
+  title: string;
+  /** The site's name ("youtube.com"). */
+  site: string;
+  favicon: string | null;
+  playing: boolean;
+  /** Luma can pause it and go on with it (not where a page mixes its own sound). */
+  controllable: boolean;
+  muted: boolean;
+}
+
 /** Everything the browser UI of one window renders. */
 export interface WindowState {
   windowId: number;
@@ -350,7 +363,10 @@ export interface WindowState {
   currentBookmark: Bookmark | null;
   /** What the bookmarks bar shows: its bookmarks and folders. */
   bookmarksBar: Bookmark[];
-  protection: { adblock: boolean; siteAllowed: boolean; site: string };
+  /** `hidden`: how many parts of this site the person hid. */
+  protection: { adblock: boolean; siteAllowed: boolean; site: string; hidden: number };
+  /** What plays in the tabs (of every window like this one), or was just paused. */
+  media: MediaInfo[];
   /**
    * The active page's site and its permissions, for the panel behind the
    * address bar's site icon; `blocked`: what it asked for this time and Luma

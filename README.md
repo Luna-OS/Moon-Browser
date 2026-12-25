@@ -28,6 +28,9 @@ and their place as the default browser.
   including cosmetic filters
   and scriptlets, on Brave's fast adblock-rust engine. Optional cookie-banner and annoyance lists.
   One click switches it off per site.
+- **Hide any part of a page** — right-click → *Hide this part of the page…* marks what is under
+  the pointer (*Larger* and *Smaller* adjust it), and it stays away on every visit. Luma Shield's
+  panel shows it again. In Luma for Android: *Hide Part of Page* in the menu.
 - **Import from Comet** — bookmarks (with their folders, just as they were) and history from
   Comet, Chrome, Brave, Edge, Helium, Vivaldi or any other Chromium browser, and from Zen, Firefox
   and other Firefox-based browsers, read directly from its profile folder — Chrome's bookmarks
@@ -130,6 +133,12 @@ and their place as the default browser.
   once, renames it or moves things to another folder. Folders hold folders: *New folder in …*
   in a folder's menu, its right-click menu, the star's editor (`+`) and on `moon://bookmarks`. Show the bar or not — your choice: in the menu, on
   `moon://bookmarks`, in the star's editor, with a right-click on the bar or with `Ctrl Shift B`
+- **Bookmarks as a file** — `moon://bookmarks` imports the HTML file every browser exports, and
+  exports one itself
+- **What's playing, one click away** — when another tab plays sound or video, a button in the
+  toolbar pauses it, mutes it or takes you there
+- **Pages to take along** — save one as a PDF, show its address as a QR code for your phone, copy
+  it without tracking, or copy a link straight to the passage you selected
 - History of visited pages and of searches (History → Pages / Searches), downloads, find in page, zoom per site, print, full screen, developer tools
 - **Night and day themes** (or follow the system); websites follow along when they support dark
   mode

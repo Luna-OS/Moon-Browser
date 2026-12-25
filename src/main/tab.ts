@@ -8,6 +8,8 @@ import { PAGE_BACKGROUND } from "@shared/chrome-colors";
 import { shouldFallBackToHttp } from "@shared/https";
 import { isInternalUrl, isNewTabUrl, NEWTAB_URL } from "@shared/internal";
 import { displayUrl } from "@shared/display";
+import { hiddenCss } from "@shared/hidden-elements";
+import { t } from "@shared/i18n";
 import { isEmbedAdPopup, originOf, protectionSiteOf } from "@shared/sites";
 import { isTikTok, tiktokPrefs } from "@shared/tiktok";
 import type { ReaderArticle, SecurityState, TabError, TabInfo } from "@shared/types";
@@ -17,6 +19,8 @@ import { isPerplexity, PERPLEXITY_CSS } from "./perplexity/theme";
 import { FIELD_CONTRAST_SCRIPT, FIELD_CONTRAST_WORLD } from "./field-contrast";
 import { SELECT_CONTRAST_SCRIPT } from "./select-contrast";
 import { FORCE_DARK_CSS, FORCE_DARK_WORLD, LIGHT_PAGE_SCRIPT } from "./force-dark";
+import { PICKER_WORLD, pickerScript } from "./hide-element";
+import { controlMedia, lookAtMedia, type MediaFound } from "./media";
 import { MAX_FAVICON_LENGTH, type SavedTab } from "./profile";
 import { extractScript, parseArticle, READER_WORLD, readerableScript } from "./reader";
 import { tiktokScript } from "./tiktok/page";
@@ -139,6 +143,12 @@ export class Tab {
   pinned: boolean;
   muted = false;
   audible = false;
+  /** What plays or was just paused here, for the media button (src/main/media.ts). */
+  media: { playing: boolean; controllable: boolean } | null = null;
+  private mediaTimer: NodeJS.Timeout | null = null;
+  /** The inserted style that hides parts of the page (applyHidden). */
+  private hiddenStyle: string | null = null;
+  private hiddenRun = 0;
   loading = false;
   crashed = false;
   error: TabError | null = null;
@@ -322,6 +332,7 @@ export class Tab {
     this.contents = null;
     if (view) this.window.detach(view);
     this.browser.unregisterTab(this.contentsId);
+    this.showMedia(null);
     if (wc) this.browser.extensions.removeTab(wc);
     if (wc && !wc.isDestroyed()) wc.close();
   }
@@ -522,6 +533,90 @@ export class Tab {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Hides what the person hid on this site (`fresh`: in a page that just
+   * started, where no style of Luma's is yet).
+   */
+  async applyHidden(fresh = false): Promise<void> {
+    const wc = this.wc;
+    if (!wc || wc.isDestroyed()) return;
+    const run = ++this.hiddenRun;
+    if (fresh) this.hiddenStyle = null;
+    const before = this.hiddenStyle;
+    const site = protectionSiteOf(wc.getURL());
+    const css = site ? hiddenCss(this.browser.hidden.list(site, this.window.isPrivate)) : "";
+    if (!css && !before) return;
+    const key = css ? await wc.insertCSS(css, { cssOrigin: "user" }).catch(() => null) : null;
+    if (wc.isDestroyed()) return;
+    // Overtaken by a newer page or a newer change: this one goes again.
+    const old = run === this.hiddenRun ? before : key;
+    if (run === this.hiddenRun) this.hiddenStyle = key;
+    if (old) await wc.removeInsertedCSS(old).catch(() => undefined);
+  }
+
+  /** Lets the person choose a part of the page: its selector, "" or null (cancelled). */
+  async pickElement(at: { x: number; y: number } | null): Promise<string | null> {
+    const wc = this.wc;
+    if (!wc || wc.isDestroyed()) return null;
+    const url = wc.getURL();
+    wc.focus();
+    const zoom = wc.getZoomFactor();
+    const answer: unknown = await wc
+      .executeJavaScriptInIsolatedWorld(PICKER_WORLD, [
+        {
+          code: pickerScript(
+            {
+              hint: t("Choose what to hide"),
+              larger: t("Larger"),
+              smaller: t("Smaller"),
+              hide: t("Hide"),
+              cancel: t("Cancel"),
+            },
+            at && { x: at.x / zoom, y: at.y / zoom },
+          ),
+        },
+      ])
+      .catch(() => null);
+    if (typeof answer !== "string" || wc.isDestroyed()) return null;
+    return protectionSiteOf(wc.getURL()) === protectionSiteOf(url) ? answer : null;
+  }
+
+  /** Something started or stopped playing: looks at the page a moment later. */
+  private lookAtMediaSoon(): void {
+    if (this.mediaTimer) clearTimeout(this.mediaTimer);
+    this.mediaTimer = setTimeout(() => {
+      this.mediaTimer = null;
+      const wc = this.wc;
+      if (wc && !wc.isDestroyed() && (this.audible || this.media))
+        void lookAtMedia(wc).then((found) => this.setMedia(wc, found));
+    }, 150);
+  }
+
+  private setMedia(wc: WebContents, found: MediaFound): void {
+    if (this.wc !== wc) return;
+    const controllable = found.playing || found.held;
+    const playing = found.playing || (this.audible && !found.held);
+    this.showMedia(playing || found.held ? { playing, controllable } : null);
+  }
+
+  private showMedia(media: Tab["media"]): void {
+    if (this.media?.playing === media?.playing && this.media?.controllable === media?.controllable)
+      return;
+    this.media = media;
+    // Every window's media button may show this tab.
+    this.browser.updateAllWindows();
+  }
+
+  /** Pauses what plays in the tab, or goes on with it. */
+  async toggleMedia(): Promise<void> {
+    const wc = this.wc;
+    if (!wc || !this.media?.controllable) return;
+    const found = await controlMedia(wc, this.media.playing ? "pause" : "play");
+    if (this.wc !== wc) return;
+    const { playing, held } = found;
+    this.showMedia(playing || held ? { playing, controllable: true } : null);
   }
 
   toggleMute(): void {
@@ -733,6 +828,7 @@ export class Tab {
     wc.on("did-navigate", (_event, url) => {
       if (this.error && url === this.error.url) return;
       if (/^https?:/i.test(url)) this.popupOpener = this.popupFrame = null;
+      this.showMedia(null);
       this.url = url;
       this.blocked = 0;
       browser.permissions.cancelTab(this.id);
@@ -846,13 +942,18 @@ export class Tab {
       this.window.setHtmlFullscreen(this, false);
       this.loading = false;
       this.audible = false;
+      this.showMedia(null);
       this.window.layout();
       this.changed();
     });
     wc.on("audio-state-changed", (event) => {
       this.audible = event.audible;
+      this.lookAtMediaSoon();
       this.changedQuietly();
     });
+    // Chromium keeps a tab "audible" for two seconds after the sound: a pause shows at once.
+    wc.on("media-paused", () => this.media && this.lookAtMediaSoon());
+    wc.on("media-started-playing", () => this.media && this.lookAtMediaSoon());
     wc.on("found-in-page", (_event, result) => this.window.onFound(this, result));
     wc.on("context-menu", (_event, params) => showPageMenu(this, params));
     wc.on("before-input-event", (event, input) => {
@@ -924,6 +1025,7 @@ export class Tab {
       this.browser.upgraded.delete(this.id);
       if (view) this.window.detach(view);
       this.window.removeTab(this);
+      this.showMedia(null);
     });
 
     // Web pages may not navigate to Luma's own pages.

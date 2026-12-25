@@ -181,7 +181,7 @@ fun BrowserScreen(
         if (!chrome.editing) Toolbar(manager, tab, chrome, onShare)
     }
 
-    if (chrome.shieldOpen) ShieldDialog(tab) { chrome.shieldOpen = false }
+    if (chrome.shieldOpen) ShieldDialog(manager, tab) { chrome.shieldOpen = false }
     if (chrome.askTranslate) {
         var remember by remember { mutableStateOf(false) }
         AlertDialog(
@@ -353,7 +353,7 @@ private fun ShieldBadge(tab: Tab, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ShieldDialog(tab: Tab, onDismiss: () -> Unit) {
+private fun ShieldDialog(manager: TabManager, tab: Tab, onDismiss: () -> Unit) {
     val app = LumaApp.instance
     val settings = app.settings
     val host = tab.host ?: return
@@ -381,6 +381,17 @@ private fun ShieldDialog(tab: Tab, onDismiss: () -> Unit) {
                     if (app.shield.ruleCount == 0) {
                         Spacer(Modifier.height(8.dp))
                         Text("The filter lists are still loading.", color = Luma.colors.textMuted, fontSize = 13.sp)
+                    }
+                }
+                val hidden = manager.hiddenOn(tab).size
+                if (hidden > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (hidden == 1) "1 part of this site is hidden." else "$hidden parts of this site are hidden.",
+                            Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { manager.showHidden(tab); onDismiss() }) { Text("Show Again") }
                     }
                 }
             }
@@ -553,6 +564,9 @@ private fun MainMenu(manager: TabManager, tab: Tab, chrome: ChromeState, onShare
                 val wv = tab.webView
                 val ok = wv != null && PageTools.screenshot(app, wv)
                 app.notifyUser(if (ok) "Screenshot saved to Pictures/Luma." else "The screenshot could not be taken.")
+            }()
+            item("Hide Part of Page", Icons.Filled.VisibilityOff, url?.startsWith("http") == true && tab.webView != null) {
+                manager.hidePart(tab)
             }()
             item("Translate Page", Icons.Filled.Translate, url?.startsWith("http") == true) {
                 if (app.settings.translateConfirmed) url?.let { manager.load(tab, PageTools.translateUrl(it)) }

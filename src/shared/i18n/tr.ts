@@ -929,4 +929,35 @@ export default `
 926|Bu tuşlar kısayol olamaz.
 927|Tuşlara tıkla, sonra ⌘, ⌥ veya ⌃ ile birlikte başka bir tuşa bas. Esc iptal eder.
 928|Tuşlara tıkla, sonra Ctrl veya Alt ile birlikte başka bir tuşa bas. Esc iptal eder.
+929|Daha büyük
+930|Daha küçük
+931|Oynat
+932|Gizlenecek kısmı seç
+933|Sayfanın bu kısmı gizlenemiyor.
+934|Bu sitede gizlendi. Luma Shield yeniden gösterir.
+935|Sayfanın bu kısmını gizle…
+936|Bu sayfanın bir kısmını gizle
+937|Bu sitenin 1 kısmı gizli
+938|Bu sitenin {0} kısmı gizli
+939|Yeniden göster
+940|İndirilenlere PDF olarak kaydedildi.
+941|Sayfa PDF olarak kaydedilemedi.
+942|PDF olarak kaydet
+943|Bağlantıyı izleme olmadan kopyala
+944|Bu bölümün bağlantısını kopyala
+945|Bağlantı kopyalandı.
+946|Adres kopyalandı.
+947|Sayfanın adresini kopyala
+948|Bu sayfanın QR kodu
+949|Adres bir QR kod için çok uzun.
+950|Sayfayı telefonunda açmak için kamerayı koda tut.
+951|Sekmelerinde çalıyor
+952|Hiçbir şey çalmıyor.
+953|{0} yer imi eklendi.
+954|Yer imleri kaydedildi. Bu dosyayı her tarayıcı açabilir.
+955|Yer imlerini içe aktar
+956|Yer imlerini dışa aktar
+957|Yer imi dosyası (HTML)
+958|Bu bir yer imi dosyası değil.
+959|Bu dosya çok büyük
 `;
