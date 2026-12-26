@@ -15,7 +15,7 @@ import {
   randomBytes,
   randomUUID,
 } from "node:crypto";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { existsSync, readdirSync } from "node:fs";
 import { access, cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -4759,7 +4759,7 @@ try {
       if ((await chip2.getAttribute("aria-label"))?.includes("2 tabs") !== true)
         throw new Error(`the group has ${await chip2.getAttribute("aria-label")}`);
       // With it, the shown tab gets a WebGPU adapter even without a graphics
-      // card Chromium allows (here: none, on the CI machines but macOS's).
+      // card Chromium allows (as on most CI machines).
       const adapter = await waitFor(
         () =>
           again.evaluate(({ webContents }) => {
@@ -4773,7 +4773,17 @@ try {
         "a page to ask for WebGPU",
       );
       console.log(`      (WebGPU adapter with "on every graphics card": ${adapter})`);
-      if (process.platform !== "win32" && adapter === "none")
+      // On a Mac it runs on Metal, which GitHub's Intel Macs (virtual, without
+      // a graphics card) don't have; every Apple Silicon one does.
+      const possible =
+        process.platform === "darwin"
+          ? process.arch === "arm64" ||
+            /Metal/.test(
+              execFileSync("system_profiler", ["SPDisplaysDataType"], { encoding: "utf8" }),
+            )
+          : process.platform !== "win32";
+      if (!possible) console.log("      (no graphics card here that could offer one)");
+      else if (adapter === "none")
         throw new Error("no WebGPU adapter with WebGPU on every graphics card");
     } finally {
       await again.close().catch(() => undefined);
