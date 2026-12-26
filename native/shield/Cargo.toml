@@ -10,7 +10,7 @@ license = "MIT"
 crate-type = ["cdylib"]
 
 [dependencies]
-adblock = { version = "0.13", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "debug-info"] }
+adblock = { version = "0.14", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling", "debug-info"] }
 napi = { version = "3", default-features = false, features = ["napi8"] }
 napi-derive = "3"
 serde = { version = "1", features = ["derive"] }
