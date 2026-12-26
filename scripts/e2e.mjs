@@ -15,7 +15,7 @@ import {
   randomBytes,
   randomUUID,
 } from "node:crypto";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { existsSync, readdirSync } from "node:fs";
 import { access, cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -4722,6 +4722,7 @@ try {
     });
     const want = (await stripOrder()).join("|");
     await new Promise((r) => setTimeout(r, 2000));
+    const { webgl } = await app.evaluate(({ app: a }) => a.getGPUFeatureStatus());
     await app.close();
     // Also starts with "WebGPU on every graphics card" (Settings → System).
     const settingsFile = join(profile, "settings.json");
@@ -4773,14 +4774,12 @@ try {
         "a page to ask for WebGPU",
       );
       console.log(`      (WebGPU adapter with "on every graphics card": ${adapter})`);
-      // On a Mac it runs on Metal, which GitHub's Intel Macs (virtual, without
-      // a graphics card) don't have; every Apple Silicon one does.
+      // Without a graphics card it is calculated by the processor, which
+      // Chromium can't on a Mac: GitHub's Intel Macs are virtual, without one
+      // it uses at all (no WebGL either). Every Apple silicon Mac has one.
       const possible =
         process.platform === "darwin"
-          ? process.arch === "arm64" ||
-            /Metal/.test(
-              execFileSync("system_profiler", ["SPDisplaysDataType"], { encoding: "utf8" }),
-            )
+          ? process.arch === "arm64" || !webgl.startsWith("disabled")
           : process.platform !== "win32";
       if (!possible) console.log("      (no graphics card here that could offer one)");
       else if (adapter === "none")
