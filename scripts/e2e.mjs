@@ -4830,7 +4830,14 @@ try {
           .sort((a, b) => a.id - b.id);
         all.at(last ? -1 : 0).close();
       }, newest);
-    const ended = () => new Promise((done) => luma.on("close", done));
+    const ended = () =>
+      new Promise((done, fail) => {
+        const late = setTimeout(() => fail(new Error("Luma didn't end")), 30_000);
+        luma.on("close", () => {
+          clearTimeout(late);
+          done();
+        });
+      });
     /** Luma goes on without a window, as it always does on the Mac. */
     const stay = () =>
       luma.evaluate(({ app: a }) => {
@@ -4861,7 +4868,16 @@ try {
         env,
         stdio: "ignore",
       });
-      await new Promise((done) => other.on("exit", done));
+      await new Promise((done, fail) => {
+        const late = setTimeout(() => {
+          other.kill();
+          fail(new Error("the second start didn't hand over to the first"));
+        }, 30_000);
+        other.on("exit", () => {
+          clearTimeout(late);
+          done();
+        });
+      });
       await wait(FOUR, "the tabs and the link from the other app");
 
       // A quit that is called off: what is opened afterwards is saved, too.
@@ -4881,8 +4897,10 @@ try {
         await waitFor(async () => (await saved()) === 5, "the page saved after all", 12_000);
       else await new Promise((r) => setTimeout(r, 8000));
       // Ended the hard way, as by a crash or the computer switching off.
+      // By its own process id: on Windows Playwright's process is the shell around it.
+      const pid = await luma.evaluate(() => process.pid);
       let gone = ended();
-      luma.process().kill("SIGKILL");
+      process.kill(pid, "SIGKILL");
       await gone;
       luma = await start();
       await wait(FIVE, "the tabs after Luma was killed");
