@@ -57,7 +57,16 @@ import { profileCipher } from "./profile-cipher";
 import { readerUrl } from "./reader";
 import { SyncService } from "./sync";
 import { takeScreenshot, type ScreenshotMode } from "./screenshot";
-import { Profile, type SavedTab } from "./profile";
+import { Profile } from "./profile";
+import {
+  allTabsOf,
+  CLOSED_TOGETHER,
+  MAX_CLOSED_WINDOWS,
+  withATab,
+  worthKeeping,
+  type SavedTab,
+  type SavedWindow,
+} from "./saved-session";
 import { Importer } from "./importer";
 import { installPageDialogs } from "./page-dialogs";
 import { installPageWebAuthn } from "./page-webauthn";
@@ -69,16 +78,21 @@ import { TabGhost } from "./tab-ghost";
 import { handleInternalProtocol } from "./protocol";
 import { applySpellcheck, configureBrowsingSession } from "./sessions";
 import type { Tab } from "./tab";
+import { relaunch } from "./launch-args";
 import { Updater } from "./updater";
 import { MoonWindow, type WindowOptions } from "./window";
 
-interface ClosedTab {
+/** A closed tab, or a closed window with all its tabs. */
+type Closed = {
   /** For WindowState.recentlyClosed and reopening one by it. */
   id: number;
-  windowId: number;
-  index: number;
-  saved: SavedTab;
-}
+  at: number;
+} & ({ tab: SavedTab; windowId: number; index: number } | { window: SavedWindow });
+
+const MAX_CLOSED_TABS = 25;
+
+/** So long after quitting Luma should be gone; still there, the quit was called off. */
+const QUIT_TIME = 5_000;
 
 function hostOf(url: string): string {
   try {
@@ -130,7 +144,7 @@ export class Browser {
   private readonly tabsByContents = new Map<number, Tab>();
   /** The windows' AI assistant panels, by their page (webContents id). */
   private readonly panelsByContents = new Map<number, MoonWindow>();
-  private closedTabs: ClosedTab[] = [];
+  private closed: Closed[] = [];
   /** The article each tab's reader view shows (kept only while Luma runs). */
   readonly articles = new Map<number, ReaderArticle>();
   /** Sync with Luma for Android (Settings → Sync). */
@@ -142,6 +156,19 @@ export class Browser {
   private readonly notified = new Map<InternalEvent, { again: boolean }>();
   private userAgent = "";
   quitting = false;
+  private quitTimer: NodeJS.Timeout | null = null;
+  /** Windows that closed since quit(), in case it is called off. */
+  private closedByQuit: SavedWindow[] = [];
+  /** Cookies and site data are being deleted before Luma quits. */
+  private clearing = false;
+  /** Started again while quitting: with these links, once it has quit. */
+  private again: string[] | null = null;
+  /** The first windows bring the tabs back whatever the setting says (after an update). */
+  private restoreAnyway = false;
+  /** The session of last time was taken over (restoreOrOpen). */
+  private sessionRead = false;
+  /** When the oldest change to the tabs not yet saved was made. */
+  private sessionSince = 0;
 
   /** The settings Chromium started with (those that need a restart to change). */
   readonly startedWith: EngineSettings;
@@ -334,7 +361,24 @@ export class Browser {
 
   // ---- Windows ----
 
+  /**
+   * Opens a window. With no other one open (the Mac's Dock, a link from
+   * another app, only private windows left), the tabs of the last one come
+   * back in it first: a new window must never take their place.
+   */
   createWindow(options: WindowOptions): MoonWindow {
+    if (!options.private && !options.saved && !options.adopt && !options.adoptGroup) {
+      const back = this.bringTabsBack();
+      if (back) {
+        for (const [i, url] of (options.urls ?? []).entries())
+          back.openTab({ url, background: i > 0 });
+        return back;
+      }
+    }
+    return this.addWindow(options);
+  }
+
+  private addWindow(options: WindowOptions): MoonWindow {
     const win = new MoonWindow(this, options);
     this.windows.add(win);
     this.lastFocused = win;
@@ -411,16 +455,37 @@ export class Browser {
     return undefined;
   }
 
-  /** A window is about to close: keep it in the session only if it is the last one. */
+  /** The windows that aren't private. */
+  private normalWindows(): MoonWindow[] {
+    return [...this.windows].filter((w) => !w.isPrivate && !w.closed);
+  }
+
+  /**
+   * A window is about to close. The last one's tabs wait in the session for
+   * the next window; those of any other are under "Recently closed".
+   */
   windowClosing(win: MoonWindow): void {
-    if (win.isPrivate || this.quitting) return;
-    const normal = [...this.windows].filter((w) => !w.isPrivate && !w.closed);
-    if (normal.length === 1 && normal[0] === win) {
-      this.profile.session.set({ windows: [win.saved()] });
-      this.profile.session.flush();
-    } else {
-      for (const tab of win.tabs) this.rememberClosed(tab);
+    if (win.isPrivate) return;
+    if (this.quitting) {
+      // All of them are saved already (quit).
+      this.closedByQuit.push(...withATab(win.saved()));
+      return;
     }
+    if (this.normalWindows().some((w) => w !== win)) {
+      this.rememberWindow(win.saved());
+      return;
+    }
+    const since = Date.now() - CLOSED_TOGETHER;
+    const together = this.closed.filter((c) => "window" in c && c.at >= since);
+    this.closed = this.closed.filter((c) => !together.includes(c));
+    this.profile.session.set({
+      windows: [
+        ...together.flatMap((c) => ("window" in c ? [c.window] : [])),
+        ...withATab(win.saved()),
+      ],
+      closed: this.closedWindows(),
+    });
+    this.profile.session.flush();
   }
 
   windowClosed(win: MoonWindow): void {
@@ -484,15 +549,39 @@ export class Browser {
 
   rememberClosed(tab: Tab): void {
     if (tab.window.isPrivate || tab.window.closed) return;
-    this.closedTabs.push({
-      id: this.nextClosedId++,
+    this.addClosed({
+      tab: tab.saved(),
       windowId: tab.window.id,
       index: tab.window.tabs.indexOf(tab),
-      saved: tab.saved(),
     });
-    if (this.closedTabs.length > 25) this.closedTabs.shift();
     // Every window's "Recently closed" lists it.
     for (const w of this.windows) if (w !== tab.window) w.update();
+  }
+
+  /** A whole window for "Recently closed", also after the next start. */
+  private rememberWindow(saved: SavedWindow): void {
+    const [window] = withATab(saved);
+    if (!window || !worthKeeping(window)) return;
+    this.addClosed({ window });
+    this.saveSessionSoon();
+    this.updateAllWindows();
+  }
+
+  private addClosed(
+    what: { tab: SavedTab; windowId: number; index: number } | { window: SavedWindow },
+  ): void {
+    this.closed.push({ id: this.nextClosedId++, at: Date.now(), ...what });
+    // Tabs and windows each have their own limit: a few closed tabs don't
+    // push a whole window out.
+    const kind = "tab" in what ? "tab" : "window";
+    const same = this.closed.filter((c) => kind in c);
+    if (same.length > (kind === "tab" ? MAX_CLOSED_TABS : MAX_CLOSED_WINDOWS))
+      this.closed.splice(this.closed.indexOf(same[0]), 1);
+  }
+
+  /** The closed windows as they are saved. */
+  private closedWindows(): SavedWindow[] {
+    return this.closed.flatMap((c) => ("window" in c ? [c.window] : []));
   }
 
   /**
@@ -532,27 +621,37 @@ export class Browser {
     tab.window.notify("Saved to your reading list.");
   }
 
-  /** The last closed tabs, newest first, for menus and the palette. */
+  /** The last closed tabs and windows, newest first, for menus and the palette. */
   recentlyClosed(): RecentlyClosed[] {
-    return this.closedTabs
+    return this.closed
       .slice(-10)
       .reverse()
-      .map(({ id, saved }) => ({ id, url: saved.url, title: saved.title }));
+      .map((c) => {
+        if ("tab" in c) return { id: c.id, url: c.tab.url, title: c.tab.title, tabs: 0 };
+        const tabs = allTabsOf(c.window);
+        const front = c.window.tabs[c.window.active] ?? tabs[0];
+        return { id: c.id, url: front.url, title: front.title, tabs: tabs.length };
+      });
   }
 
   hasClosedTabs(): boolean {
-    return this.closedTabs.length > 0;
+    return this.closed.length > 0;
   }
 
-  /** The last closed tab, or the one with this id (see recentlyClosed). */
+  /** The last closed tab or window, or the one with this id (see recentlyClosed). */
   reopenClosedTab(win: MoonWindow, id?: number): void {
     if (win.isPrivate) return;
     const at =
-      id === undefined ? this.closedTabs.length - 1 : this.closedTabs.findIndex((c) => c.id === id);
+      id === undefined ? this.closed.length - 1 : this.closed.findIndex((c) => c.id === id);
     if (at < 0) return;
-    const [closed] = this.closedTabs.splice(at, 1);
+    const [closed] = this.closed.splice(at, 1);
+    if ("window" in closed) {
+      this.addWindow({ saved: closed.window });
+      this.updateAllWindows();
+      return;
+    }
     for (const w of this.windows) if (w !== win) w.update();
-    const { saved } = closed;
+    const saved = closed.tab;
     const target = [...this.windows].find((w) => w.id === closed.windowId && !w.closed) ?? win;
     target.openTab({
       url: saved.url,
@@ -870,7 +969,7 @@ export class Browser {
     const since = options.hours > 0 ? Date.now() - options.hours * 3_600_000 : 0;
     if (options.history) {
       this.profile.clearHistory(since);
-      this.closedTabs = [];
+      this.closed = [];
       if (since === 0) {
         this.profile.stats.get().hiddenTopSites = [];
         this.profile.stats.changed();
@@ -891,22 +990,46 @@ export class Browser {
 
   // ---- Session restore ----
 
+  /**
+   * Saves the open tabs once things are quiet — or a few seconds later at
+   * the latest: a page that keeps changing its address must not put it off
+   * until a crash or the computer switching off loses the tabs.
+   */
   saveSessionSoon(): void {
     if (this.quitting) return;
+    const now = Date.now();
     if (this.sessionTimer) clearTimeout(this.sessionTimer);
-    this.sessionTimer = setTimeout(() => this.saveSession(), 1500);
+    else this.sessionSince = now;
+    const wait = Math.max(0, Math.min(1500, this.sessionSince + 6000 - now));
+    this.sessionTimer = setTimeout(() => this.saveSession(), wait);
   }
 
-  saveSession(): void {
+  /** The open windows (and the ones a quit closed before it was called off). */
+  saveSession(also: SavedWindow[] = []): void {
     if (this.sessionTimer) clearTimeout(this.sessionTimer);
     this.sessionTimer = null;
-    const windows = [...this.windows].filter((w) => !w.isPrivate && !w.closed && w.tabs.length);
-    if (!windows.length) return;
-    this.profile.session.set({ windows: windows.map((w) => w.saved()) });
+    // Quit before the tabs of last time were even read: they stay as they are.
+    if (!this.sessionRead) return;
+    const windows = [...also, ...this.normalWindows().flatMap((w) => withATab(w.saved()))];
+    this.profile.session.set({
+      // None open: the last one's tabs stay in the session (windowClosing).
+      windows: windows.length ? windows : this.profile.session.get().windows,
+      closed: this.closedWindows(),
+    });
   }
 
+  /** Everything into the files at once: the computer is about to switch off. */
+  saveNow(): void {
+    if (!this.quitting) this.saveSession();
+    this.profile.flush();
+  }
+
+  /** Luma's first windows: the tabs from last time, or a new one. */
   restoreOrOpen(urls: string[]): void {
-    const saved = this.profile.session.get().windows;
+    this.sessionRead = true;
+    this.closed = this.profile.session
+      .get()
+      .closed.map((window) => ({ id: this.nextClosedId++, at: 0, window }));
     const stats = this.profile.stats.get();
     // Until 0.1.8 a restart opened a new tab and left the tabs behind;
     // now tabs and groups come back. Profiles from then are switched over
@@ -918,22 +1041,69 @@ export class Browser {
     }
     // After an update the tabs always come back, also when the new version
     // was started by hand or by Luma Setup instead of "Restart to update".
-    const afterUpdate = stats.restoreAfterUpdate || this.updatedTo !== null;
-    if (afterUpdate) {
+    this.restoreAnyway = stats.restoreAfterUpdate || this.updatedTo !== null;
+    if (this.restoreAnyway) {
       stats.restoreAfterUpdate = false;
       this.profile.stats.changed();
     }
-    if ((this.settings.startup === "restore" || afterUpdate) && saved.length) {
-      for (const w of saved) this.createWindow({ saved: w });
-      if (urls.length) this.focusedWindow()?.openTab({ url: urls[0] });
-      for (const url of urls.slice(1)) this.focusedWindow()?.openTab({ url, background: true });
-      return;
-    }
-    this.createWindow({ urls });
+    const win = this.createWindow({ urls });
+    this.restoreAnyway = false;
+    if (this.profile.locked) void this.sayLocked(win);
+  }
+
+  /**
+   * The system's keyring said no (on the Mac: "Deny" in the Keychain's
+   * question). Without a word it would look as if everything was gone.
+   */
+  private async sayLocked(win: MoonWindow): Promise<void> {
+    const answer = await win.ask({
+      tone: "calm",
+      glyph: "permission",
+      title: "Your tabs, bookmarks and history are locked",
+      message:
+        "The system's keychain didn't let Luma open them. Nothing is lost: restart Luma and choose “Always Allow”.",
+      buttons: [
+        { label: "Not now", style: "secondary" },
+        { label: "Restart", style: "primary" },
+      ],
+      defaultId: 1,
+      cancelId: 0,
+    });
+    if (answer === 1) this.restart();
+  }
+
+  /**
+   * With no normal window open: the windows waiting in the session, opened
+   * again. Returns the one in front, or null when there is nothing to bring
+   * back — or the person wants a new tab at the start: then the windows are
+   * under "Recently closed" instead.
+   */
+  private bringTabsBack(): MoonWindow | null {
+    if (this.normalWindows().length) return null;
+    const waiting = this.profile.session.get().windows;
+    if (!waiting.length) return null;
+    // Taken: from here on they are open, or under "Recently closed".
+    this.profile.session.get().windows = [];
+    let front: MoonWindow | null = null;
+    if (this.settings.startup === "restore" || this.restoreAnyway) {
+      for (const saved of waiting) {
+        try {
+          front = this.addWindow({ saved });
+        } catch (err) {
+          console.error("[moon] a window could not be opened again:", err);
+          this.rememberWindow(saved);
+        }
+      }
+    } else for (const saved of waiting) this.rememberWindow(saved);
+    return front;
   }
 
   /** Addresses from the command line or another start of the app. */
   openExternalUrls(urls: string[]): void {
+    if (this.quitting) {
+      this.startAgain(urls);
+      return;
+    }
     const win = this.focusedWindow();
     if (!win) {
       this.createWindow({ urls });
@@ -956,22 +1126,67 @@ export class Browser {
   restart(): void {
     this.profile.stats.get().restoreAfterUpdate = true;
     this.profile.stats.changed();
-    app.relaunch();
+    this.startAgain([]);
     app.quit();
+  }
+
+  /**
+   * A new start right after this quit, with these links. Also for a click on
+   * Luma's icon while it is still quitting (deleting cookies may take a
+   * moment): a window opened now would go with the rest. A downloaded update
+   * waits for the next quit: it can't be installed under a running Luma.
+   */
+  startAgain(urls: string[]): void {
+    this.updater.installOnQuit(false);
+    this.again = [...(this.again ?? []), ...urls];
+  }
+
+  /** Luma is gone in a moment. An update being installed opens it by itself. */
+  gone(): void {
+    if (this.again && !this.updater.installing) relaunch(this.again);
   }
 
   quit(): void {
     this.quitting = true;
     this.mcp.stop();
     this.sync.stop();
-    this.saveSession();
+    this.saveSession(this.closedByQuit);
     this.profile.flush();
+    if (this.quitTimer) clearTimeout(this.quitTimer);
+    this.quitTimer = setTimeout(() => this.stillHere(), QUIT_TIME);
+  }
+
+  /** The quit was called off (something kept a window open): Luma goes on as before. */
+  private stillHere(): void {
+    this.quitTimer = null;
+    if (this.clearing) {
+      this.quitTimer = setTimeout(() => this.stillHere(), QUIT_TIME);
+      return;
+    }
+    this.quitting = false;
+    void this.mcp.apply();
+    this.sync.apply();
+    const closed = this.closedByQuit;
+    this.closedByQuit = [];
+    // With a window left, the others are closed ones; without, all wait in the session.
+    if (this.normalWindows().length) for (const saved of closed) this.rememberWindow(saved);
+    this.saveSessionSoon();
+    const urls = this.again;
+    this.again = null;
+    if (!urls) return;
+    this.updater.installOnQuit(true);
+    this.openExternalUrls(urls);
   }
 
   /** "Delete cookies and site data when Luma closes". */
   async clearSiteDataOnExit(): Promise<void> {
-    await this.normalSession.clearStorageData();
-    await this.normalSession.clearAuthCache();
-    await this.normalSession.clearCache();
+    this.clearing = true;
+    try {
+      await this.normalSession.clearStorageData();
+      await this.normalSession.clearAuthCache();
+      await this.normalSession.clearCache();
+    } finally {
+      this.clearing = false;
+    }
   }
 }

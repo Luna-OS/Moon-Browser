@@ -21,7 +21,8 @@ import { SELECT_CONTRAST_SCRIPT } from "./select-contrast";
 import { FORCE_DARK_CSS, FORCE_DARK_WORLD, LIGHT_PAGE_SCRIPT } from "./force-dark";
 import { PICKER_WORLD, pickerScript } from "./hide-element";
 import { controlMedia, lookAtMedia, type MediaFound } from "./media";
-import { MAX_FAVICON_LENGTH, type SavedTab } from "./profile";
+import { MAX_FAVICON_LENGTH } from "./profile";
+import type { SavedTab } from "./saved-session";
 import { extractScript, parseArticle, READER_WORLD, readerableScript } from "./reader";
 import { tiktokScript } from "./tiktok/page";
 import { TIKTOK_CSS } from "./tiktok/theme";
@@ -881,6 +882,7 @@ export class Tab {
     });
     wc.on("did-navigate-in-page", (_event, url, isMainFrame) => {
       if (!isMainFrame) return;
+      if (url !== this.url) browser.saveSessionSoon();
       this.url = url;
       this.recordVisit();
       this.changedQuietly();

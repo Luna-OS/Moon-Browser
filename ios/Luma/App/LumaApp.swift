@@ -43,7 +43,10 @@ struct LumaApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background {
                         OtpVault.shared.lock()
-                        tabs.saveSession()
+                        if tabs.sessionRestored { tabs.saveSession() }
+                    } else if phase == .inactive {
+                        // The app switcher: Luma may be swiped away from there.
+                        if tabs.sessionRestored { tabs.saveSession(snapshot: false) }
                     } else if phase == .active {
                         SyncService.shared.syncSoon(tabs: tabs)
                     }

@@ -1,5 +1,12 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -181,6 +188,55 @@ describe("a sealed store", () => {
     const again = JsonStore.load(file, parse);
     again.seal(key);
     expect(again.get()).toEqual(["https://kept.example"]);
+  });
+
+  /** A run without the keyring, between two with it. */
+  const lockedOut = (merge?: (kept: string[], since: string[]) => string[]) => {
+    const file = join(dir(), "session.json");
+    const key = cipher();
+    const first = JsonStore.load(file, parse, { merge });
+    first.seal(key);
+    first.set(["https://kept.example"]);
+    first.flush();
+    utimesSync(`${file}.enc`, new Date(1000), new Date(1000));
+    const denied = JsonStore.load(file, parse, { merge });
+    denied.seal(null);
+    expect(denied.get()).toEqual([]);
+    denied.set(["https://since.example"]);
+    denied.flush();
+    return { file, key, denied };
+  };
+
+  it("has both back after a run the keyring wasn't there for", () => {
+    const merge = (kept: string[], since: string[]) => [...kept, ...since];
+    const { file, key } = lockedOut(merge);
+    const again = JsonStore.load(file, parse, { merge });
+    again.seal(key);
+    expect(again.get()).toEqual(["https://kept.example", "https://since.example"]);
+    again.flush();
+    // One encrypted file again, with all of it.
+    expect(readdirSync(dirname(file))).toEqual(["session.json.enc"]);
+    const later = JsonStore.load(file, parse, { merge });
+    later.seal(key);
+    expect(later.get()).toHaveLength(2);
+  });
+
+  it("deletes every copy of what the person wants gone", () => {
+    const { file, key, denied } = lockedOut();
+    for (const name of [".bak", ".enc.bak", ".enc.unreadable-17", ".unreadable-18"])
+      writeFileSync(file + name, "old");
+    writeFileSync(join(dirname(file), "session.jsonx"), "another file");
+    denied.set([]);
+    denied.forgetCopies();
+    denied.flush();
+    expect(readdirSync(dirname(file)).sort()).toEqual(["session.json", "session.jsonx"]);
+    // With the keyring, the encrypted file is the store itself and stays.
+    const again = JsonStore.load(file, parse);
+    again.seal(key);
+    again.set(["https://new.example"]);
+    again.flush();
+    again.forgetCopies();
+    expect(readdirSync(dirname(file)).sort()).toEqual(["session.json.enc", "session.jsonx"]);
   });
 
   it("stays plain where the system has no keyring", () => {

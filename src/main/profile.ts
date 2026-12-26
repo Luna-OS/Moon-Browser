@@ -3,8 +3,8 @@
  * the profile folder. Private windows never write here.
  */
 import { addSearch, parseSearches, querySearches, type SearchEntry } from "@shared/search-history";
-import { cleanGroupTitle, isGroupColor, type GroupColor } from "@shared/tab-groups";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import {
   childrenOf,
   linksOf,
@@ -28,6 +28,7 @@ import type {
 } from "@shared/types";
 import { profilePath } from "./paths";
 import type { Tombstone } from "@shared/sync";
+import { mergeSessions, parseSession, type SavedSession } from "./saved-session";
 import { JsonStore, type StoreCipher } from "./store";
 
 export interface ExtensionPrefs {
@@ -105,42 +106,6 @@ const HISTORY_LIMIT = 20_000;
 const HISTORY_DAYS = 180;
 const DOWNLOADS_LIMIT = 300;
 const DAY = 86_400_000;
-
-export interface SavedTab {
-  url: string;
-  title: string;
-  pinned: boolean;
-  entries?: { url: string; title: string }[];
-  index?: number;
-  /** Index into the window's `groups`. */
-  group?: number;
-}
-
-/** Tabs and their groups: a window's, or a workspace's kept aside. */
-export interface SavedTabs {
-  tabs: SavedTab[];
-  active: number;
-  groups?: { title: string; color: GroupColor; collapsed: boolean }[];
-}
-
-/** A workspace of a window: its name and colour, and its tabs while it isn't shown. */
-export interface SavedWorkspace extends SavedTabs {
-  id: string;
-  name: string;
-  color: GroupColor;
-}
-
-export interface SavedWindow extends SavedTabs {
-  bounds?: { x: number; y: number; width: number; height: number };
-  maximized?: boolean;
-  /** The window's workspaces (none: just its tabs); the active one's tabs are `tabs`. */
-  workspaces?: SavedWorkspace[];
-  activeWorkspace?: string;
-}
-
-export interface SavedSession {
-  windows: SavedWindow[];
-}
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object";
 const str = (v: unknown, max = 8192) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -244,95 +209,29 @@ function parseZoom(raw: unknown): Record<string, number> {
   return out;
 }
 
-/** A window's tabs and groups, or those of one of its workspaces. */
-function parseTabsPart(w: Record<string, unknown>): SavedTabs | null {
-  if (!Array.isArray(w.tabs)) return null;
-  const tabs = w.tabs.filter(isObj).flatMap((t): SavedTab[] => {
-    const url = str(t.url);
-    if (!/^(https?|file|moon):/i.test(url)) return [];
-    const entries = Array.isArray(t.entries)
-      ? t.entries
-          .filter(isObj)
-          .map((e) => ({ url: str(e.url), title: str(e.title, 512) }))
-          .filter((e) => /^(https?|file|moon):/i.test(e.url))
-          .slice(-50)
-      : undefined;
-    return [
-      {
-        url,
-        title: str(t.title, 512),
-        pinned: t.pinned === true,
-        entries,
-        index: entries ? Math.min(entries.length - 1, Math.max(0, num(t.index))) : undefined,
-        group:
-          typeof t.group === "number" && Number.isInteger(t.group) && t.group >= 0
-            ? t.group
-            : undefined,
-      },
-    ];
-  });
-  const groups = Array.isArray(w.groups)
-    ? w.groups
-        .filter(isObj)
-        .slice(0, 100)
-        .map((g) => ({
-          title: cleanGroupTitle(g.title),
-          color: isGroupColor(g.color) ? g.color : ("grey" as const),
-          collapsed: g.collapsed === true,
-        }))
-    : [];
-  return {
-    tabs,
-    groups,
-    active: Math.min(Math.max(0, tabs.length - 1), Math.max(0, num(w.active))),
+/**
+ * For a run the keyring said no to (see JsonStore.seal): what was kept
+ * encrypted and what came since, the newer entry winning.
+ */
+const together =
+  <T>(key: (item: T) => string) =>
+  (kept: T[], since: T[]): T[] => {
+    const known = new Set(since.map(key));
+    return [...since, ...kept.filter((item) => !known.has(key(item)))];
   };
-}
 
-function parseWorkspaces(raw: unknown): SavedWorkspace[] {
-  if (!Array.isArray(raw)) return [];
-  const seen = new Set<string>();
-  return raw
-    .filter(isObj)
-    .slice(0, 50)
-    .flatMap((w): SavedWorkspace[] => {
-      const id = str(w.id, 64);
-      if (!id || seen.has(id)) return [];
-      seen.add(id);
-      const part = parseTabsPart(w) ?? { tabs: [], groups: [], active: 0 };
-      return [
-        {
-          id,
-          name: str(w.name, 60) || "Workspace",
-          color: isGroupColor(w.color) ? w.color : "blue",
-          ...part,
-        },
-      ];
-    });
-}
-
-function parseSession(raw: unknown): SavedSession {
-  if (!isObj(raw) || !Array.isArray(raw.windows)) return { windows: [] };
-  const windows = raw.windows.filter(isObj).flatMap((w): SavedWindow[] => {
-    const part = parseTabsPart(w);
-    if (!part || !part.tabs.length) return [];
-    const workspaces = parseWorkspaces(w.workspaces);
-    const activeWorkspace = str(w.activeWorkspace, 64);
-    const b = isObj(w.bounds) ? w.bounds : null;
-    return [
-      {
-        ...part,
-        bounds:
-          b && num(b.width) >= 400 && num(b.height) >= 300
-            ? { x: num(b.x), y: num(b.y), width: num(b.width), height: num(b.height) }
-            : undefined,
-        maximized: w.maximized === true,
-        ...(workspaces.some((x) => x.id === activeWorkspace)
-          ? { workspaces, activeWorkspace }
-          : {}),
-      },
-    ];
-  });
-  return { windows };
+function mergeHistory(
+  kept: Map<string, HistoryEntry>,
+  since: Map<string, HistoryEntry>,
+): Map<string, HistoryEntry> {
+  const out = new Map(kept);
+  // Ordered by the last visit, the newest at the end (recordVisit).
+  for (const [url, entry] of since) {
+    const before = out.get(url);
+    out.delete(url);
+    out.set(url, before ? { ...entry, visits: entry.visits + before.visits } : entry);
+  }
+  return out;
 }
 
 interface Stats {
@@ -369,6 +268,8 @@ export class Profile {
   readonly reading: JsonStore<ReadingItem[]>;
   /** Bookmarks and reading list entries removed lately, for sync (see shared/sync.ts). */
   readonly syncRemoved: JsonStore<{ bookmarks: Tombstone[]; reading: Tombstone[] }>;
+  /** There are encrypted files this run can't open: the system's keyring said no. */
+  locked = false;
   /** Counts changes of the history, so the top sites are worked out again only after one. */
   private historyVersion = 0;
   private topSitesCache: { key: string; sites: HistoryEntry[] } | null = null;
@@ -382,14 +283,29 @@ export class Profile {
     this.history = JsonStore.load(profilePath("history.json"), parseHistory, {
       serialize: (m) => [...m.values()],
       delay: 3000,
+      merge: mergeHistory,
     });
     this.bookmarks = JsonStore.load(profilePath("bookmarks.json"), parseBookmarks, {
       spare: true,
+      merge: (kept, since) => {
+        const known = new Set(kept.map((b) => b.id));
+        return repairTree([...kept, ...since.filter((b) => !known.has(b.id))]);
+      },
     });
-    this.downloads = JsonStore.load(profilePath("downloads.json"), parseDownloads);
-    this.permissions = JsonStore.load(profilePath("permissions.json"), parsePermissions);
-    this.zoom = JsonStore.load(profilePath("zoom.json"), parseZoom);
-    this.hidden = JsonStore.load(profilePath("hidden-elements.json"), parseHiddenElements);
+    this.downloads = JsonStore.load(profilePath("downloads.json"), parseDownloads, {
+      merge: together((d) => d.id),
+    });
+    const bySite = <T>(kept: Record<string, T>, since: Record<string, T>) => ({
+      ...kept,
+      ...since,
+    });
+    this.permissions = JsonStore.load(profilePath("permissions.json"), parsePermissions, {
+      merge: bySite,
+    });
+    this.zoom = JsonStore.load(profilePath("zoom.json"), parseZoom, { merge: bySite });
+    this.hidden = JsonStore.load(profilePath("hidden-elements.json"), parseHiddenElements, {
+      merge: bySite,
+    });
     const ids = (v: unknown) =>
       Array.isArray(v) ? v.filter((s): s is string => typeof s === "string").slice(0, 1000) : [];
     this.extensions = JsonStore.load(profilePath("extensions.json"), (raw): ExtensionPrefs => ({
@@ -408,10 +324,21 @@ export class Profile {
         ? { proxy: { id: raw.proxy.id, value: raw.proxy.value } }
         : {}),
     }));
-    this.session = JsonStore.load(profilePath("session.json"), parseSession, { delay: 2000 });
-    this.searches = JsonStore.load(profilePath("searches.json"), parseSearches);
-    this.reading = JsonStore.load(profilePath("reading.json"), parseReading, { spare: true });
-    this.syncRemoved = JsonStore.load(profilePath("sync-removed.json"), (raw) => {
+    this.session = JsonStore.load(profilePath("session.json"), parseSession, {
+      // Already put off by Browser.saveSessionSoon.
+      delay: 300,
+      spare: true,
+      merge: mergeSessions,
+    });
+    this.searches = JsonStore.load(profilePath("searches.json"), parseSearches, {
+      merge: together((e) => String(e.time)),
+    });
+    this.reading = JsonStore.load(profilePath("reading.json"), parseReading, {
+      spare: true,
+      merge: together((r) => r.url),
+    });
+    type Removed = { bookmarks: Tombstone[]; reading: Tombstone[] };
+    const parseRemoved = (raw: unknown): Removed => {
       const r = isObj(raw) ? raw : {};
       const tombs = (v: unknown): Tombstone[] =>
         Array.isArray(v)
@@ -422,6 +349,12 @@ export class Profile {
               .slice(-5000)
           : [];
       return { bookmarks: tombs(r.bookmarks), reading: tombs(r.reading) };
+    };
+    this.syncRemoved = JsonStore.load(profilePath("sync-removed.json"), parseRemoved, {
+      merge: (kept, since) => ({
+        bookmarks: [...kept.bookmarks, ...since.bookmarks],
+        reading: [...kept.reading, ...since.reading],
+      }),
     });
     this.stats = JsonStore.load(profilePath("stats.json"), (raw): Stats => ({
       totalBlocked: isObj(raw) ? num(raw.totalBlocked) : 0,
@@ -446,6 +379,9 @@ export class Profile {
    * that, and say nothing about where anyone went.
    */
   seal(cipher: StoreCipher | null): void {
+    this.locked =
+      !cipher &&
+      [this.session, this.bookmarks, this.history].some((store) => existsSync(store.sealedFile));
     for (const store of [
       this.history,
       this.bookmarks,
@@ -560,6 +496,12 @@ export class Profile {
     this.historyChanged();
     // Searches go with the history.
     this.searches.set(this.searches.get().filter((e) => e.time < sinceMs));
+    // So do the windows under "Recently closed" and, once all of it goes,
+    // every copy of these files.
+    this.session.set({ ...this.session.get(), closed: [] });
+    if (sinceMs === 0)
+      for (const store of [this.history, this.searches, this.session] as JsonStore<unknown>[])
+        store.forgetCopies();
   }
 
   // ---- Searches ----
