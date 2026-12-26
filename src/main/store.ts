@@ -1,6 +1,14 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { readFileSettledSync, replaceFile, replaceFileSync } from "./replace-file";
 
 /**
@@ -23,12 +31,18 @@ interface StoreOptions<T> {
   delay?: number;
   /** Keeps a copy from the last days, for when the file gets damaged. */
   spare?: boolean;
+  /**
+   * Puts the encrypted value and a newer plain one together (see seal).
+   * Without it the newer one stands alone.
+   */
+  merge?: (sealed: T, plain: T) => T;
 }
 
 /**
  * A value kept in a JSON file. Reads happen once at start-up; writes are
- * debounced and atomic (a temporary file renamed over the old one), so a
- * crash in the middle of a write never leaves a half-written profile.
+ * debounced and atomic (a temporary file, on the disk for good before it is
+ * renamed over the old one), so neither a crash nor a power cut in the
+ * middle of a write leaves a half-written profile.
  *
  * A sealed store (see seal) is kept encrypted, in `<file>.enc`: what is in
  * it (the history, the open tabs) is nobody's business who gets hold of
@@ -57,6 +71,7 @@ export class JsonStore<T> {
     private readonly serialize: (value: T) => unknown,
     private readonly delay: number,
     private readonly spare: boolean,
+    private readonly merge: ((sealed: T, plain: T) => T) | undefined,
   ) {}
 
   /** Where a sealed store keeps its encrypted value. */
@@ -69,22 +84,27 @@ export class JsonStore<T> {
    * file there is read (it wins over a plain one); a plain one from before
    * is encrypted at the next write and then removed. Without a cipher (a
    * Linux session without a keyring) the store stays as it was. A keyring
-   * that says no (the Mac's question answered with "Deny") changes nothing
-   * in the files: the next start has everything back.
+   * that says no (the Mac's question answered with "Deny") leaves the
+   * encrypted file alone: the run goes on with a plain one, and the next
+   * start that can open both puts them together.
    */
   seal(cipher: StoreCipher | null): void {
     if (!cipher || this.cipher) return;
     this.cipher = cipher;
     const sealed = this.sealedFile;
-    // A plain file newer than the encrypted one was written on a run that
-    // couldn't encrypt (the keyring wasn't there): it is the current value.
-    const plainIsNewer =
-      existsSync(this.file) &&
-      existsSync(sealed) &&
-      statSync(this.file).mtimeMs > statSync(sealed).mtimeMs;
-    if (existsSync(sealed) && !plainIsNewer) {
-      const raw = this.read(sealed, (data) => cipher.decrypt(data));
-      if (raw !== undefined) this.value = this.parse(raw);
+    if (existsSync(sealed)) {
+      // A plain file newer than the encrypted one was written on a run that
+      // couldn't encrypt (the keyring wasn't there): it knows what happened
+      // since, but nothing of what is in the encrypted one.
+      const plainIsNewer =
+        existsSync(this.file) && statSync(this.file).mtimeMs > statSync(sealed).mtimeMs;
+      if (!plainIsNewer || this.merge) {
+        const raw = this.read(sealed, (data) => cipher.decrypt(data));
+        if (raw !== undefined) {
+          const kept = this.parse(raw);
+          this.value = plainIsNewer && this.merge ? this.merge(kept, this.value) : kept;
+        }
+      }
     }
     // The plain file of before: written encrypted soon, then gone.
     if (existsSync(this.file)) this.changed();
@@ -102,6 +122,7 @@ export class JsonStore<T> {
       options.serialize ?? ((v) => v),
       options.delay ?? 1000,
       options.spare ?? false,
+      options.merge,
     );
     if (existsSync(file)) {
       const raw = store.read(file, (data) => data.toString("utf8"));
@@ -153,6 +174,29 @@ export class JsonStore<T> {
     this.unread.delete(target);
   }
 
+  /**
+   * Deletes every other copy of the file: the spare one, any put aside
+   * because it couldn't be read, and an encrypted one this run can't open.
+   * For what the person asked to be deleted.
+   */
+  forgetCopies(): void {
+    const dir = dirname(this.file);
+    const name = basename(this.file);
+    try {
+      for (const file of readdirSync(dir)) {
+        const copy = file.startsWith(name) ? file.slice(name.length) : "";
+        if (
+          /^(\.enc)?(\.bak|\.unreadable-\d+)$/.test(copy) ||
+          (copy === ".enc" && (!this.cipher || this.unread.has(this.sealedFile)))
+        )
+          rmSync(join(dir, file), { force: true });
+      }
+      this.unread.clear();
+    } catch (err) {
+      console.warn(`[store] copies of ${this.file} could not be deleted:`, err);
+    }
+  }
+
   get(): T {
     return this.value;
   }
@@ -200,7 +244,7 @@ export class JsonStore<T> {
       this.keepUnread(target);
       // Not the name a write under way uses.
       const tmp = `${target}.last.tmp`;
-      writeFileSync(tmp, data, { mode: 0o600 });
+      writeFileSync(tmp, data, { mode: 0o600, flush: true });
       replaceFileSync(tmp, target);
       this.savedRevision = this.revision;
       if (this.cipher) for (const file of this.plainFiles) rmSync(file, { force: true });
@@ -215,7 +259,7 @@ export class JsonStore<T> {
     const { target, data } = this.encoded();
     this.keepUnread(target);
     const tmp = `${target}.tmp`;
-    await writeFile(tmp, data, { mode: 0o600 });
+    await writeFile(tmp, data, { mode: 0o600, flush: true });
     await replaceFile(tmp, target);
     this.savedRevision = Math.max(this.savedRevision, revision);
     // Encrypted now: the plain file of before goes.

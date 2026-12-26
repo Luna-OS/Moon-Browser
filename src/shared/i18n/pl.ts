@@ -960,4 +960,7 @@ export default `
 957|Plik zakładek (HTML)
 958|To nie jest plik zakładek.
 959|Ten plik jest za duży
+960|Okno, karty: {0}
+961|Twoje karty, zakładki i historia są zablokowane
+962|Pęk kluczy systemu nie pozwolił Lumie ich otworzyć. Nic nie przepadło: uruchom Lumę ponownie i wybierz „Zawsze pozwalaj”.
 `;

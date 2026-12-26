@@ -960,4 +960,7 @@ export default `
 957|Fichier de favoris (HTML)
 958|Ce n’est pas un fichier de favoris.
 959|Ce fichier est trop volumineux
+960|Fenêtre, onglets : {0}
+961|Vos onglets, favoris et votre historique sont verrouillés
+962|Le trousseau du système n’a pas laissé Luma les ouvrir. Rien n’est perdu : redémarrez Luma et choisissez « Toujours autoriser ».
 `;

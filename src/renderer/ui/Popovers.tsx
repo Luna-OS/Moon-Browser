@@ -51,6 +51,7 @@ import {
 } from "@theme/icons";
 import type { UiCommand } from "@shared/ipc";
 import { offersTranslation } from "@shared/translate";
+import { closedLabel } from "./closed-label";
 import { keys, ui } from "./store";
 
 export type PopoverKind =
@@ -370,7 +371,7 @@ export function MainMenu({ state, onClose }: { state: WindowState; onClose: () =
             <Item
               key={c.id}
               icon={<RestoreIcon />}
-              label={c.title || c.url}
+              label={closedLabel(c)}
               userText
               onClick={act({ type: "reopenClosed", id: c.id })}
             />

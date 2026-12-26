@@ -108,6 +108,8 @@ const SETUP_HELPER = "luma-setup.exe";
 export class Updater {
   private readonly impl = createUpdater();
   private current: UpdateStatus;
+  /** "Restart to update" is under way: the installer opens Luma again. */
+  installing = false;
   /** The downloaded installer (Windows). */
   private installerFile: string | null = null;
 
@@ -200,6 +202,12 @@ export class Updater {
     return this.current;
   }
 
+  /** Whether a downloaded update is installed when Luma quits: not when it starts again at once. */
+  installOnQuit(on: boolean): void {
+    const impl = this.impl;
+    if (impl) impl.updater.autoInstallOnAppQuit = on && !impl.needsAdmin && !impl.manual;
+  }
+
   /** Quits, installs the downloaded update and starts the new version. */
   install(): void {
     const u = this.impl?.updater;
@@ -209,6 +217,7 @@ export class Updater {
       return;
     }
     this.hooks.beforeInstall();
+    this.installing = true;
     if (this.installWithMoon()) {
       // The update window runs the installer; quitting must not run it too.
       u.autoInstallOnAppQuit = false;

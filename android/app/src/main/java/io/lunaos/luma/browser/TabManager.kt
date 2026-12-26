@@ -146,6 +146,7 @@ class TabManager(private val host: BrowserHost) {
         list.add(index, tab)
         if (select) select(tab)
         if (url != null) load(tab, url)
+        saveSessionSoon()
         return tab
     }
 
@@ -159,6 +160,7 @@ class TabManager(private val host: BrowserHost) {
             tab.pendingUrl = null
             load(tab, pending)
         }
+        saveSessionSoon()
     }
 
     /** Tabs closed lately, newest first; never private ones. */
@@ -187,6 +189,7 @@ class TabManager(private val host: BrowserHost) {
         openedFromElsewhere.remove(tab.id)
         destroyWebView(tab)
         if (tab.isPrivate && privateTabs.isEmpty()) forgetPrivateData()
+        saveSessionSoon()
         if (!wasSelected) return
         // The next tab in the same workspace.
         val left = if (tab.isPrivate) list.toList() else list.filter { it.workspace == tab.workspace }
@@ -700,6 +703,7 @@ class TabManager(private val host: BrowserHost) {
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
             if (tab.loadError == null) tab.url = url
             updateNavigation(view)
+            saveSessionSoon()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -861,8 +865,22 @@ class TabManager(private val host: BrowserHost) {
     // region Session
 
     private val sessionFile = File(host.activity.filesDir, "session.json")
+    private val saveLater = Runnable { saveSession() }
+    private var saveWaiting = false
+
+    /**
+     * The tabs as they are now, a moment later: a phone may end Luma at any
+     * time (an update being installed, a crash) without letting it know.
+     */
+    private fun saveSessionSoon() {
+        if (saveWaiting) return
+        saveWaiting = true
+        main.postDelayed(saveLater, 2_000)
+    }
 
     fun saveSession() {
+        saveWaiting = false
+        main.removeCallbacks(saveLater)
         if (!settings.restoreTabs) {
             SealedFile.delete(sessionFile)
             return
@@ -926,6 +944,9 @@ class TabManager(private val host: BrowserHost) {
     }
 
     fun destroy() {
+        // Saved when Luma left the screen; from here on the tabs only go.
+        main.removeCallbacks(saveLater)
+        saveWaiting = true
         (tabs + privateTabs).forEach { destroyWebView(it) }
         if (privateTabs.isNotEmpty()) forgetPrivateData()
     }

@@ -8,7 +8,6 @@ import { app, Menu, screen } from "electron";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isOpenableFile } from "@shared/files";
 import { LaunchQueue } from "@shared/launch";
 import { installAppMenu } from "./app-menu";
 import { Browser } from "./browser";
@@ -16,6 +15,7 @@ import { cookiesEncrypted, moveCookieStore } from "./cookie-store";
 import { applyEngineSettings, prepareProtectedContent } from "./engine-settings";
 import { localizeNativeUi } from "./i18n";
 import { registerIpc } from "./ipc";
+import { urlsFromArgv } from "./launch-args";
 import { registerSchemes } from "./protocol";
 
 // A separate profile folder, e.g. for tests or a portable setup.
@@ -48,21 +48,6 @@ if (process.platform !== "darwin") Menu.setApplicationMenu(null);
 // error box (Electron's default): log it and keep going.
 process.on("uncaughtException", (err) => console.error("[moon] uncaught exception:", err));
 process.on("unhandledRejection", (err) => console.error("[moon] unhandled rejection:", err));
-
-/** Web addresses and local files passed on the command line. */
-function urlsFromArgv(argv: string[]): string[] {
-  const args = argv.slice(app.isPackaged ? 1 : 2);
-  const urls: string[] = [];
-  for (const arg of args) {
-    if (!arg || arg.startsWith("-")) continue;
-    if (/^https?:\/\//i.test(arg) || /^file:\/\//i.test(arg)) {
-      urls.push(arg);
-    } else if (isOpenableFile(arg) && existsSync(arg)) {
-      urls.push(pathToFileURL(resolve(arg)).href);
-    }
-  }
-  return urls;
-}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -106,9 +91,9 @@ if (!app.requestSingleInstanceLock()) {
       for (const url of urls) launched.add(url);
       return;
     }
-    if (urls.length) browser.openExternalUrls(urls);
-    else if (browser.windows.size === 0) browser.createWindow({});
-    else {
+    if (urls.length || browser.quitting || browser.windows.size === 0) {
+      browser.openExternalUrls(urls);
+    } else {
       const win = browser.focusedWindow();
       if (win?.win.isMinimized()) win.win.restore();
       win?.win.focus();
@@ -132,25 +117,34 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform !== "darwin") app.quit();
   });
 
-  // macOS: a click on the Dock icon with every window closed opens a new
-  // one — once the browser has started, which opens its own.
+  // macOS: a click on the Dock icon with every window closed brings the last
+  // one back — once the browser has started, which opens its own.
   app.on("activate", () => {
-    if (started && browser.windows.size === 0) browser.createWindow({});
+    if (started && browser.windows.size === 0) browser.openExternalUrls([]);
   });
 
-  let siteDataCleared = false;
+  let siteData: "kept" | "clearing" | "cleared" = "kept";
   app.on("before-quit", (event) => {
     browser.quit();
-    if (browser.settings.clearOnExit && !siteDataCleared) {
-      // Hold the quit until cookies and site data are gone.
-      event.preventDefault();
-      siteDataCleared = true;
-      void browser
-        .clearSiteDataOnExit()
-        .catch((err: unknown) => console.error("[moon] clearing site data failed:", err))
-        .finally(() => app.quit());
+    if (!browser.settings.clearOnExit) return;
+    if (siteData === "cleared") {
+      // Should this quit be called off, the next one deletes them again.
+      siteData = "kept";
+      return;
     }
+    // Hold the quit until cookies and site data are gone.
+    event.preventDefault();
+    if (siteData === "clearing") return;
+    siteData = "clearing";
+    void browser
+      .clearSiteDataOnExit()
+      .catch((err: unknown) => console.error("[moon] clearing site data failed:", err))
+      .finally(() => {
+        siteData = "cleared";
+        app.quit();
+      });
   });
+  app.on("will-quit", () => browser.gone());
 
   void app.whenReady().then(async () => {
     // The Widevine module installs in the background: a first start behind a

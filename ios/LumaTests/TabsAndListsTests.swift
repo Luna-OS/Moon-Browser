@@ -148,6 +148,30 @@ final class ClosedTabsAndWorkspacesTests: XCTestCase {
         fresh.restoreSession()
         XCTAssertTrue(fresh.workspaces.isEmpty)
     }
+
+    func testNothingIsWrittenOverTheTabsBeforeTheyAreBack() async throws {
+        let settings = AppSettings.shared
+        let (restores, clears) = (settings.restoreTabs, settings.clearOnExit)
+        defer { (settings.restoreTabs, settings.clearOnExit) = (restores, clears) }
+        (settings.restoreTabs, settings.clearOnExit) = (true, false)
+        manager(["kept"]).saveSession()
+
+        // Opened by a link: its tab is there before those of last time.
+        let early = manager(["link"])
+        XCTAssertFalse(early.sessionRestored)
+        early.saveSessionSoon()
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        early.restoreSession()
+        XCTAssertTrue(early.sessionRestored)
+        XCTAssertEqual(early.tabs.compactMap(\.url?.path), ["/kept", "/link"])
+
+        // From here on every change is saved by itself.
+        early.newTab(url: URL(string: "https://example.com/later")!, select: false)
+        try await Task.sleep(nanoseconds: 2_500_000_000)
+        let next = TabManager()
+        next.restoreSession()
+        XCTAssertEqual(next.tabs.compactMap(\.url?.path), ["/kept", "/link", "/later"])
+    }
 }
 
 @MainActor

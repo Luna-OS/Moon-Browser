@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "Mac to build on (Intel when Apple-silicon runners are short)"
+        description: "Mac to build on (Apple silicon ones are often short)"
         type: choice
-        options: [macos-latest, macos-15-intel]
-        default: macos-latest
+        options: [macos-15-intel, macos-latest]
+        default: macos-15-intel
 
 concurrency:
   group: ios-${{ github.ref }}-${{ inputs.runner }}
@@ -22,7 +22,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    # An Intel Mac: GitHub often has no Apple silicon one free, and cancels the
+    # job after a quarter of an hour.
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     defaults:
       run:
         working-directory: ios

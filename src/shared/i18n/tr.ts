@@ -960,4 +960,7 @@ export default `
 957|Yer imi dosyası (HTML)
 958|Bu bir yer imi dosyası değil.
 959|Bu dosya çok büyük
+960|Pencere, sekme: {0}
+961|Sekmelerin, yer imlerin ve geçmişin kilitli
+962|Sistemin anahtar zinciri Luma'nın bunları açmasına izin vermedi. Hiçbir şey kaybolmadı: Luma'yı yeniden başlat ve “Her Zaman İzin Ver”i seç.
 `;

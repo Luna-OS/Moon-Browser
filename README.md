@@ -85,8 +85,11 @@ and their place as the default browser.
   bar, pinned tabs as tiles, groups as folders, and the other buttons at its foot; pages sit beside
   it as cards with round corners, on a night sky with a soft glow and a few stars. Narrow the bar
   to just the icons with the button at its top.
-- **Continue where you left off** — your tabs and tab groups come back after a restart (switch
-  it off under *Settings → Tabs & startup*)
+- **Continue where you left off** — your tabs and tab groups come back after a restart, an update
+  or a crash, and when you closed every window and click Luma's icon or a link in another app
+  (switch it off under *Settings → Tabs & startup*). A window you close, or one that wasn't
+  brought back, stays under *Recently closed* with all its tabs, after a restart too: `Ctrl/Cmd +
+  Shift + T` opens it again
 - **Split view** — two tabs side by side, with a divider to resize
 - **Perplexity in Luma's look** — the night sky and lavender instead of teal, and **Axo**, Moon
   Code's pixel axolotl, sitting on the search box: it introduces itself, shows how the search works and

@@ -960,4 +960,7 @@ export default `
 957|Archivo de marcadores (HTML)
 958|Esto no es un archivo de marcadores.
 959|Este archivo es demasiado grande
+960|Ventana, pestañas: {0}
+961|Tus pestañas, marcadores e historial están bloqueados
+962|El llavero del sistema no dejó que Luma los abriera. No se ha perdido nada: reinicia Luma y elige «Permitir siempre».
 `;

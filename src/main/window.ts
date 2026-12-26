@@ -94,7 +94,7 @@ import { AiChat } from "./ai/chat";
 import { askPage } from "./ai/page-tools";
 import type { Browser } from "./browser";
 import { internalPreload, uiPreload, windowIcon } from "./paths";
-import type { SavedTabs, SavedWindow } from "./profile";
+import { onScreen, type SavedTabs, type SavedWindow } from "./saved-session";
 import { Tab, type TabInit } from "./tab";
 
 /** How long a new window waits for its first frame before it is shown anyway. */
@@ -263,7 +263,14 @@ export class MoonWindow {
     this.session = this.isPrivate ? browser.privateSession() : browser.normalSession;
     const theme = browser.resolvedTheme();
     const colors = FRAME_COLORS[theme];
-    const bounds = options.bounds ?? options.saved?.bounds;
+    const saved = options.saved?.bounds;
+    const bounds =
+      options.bounds ??
+      (saved &&
+        onScreen(
+          saved,
+          [screen.getPrimaryDisplay(), ...screen.getAllDisplays()].map((d) => d.workArea),
+        ));
 
     this.win = new BrowserWindow({
       width: bounds?.width ?? 1280,
@@ -380,6 +387,11 @@ export class MoonWindow {
       if (direction === "left") this.activeTab?.forward();
     });
     this.win.on("close", () => browser.windowClosing(this));
+    // Windows shuts down or signs out: Luma is ended without quitting.
+    if (process.platform === "win32") {
+      this.win.on("query-session-end", () => browser.saveNow());
+      this.win.on("session-end", () => browser.saveNow());
+    }
     this.win.on("closed", () => {
       this.closed = true;
       if (this.fullscreenCheck) clearTimeout(this.fullscreenCheck);

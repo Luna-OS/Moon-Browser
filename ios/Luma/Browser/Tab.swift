@@ -404,7 +404,10 @@ final class Tab: NSObject, ObservableObject, Identifiable {
         let newTitle = wv.title ?? ""
         if loadError == nil {
             if title != newTitle, !(newTitle.isEmpty && wv.url == nil) { title = newTitle }
-            if let current = wv.url, url != current { url = current }
+            if let current = wv.url, url != current {
+                url = current
+                if !isPrivate { manager?.saveSessionSoon() }
+            }
         }
         if isLoading != wv.isLoading { isLoading = wv.isLoading }
         let estimated = wv.estimatedProgress

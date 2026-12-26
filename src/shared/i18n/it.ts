@@ -960,4 +960,7 @@ export default `
 957|File di segnalibri (HTML)
 958|Questo non è un file di segnalibri.
 959|Questo file è troppo grande
+960|Finestra, schede: {0}
+961|Le tue schede, i preferiti e la cronologia sono bloccati
+962|Il portachiavi del sistema non ha permesso a Luma di aprirli. Non è andato perso nulla: riavvia Luma e scegli «Consenti sempre».
 `;

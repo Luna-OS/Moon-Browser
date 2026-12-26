@@ -44,6 +44,7 @@ import {
   TrashIcon,
   WindowIcon,
 } from "@theme/icons";
+import { closedLabel } from "./closed-label";
 import { keys, ui } from "./store";
 
 interface Row {
@@ -324,7 +325,7 @@ export function CommandPalette({
       out.push({
         key: `closed${c.id}`,
         section: "Recently closed",
-        title: c.title || c.url,
+        title: closedLabel(c),
         detail: c.url,
         icon: <RestoreIcon />,
         userText: true,
