@@ -456,6 +456,8 @@ export interface RecentlyClosed {
   id: number;
   url: string;
   title: string;
+  /** A closed window: how many tabs come back with it; 0 for a tab. */
+  tabs: number;
 }
 
 /** An extension as the toolbar and the extensions menu show it. */

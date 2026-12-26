@@ -15,6 +15,7 @@ import {
   randomBytes,
   randomUUID,
 } from "node:crypto";
+import { spawn } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { existsSync, readdirSync } from "node:fs";
 import { access, cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -525,7 +526,11 @@ await writeFile(
 }
 
 let failures = 0;
+/** MOON_E2E_ONLY="open tabs": just the checks with this in their name (those that stand alone). */
+const only = process.env.MOON_E2E_ONLY;
+
 async function check(name, fn) {
+  if (only && !name.includes(only)) return;
   try {
     await fn();
     console.log(`  ✓ ${name}`);
@@ -4772,6 +4777,127 @@ try {
         throw new Error("no WebGPU adapter with WebGPU on every graphics card");
     } finally {
       await again.close().catch(() => undefined);
+    }
+  });
+
+  await check("open tabs come back however Luma was closed and opened again", async () => {
+    const own = await mkdtemp(join(tmpdir(), "moon-tabs-"));
+    const env = { ...process.env, MOON_BROWSER_PROFILE: own, ...configEnv };
+    const start = () => launch({ executablePath: require("electron"), args, env });
+    let luma = await start();
+    /** The windows' tabs by title, private windows' too. */
+    const windows = async () => {
+      const all = [];
+      for (const p of luma.windows().filter((w) => w.url().startsWith("moon://ui")))
+        all.push(
+          await p
+            .locator('[role="tab"]')
+            .evaluateAll((els) =>
+              els.map((e) => e.getAttribute("title").replace(/ \(asleep\)$/, "")).sort(),
+            )
+            .then((titles) => titles.join("+"))
+            .catch(() => "…"),
+        );
+      return all.sort().join(" | ");
+    };
+    const wait = async (want, what) => {
+      let last = "";
+      await waitFor(async () => (last = await windows()) === want, what).catch((err) => {
+        throw new Error(`${err.message}; there: ${last}`);
+      });
+    };
+    const command = async (cmd) =>
+      (
+        await waitFor(() => luma.windows().find((p) => p.url().startsWith("moon://ui")), "a window")
+      ).evaluate((c) => window.moonUI.command(c), cmd);
+    const open = (path) =>
+      command({ type: "openUrl", url: `${base}${path}`, disposition: "background" });
+    /** Closes the oldest or the newest window, as its × does. */
+    const closeWindow = (newest = false) =>
+      luma.evaluate(({ BrowserWindow }, last) => {
+        const all = BrowserWindow.getAllWindows()
+          .filter((w) => w.webContents.getURL().startsWith("moon://ui"))
+          .sort((a, b) => a.id - b.id);
+        all.at(last ? -1 : 0).close();
+      }, newest);
+    const ended = () => new Promise((done) => luma.on("close", done));
+    /** Luma goes on without a window, as it always does on the Mac. */
+    const stay = () =>
+      luma.evaluate(({ app: a }) => {
+        a.removeAllListeners("window-all-closed");
+        a.on("window-all-closed", () => undefined);
+      });
+    const none = () => luma.windows().filter((p) => p.url().startsWith("moon://ui")).length === 0;
+    const TWO = "Moon test page+New tab+Second page";
+    const FOUR = "Moon test page+New tab+Parts of a page+Second page";
+    const FIVE = `${FOUR}+Second page`;
+    try {
+      await wait("New tab", "the first window");
+      await open("/");
+      await open("/second");
+      await wait(TWO, "two pages");
+
+      // The Mac's Dock: the last window closed, then Luma's icon clicked.
+      await stay();
+      await closeWindow();
+      await waitFor(none, "no window");
+      await luma.evaluate(({ app: a }) => void a.emit("activate"));
+      await wait(TWO, "the tabs after a click in the Dock");
+
+      // Started again, with a link from another app.
+      await closeWindow();
+      await waitFor(none, "no window");
+      const other = spawn(require("electron"), [...args, `${base}/parts`], {
+        env,
+        stdio: "ignore",
+      });
+      await new Promise((done) => other.on("exit", done));
+      await wait(FOUR, "the tabs and the link from the other app");
+
+      // A quit that is called off: what is opened afterwards is saved, too.
+      await luma.evaluate(({ app: a, BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0].once("close", (event) => event.preventDefault());
+        a.quit();
+      });
+      await open("/second");
+      await wait(FIVE, "one more page");
+      const saved = () =>
+        readFile(join(own, "session.json"), "utf8").then(
+          (text) => JSON.parse(text).windows.flatMap((w) => w.tabs).length,
+          () => 0,
+        );
+      // Without a keyring the file is plain; an encrypted one is left to the restart below.
+      if (existsSync(join(own, "session.json")))
+        await waitFor(async () => (await saved()) === 5, "the page saved after all", 12_000);
+      else await new Promise((r) => setTimeout(r, 8000));
+      // Ended the hard way, as by a crash or the computer switching off.
+      let gone = ended();
+      luma.process().kill("SIGKILL");
+      await gone;
+      luma = await start();
+      await wait(FIVE, "the tabs after Luma was killed");
+
+      // Two windows closed one after the other come back together.
+      await command({ type: "newWindow" });
+      await wait([FIVE, "New tab"].sort().join(" | "), "a second window");
+      await closeWindow();
+      await wait("New tab", "the second window alone");
+      gone = ended();
+      await closeWindow().catch(() => undefined);
+      if (process.platform === "darwin")
+        await luma.evaluate(({ app: a }) => a.quit()).catch(() => undefined);
+      await gone;
+      // With "New tab" at the start they are under "Recently closed" instead.
+      const file = join(own, "settings.json");
+      const settings = await readFile(file, "utf8").then(JSON.parse, () => ({}));
+      await writeFile(file, JSON.stringify({ ...settings, startup: "newtab" }));
+      luma = await start();
+      await wait("New tab", "just a new tab");
+      await command({ type: "reopenClosedTab" });
+      await wait([FIVE, "New tab"].sort().join(" | "), "the closed window again");
+    } finally {
+      await luma.close().catch(() => undefined);
+      await rm(own, { recursive: true, force: true }).catch(() => undefined);
     }
   });
 } finally {

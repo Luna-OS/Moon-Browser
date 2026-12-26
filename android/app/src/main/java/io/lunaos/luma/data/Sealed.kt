@@ -3,7 +3,9 @@ package io.lunaos.luma.data
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
+import java.io.FileOutputStream
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -65,14 +67,23 @@ class KeystoreCipher(private val alias: String = "luma-data") : StoreCipher {
  * stays plain, as before.
  */
 object SealedFile {
+    private const val TRIES = 4
+    private const val WAIT = 150L
+
     fun sealed(file: File) = File(file.path + ".enc")
 
     /** The text, and whether it still came from the plain file (to be encrypted). */
     fun read(file: File, cipher: StoreCipher?): Pair<String, Boolean>? {
         val enc = sealed(file)
         if (cipher != null && enc.exists()) {
-            val text = runCatching { String(cipher.decrypt(enc.readBytes()), Charsets.UTF_8) }.getOrNull()
-            if (text != null) return text to false
+            // The Keystore may be busy for a moment, right after an update or
+            // a restart of the phone: asked again before giving up.
+            repeat(TRIES) { attempt ->
+                val text = runCatching { String(cipher.decrypt(enc.readBytes()), Charsets.UTF_8) }
+                text.onSuccess { return it to false }
+                if (text.exceptionOrNull() is AEADBadTagException) return@repeat
+                if (attempt < TRIES - 1) Thread.sleep(WAIT)
+            }
             // Another key wrote it (the app's data was moved): kept aside, never overwritten.
             enc.renameTo(File(enc.path + ".unreadable-" + System.currentTimeMillis()))
         }
@@ -80,20 +91,29 @@ object SealedFile {
         return null
     }
 
+    /** One write at a time: two at once would share the temporary file and spoil it. */
+    @Synchronized
     fun write(file: File, text: String, cipher: StoreCipher?) {
         file.parentFile?.mkdirs()
+        val plain = text.toByteArray(Charsets.UTF_8)
         if (cipher == null) {
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(text)
-            tmp.renameTo(file)
+            replace(file, plain)
             return
         }
-        val enc = sealed(file)
-        val tmp = File(enc.parentFile, enc.name + ".tmp")
-        tmp.writeBytes(cipher.encrypt(text.toByteArray(Charsets.UTF_8)))
-        if (tmp.renameTo(enc)) file.delete()
+        if (replace(sealed(file), cipher.encrypt(plain))) file.delete()
     }
 
+    /** Puts `bytes` in place of the file once they are on the disk for good (a phone may run out of power). */
+    private fun replace(file: File, bytes: ByteArray): Boolean {
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        FileOutputStream(tmp).use {
+            it.write(bytes)
+            it.fd.sync()
+        }
+        return tmp.renameTo(file)
+    }
+
+    @Synchronized
     fun delete(file: File) {
         file.delete()
         sealed(file).delete()

@@ -960,4 +960,7 @@ export default `
 957|Lesezeichen-Datei (HTML)
 958|Das ist keine Lesezeichen-Datei.
 959|Diese Datei ist zu groß
+960|Fenster, Tabs: {0}
+961|Deine Tabs, Lesezeichen und dein Verlauf sind gesperrt
+962|Der Schlüsselbund des Systems hat Luma nicht daran gelassen. Es ist nichts verloren: Starte Luma neu und wähle „Immer erlauben“.
 `;

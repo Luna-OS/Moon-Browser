@@ -26,6 +26,10 @@ final class TabManager: ObservableObject {
     static let maxRecentlyClosed = 20
 
     private var suppressModeChange = false
+    private var saveTask: Task<Void, Never>?
+    /// The tabs of last time are back (or there were none). Nothing is saved
+    /// before that: they would be written over.
+    private(set) var sessionRestored = false
     /// The tab last shown of each workspace.
     private var lastSelected: [String: UUID] = [:]
     private var lastSelectedPrivate: UUID?
@@ -65,6 +69,7 @@ final class TabManager: ObservableObject {
         if select {
             self.select(tab)
         }
+        saveSessionSoon()
         return tab
     }
 
@@ -90,6 +95,7 @@ final class TabManager: ObservableObject {
             selectedTab = tab
         }
         tab.activate()
+        saveSessionSoon()
     }
 
     func close(_ tab: Tab, remember: Bool = true) {
@@ -107,6 +113,7 @@ final class TabManager: ObservableObject {
         if wasSelected { selectedTab = nil }
         tab.teardown()
         pruneGroups()
+        saveSessionSoon()
         if tab.isPrivate, privateTabs.isEmpty {
             privateStore = nil
             SitePreferences.shared.clearPrivate()
@@ -138,6 +145,7 @@ final class TabManager: ObservableObject {
             tab.teardown()
         }
         pruneGroups()
+        saveSessionSoon()
         if isPrivate {
             privateStore = nil
             SitePreferences.shared.clearPrivate()
@@ -349,7 +357,21 @@ final class TabManager: ObservableObject {
 
     // MARK: - Session
 
-    func saveSession() {
+    /// Saves a moment later: iOS may end Luma without a word (an update, a
+    /// swipe in the app switcher, too little memory).
+    func saveSessionSoon() {
+        guard sessionRestored, saveTask == nil else { return }
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.saveSession(snapshot: false)
+        }
+    }
+
+    /// `snapshot`: with a new picture of the page in front, for the tab overview.
+    func saveSession(snapshot: Bool = true) {
+        saveTask?.cancel()
+        saveTask = nil
         let settings = AppSettings.shared
         guard let file = TabManager.sessionFileURL() else { return }
         // Without its tabs, the file still keeps the workspaces.
@@ -357,7 +379,7 @@ final class TabManager: ObservableObject {
             try? FileManager.default.removeItem(at: file)
             return
         }
-        selectedTab?.updateSnapshot()
+        if snapshot { selectedTab?.updateSnapshot() }
         var entries: [BrowserSessionFile.Entry] = []
         var selectedIndex = 0
         for tab in settings.restoreTabs ? tabs : [] {
@@ -385,6 +407,7 @@ final class TabManager: ObservableObject {
     }
 
     func restoreSession() {
+        defer { sessionRestored = true }
         let settings = AppSettings.shared
         guard let file = TabManager.sessionFileURL() else { return }
         guard !settings.clearOnExit else {

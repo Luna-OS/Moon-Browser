@@ -611,6 +611,14 @@ class MainActivity : FragmentActivity(), BrowserHost {
         syncSoon()
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Not only once Luma is off the screen (onStop): the question whether
+        // to install its update shows over it, and then the phone ends it.
+        manager.saveSession()
+        LumaApp.instance.flushStores()
+    }
+
     override fun onStop() {
         super.onStop()
         // Leaving Luma locks the two-factor codes (not for its own camera or file picker).

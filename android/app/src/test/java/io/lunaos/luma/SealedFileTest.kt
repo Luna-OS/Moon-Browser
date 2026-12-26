@@ -66,6 +66,33 @@ class SealedFileTest {
     }
 
     @Test
+    fun aBusyKeystoreIsAskedAgain() {
+        val file = File(dir(), "session.json")
+        val real = TestCipher()
+        SealedFile.write(file, "tabs", real)
+        var busy = 2
+        val slow = object : StoreCipher by real {
+            override fun decrypt(data: ByteArray): ByteArray {
+                if (busy-- > 0) throw java.security.ProviderException("Keystore busy")
+                return real.decrypt(data)
+            }
+        }
+        assertEquals("tabs" to false, SealedFile.read(file, slow))
+        assertTrue(SealedFile.sealed(file).exists())
+    }
+
+    @Test
+    fun writesAtTheSameTimeDontSpoilTheFile() {
+        val file = File(dir(), "session.json")
+        val cipher = TestCipher()
+        val texts = (0 until 8).map { it.toString().repeat(200_000) }
+        val threads = texts.map { text -> Thread { repeat(5) { SealedFile.write(file, text, cipher) } } }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+        assertTrue(SealedFile.read(file, cipher)!!.first in texts)
+    }
+
+    @Test
     fun withoutCipherItStaysPlain() {
         val file = File(dir(), "searches.json")
         SealedFile.write(file, "[]", null)

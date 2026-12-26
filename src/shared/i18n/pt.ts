@@ -960,4 +960,7 @@ export default `
 957|Arquivo de favoritos (HTML)
 958|Isto não é um arquivo de favoritos.
 959|Este arquivo é grande demais
+960|Janela, abas: {0}
+961|Suas abas, favoritos e histórico estão bloqueados
+962|As chaves do sistema não deixaram o Luma abri-los. Nada foi perdido: reinicie o Luma e escolha “Permitir Sempre”.
 `;

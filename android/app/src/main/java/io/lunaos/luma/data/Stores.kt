@@ -5,6 +5,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import io.lunaos.luma.core.HideElement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -62,7 +63,9 @@ open class JsonListStore<T>(
     private val cipher: StoreCipher? = null,
 ) {
     val items: SnapshotStateList<T> = mutableStateListOf()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** In order: an older list never lands on a newer one. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private var pending: Job? = null
 
     init {
