@@ -127,12 +127,14 @@ jobs:
       runner: macos-latest
     secrets: inherit
 
-  # GitHub gives up on a job no Mac was free for ("cancelled", after a
-  # quarter of an hour): then an Intel Mac builds the same. A build that
-  # failed, or a release somebody stopped, goes no further.
+  # GitHub gives up on a job no Mac was free for (after a quarter of an
+  # hour): then an Intel Mac builds the same. The job itself says
+  # "cancelled" then, but a called workflow may report it as a failure,
+  # so both count. A build that is really broken fails there too, and
+  # nothing is published; a release somebody stopped goes no further.
   build-mac-intel:
     needs: build-mac
-    if: ${{ !cancelled() && needs.build-mac.result == 'cancelled' }}
+    if: ${{ !cancelled() && contains(fromJSON('["cancelled", "failure"]'), needs.build-mac.result) }}
     uses: ./.github/workflows/mac-package.yml
     with:
       runner: macos-15-intel
