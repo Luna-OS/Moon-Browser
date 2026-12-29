@@ -89,7 +89,7 @@ and their place as the default browser.
   or a crash, and when you closed every window and click Luma's icon or a link in another app
   (switch it off under *Settings → Tabs & startup*). A window you close, or one that wasn't
   brought back, stays under *Recently closed* with all its tabs, after a restart too: `Ctrl/Cmd +
-  Shift + T` opens it again
+  Shift + T` opens it again. Workspaces stay in any case, with their names and tabs
 - **Split view** — two tabs side by side, with a divider to resize
 - **Perplexity in Luma's look** — the night sky and lavender instead of teal, and **Axo**, Moon
   Code's pixel axolotl, sitting on the search box: it introduces itself, shows how the search works and

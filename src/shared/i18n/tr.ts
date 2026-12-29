@@ -963,4 +963,5 @@ export default `
 960|Pencere, sekme: {0}
 961|Sekmelerin, yer imlerin ve geçmişin kilitli
 962|Sistemin anahtar zinciri Luma'nın bunları açmasına izin vermedi. Hiçbir şey kaybolmadı: Luma'yı yeniden başlat ve “Her Zaman İzin Ver”i seç.
+963|Diğer araçlar
 `;

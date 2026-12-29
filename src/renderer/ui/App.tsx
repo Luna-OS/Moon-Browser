@@ -645,7 +645,7 @@ function Browser({ state }: { state: WindowState }) {
             align={popover.kind === "site" ? "left" : "right"}
             width={
               popover.kind === "menu"
-                ? 312
+                ? 376
                 : popover.kind === "shield" || popover.kind === "extensions"
                   ? 320
                   : 340

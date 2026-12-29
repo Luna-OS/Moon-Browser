@@ -147,17 +147,23 @@ function parseWindow(w: Record<string, unknown>): SavedWindow[] {
 export function parseSession(raw: unknown): SavedSession {
   if (!isObj(raw)) return { windows: [], closed: [] };
   const list = (v: unknown) => (Array.isArray(v) ? v.filter(isObj).flatMap(parseWindow) : []);
-  return { windows: list(raw.windows), closed: list(raw.closed).slice(-MAX_CLOSED_WINDOWS) };
+  return { windows: list(raw.windows), closed: closedWorthListing(list(raw.closed)) };
 }
 
 /**
  * A window has at least one tab. One whose last tab was closed is gone —
- * unless its other workspaces still have some: then it shows a new tab.
+ * unless it has workspaces, which stay with their names and tabs: then it
+ * shows a new tab.
  */
 export function withATab(win: SavedWindow): SavedWindow[] {
   if (win.tabs.length) return [win];
-  if (!win.workspaces?.some((w) => w.tabs.length)) return [];
+  if (!hasWorkspaces(win)) return [];
   return [{ ...win, tabs: [blankTab()], groups: [], active: 0 }];
+}
+
+/** Whether the person has set up workspaces in the window (one alone is none). */
+export function hasWorkspaces(win: SavedWindow): boolean {
+  return (win.workspaces?.length ?? 0) > 1;
 }
 
 /** All of a window's tabs, those of its other workspaces too. */
@@ -165,9 +171,30 @@ export function allTabsOf(win: SavedWindow): SavedTab[] {
   return [...win.tabs, ...(win.workspaces ?? []).flatMap((w) => w.tabs)];
 }
 
-/** Whether anything would be missed: more than new tabs. */
+/** A page of the web, a file or an article: Luma's settings, history, … are a click away anyway. */
+const isContent = (url: string) => /^(https?|file):|^moon:\/\/reader\//i.test(url);
+
+/** Whether anything would be missed: workspaces, or more than new tabs and Luma's own pages. */
 export function worthKeeping(win: SavedWindow): boolean {
-  return allTabsOf(win).some((t) => t.url !== NEWTAB_URL || (t.entries?.length ?? 0) > 1);
+  if (hasWorkspaces(win)) return true;
+  return allTabsOf(win).some((t) => [t, ...(t.entries ?? [])].some((e) => isContent(e.url)));
+}
+
+/** Whether two windows hold the same pages. */
+const samePages = (a: SavedWindow, b: SavedWindow): boolean => {
+  const pages = (w: SavedWindow) =>
+    JSON.stringify(
+      [w.tabs, ...(w.workspaces ?? []).map((x) => x.tabs)].map((l) => l.map((t) => t.url)),
+    );
+  return pages(a) === pages(b);
+};
+
+/** The closed windows worth listing: each once, the last few, oldest first. */
+export function closedWorthListing(closed: SavedWindow[]): SavedWindow[] {
+  return closed
+    .filter(worthKeeping)
+    .filter((w, i, all) => !all.slice(i + 1).some((later) => samePages(w, later)))
+    .slice(-MAX_CLOSED_WINDOWS);
 }
 
 /**
@@ -177,7 +204,7 @@ export function worthKeeping(win: SavedWindow): boolean {
 export function mergeSessions(kept: SavedSession, since: SavedSession): SavedSession {
   return {
     windows: [...kept.windows, ...since.windows.filter(worthKeeping)],
-    closed: [...kept.closed, ...since.closed].slice(-MAX_CLOSED_WINDOWS),
+    closed: closedWorthListing([...kept.closed, ...since.closed]),
   };
 }
 

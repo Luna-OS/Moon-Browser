@@ -963,4 +963,5 @@ export default `
 960|Fenêtre, onglets : {0}
 961|Vos onglets, favoris et votre historique sont verrouillés
 962|Le trousseau du système n’a pas laissé Luma les ouvrir. Rien n’est perdu : redémarrez Luma et choisissez « Toujours autoriser ».
+963|Plus d’outils
 `;

@@ -33,7 +33,8 @@ const LOCAL_SUFFIXES = [
 ];
 
 export function resolveInput(input: string, options: OmniboxOptions): OmniboxResult | null {
-  const text = input.trim();
+  // Luma's pages answer to its name, too.
+  const text = input.trim().replace(/^luma:\/\//i, "moon://");
   if (!text) return null;
 
   const alias = INTERNAL_ALIASES[text.toLowerCase().replace(/\/$/, "")];
