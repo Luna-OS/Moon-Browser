@@ -177,7 +177,7 @@ export function SettingsPage({ info }: { info: SettingsInfo }) {
       </nav>
 
       <div ref={content} className="flex min-w-0 flex-1 flex-col gap-6">
-        <div className="sticky top-3 z-20 rounded-[0.65rem] bg-(--mb-solid) shadow-lg">
+        <div className="sticky top-0 z-20 rounded-[0.65rem] bg-(--mb-solid) shadow-lg">
           <input
             className="mb-input w-full"
             type="search"

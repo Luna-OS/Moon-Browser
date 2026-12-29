@@ -2951,6 +2951,7 @@ try {
     await shot("08c-bookmarks-page");
     // The bar is a choice: from the menu, and from moon://bookmarks.
     await ui.getByRole("button", { name: "Menu" }).click();
+    await ui.getByRole("menuitem", { name: "View", exact: true }).click();
     const barSwitch = ui.getByRole("menuitemcheckbox", { name: "Show bookmarks bar" });
     await waitFor(() => barSwitch.isVisible(), "the bookmarks bar switch in the menu");
     if ((await barSwitch.getAttribute("aria-checked")) !== "true") throw new Error("not checked");
@@ -4141,7 +4142,53 @@ try {
     await waitFor(() => ui.getByRole("menu", { name: "Luma menu" }).isVisible(), "the menu");
     await new Promise((r) => setTimeout(r, 500));
     await shot("10-menu");
+    // It never leaves the window, nor its entries the menu; what doesn't fit is scrolled to.
+    const fits = (what) =>
+      ui.evaluate((name) => {
+        const menu = document.querySelector(".mb-menu");
+        const box = menu.getBoundingClientRect();
+        if (box.bottom > window.innerHeight || box.top < 0)
+          throw new Error(`${name}: out of the window`);
+        for (const el of menu.querySelectorAll(".mb-menu-item, .mb-menu-item > *"))
+          if (el.getBoundingClientRect().right > box.right)
+            throw new Error(`${name}: "${el.textContent}" sticks out`);
+      }, what);
+    await fits("the menu");
+    for (const name of ["View", "More tools"]) {
+      await ui.getByRole("menuitem", { name, exact: true }).click();
+      await waitFor(() => ui.getByRole("menu", { name }).isVisible(), name);
+      await fits(name);
+      await shot(`10-menu-${name.toLowerCase().replace(" ", "-")}`);
+      await ui.keyboard.press("ArrowLeft");
+      await waitFor(
+        () => ui.evaluate(() => document.activeElement?.textContent),
+        "the way back",
+      ).then((at) => {
+        if (at !== name) throw new Error(`back from ${name}, "${at}" has the focus`);
+      });
+    }
     await ui.keyboard.press("Escape");
+    // In a low window too.
+    const size = await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w) => w.isVisible());
+      const before = win.getContentSize();
+      win.setContentSize(before[0], 520);
+      return before;
+    });
+    await waitFor(() => ui.evaluate(() => window.innerHeight <= 560), "a low window");
+    await new Promise((r) => setTimeout(r, 400));
+    await ui.getByRole("button", { name: "Menu" }).click();
+    await fits("the menu in a low window");
+    const quit = ui.getByRole("menuitem", { name: /^Quit/ });
+    await quit.scrollIntoViewIfNeeded();
+    if (!(await quit.isVisible())) throw new Error("Quit can't be reached");
+    await ui.keyboard.press("Escape");
+    await app.evaluate(({ BrowserWindow }, [w, h]) => {
+      BrowserWindow.getAllWindows()
+        .find((x) => x.isVisible())
+        .setContentSize(w, h);
+    }, size);
+    await new Promise((r) => setTimeout(r, 400));
   });
 
   await check("split view shows two pages side by side", async () => {
@@ -4922,6 +4969,83 @@ try {
       await wait("New tab", "just a new tab");
       await command({ type: "reopenClosedTab" });
       await wait([FIVE, "New tab"].sort().join(" | "), "the closed window again");
+    } finally {
+      await luma.close().catch(() => undefined);
+      await rm(own, { recursive: true, force: true }).catch(() => undefined);
+    }
+  });
+
+  await check("workspaces stay after a restart, a crash and an update", async () => {
+    const own = await mkdtemp(join(tmpdir(), "moon-spaces-"));
+    const env = { ...process.env, MOON_BROWSER_PROFILE: own, ...configEnv };
+    const start = () => launch({ executablePath: require("electron"), args, env });
+    let luma = await start();
+    const bar = () =>
+      waitFor(() => luma.windows().find((p) => p.url().startsWith("moon://ui")), "the window");
+    const command = async (cmd) => (await bar()).evaluate((c) => window.moonUI.command(c), cmd);
+    const front = async (name) => {
+      const chip = (await bar()).locator(".mb-workspace-chip");
+      await waitFor(
+        async () => (await chip.getAttribute("aria-label")) === `Workspace: ${name}`,
+        `the workspace ${name}`,
+      );
+    };
+    /** Both workspaces, School in front with its page. */
+    const complete = async (after, tabs = 2) => {
+      await front("School");
+      const page = await bar();
+      await waitFor(
+        async () => (await page.locator('[role="tab"]').count()) === tabs,
+        `School's tabs after ${after}`,
+      );
+      await page.locator(".mb-workspace-chip").click();
+      const names = page.locator('.mb-workspace-row [role="menuitemradio"]');
+      await waitFor(async () => (await names.count()) === 2, `both workspaces after ${after}`);
+      await page.keyboard.press("Escape");
+    };
+    const end = async (how) => {
+      const pid = await luma.evaluate(() => process.pid);
+      const gone = new Promise((done, fail) => {
+        const late = setTimeout(() => fail(new Error("Luma didn't end")), 30_000);
+        luma.on("close", () => {
+          clearTimeout(late);
+          done();
+        });
+      });
+      if (how === "crash") process.kill(pid, "SIGKILL");
+      else await luma.evaluate(({ app: a }) => a.quit()).catch(() => undefined);
+      await gone;
+    };
+    const change = async (name, values) => {
+      const file = join(own, name);
+      const now = await readFile(file, "utf8").then(JSON.parse, () => ({}));
+      await writeFile(file, JSON.stringify({ ...now, ...values }));
+    };
+    try {
+      await command({ type: "workspaceNew" });
+      const field = (await bar()).locator(".mb-dialog input");
+      await waitFor(async () => (await field.count()) === 1, "the dialog's field");
+      await field.fill("School");
+      await field.press("Enter");
+      await front("School");
+      await command({ type: "openUrl", url: `${base}/second`, disposition: "foreground" });
+      await complete("setting up");
+      await end("quit");
+      luma = await start();
+      await complete("a restart");
+      await new Promise((r) => setTimeout(r, 7000));
+      await end("crash");
+      luma = await start();
+      await complete("a crash");
+      await end("quit");
+      // With "New tab" at the start: after an update as they were, else with a new tab in front.
+      await change("settings.json", { startup: "newtab" });
+      await change("stats.json", { restoreAfterUpdate: true });
+      luma = await start();
+      await complete("an update");
+      await end("quit");
+      luma = await start();
+      await complete("a start with a new tab", 3);
     } finally {
       await luma.close().catch(() => undefined);
       await rm(own, { recursive: true, force: true }).catch(() => undefined);

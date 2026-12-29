@@ -48,6 +48,21 @@ describe("the saved session", () => {
     // Without any tab left there is nothing to bring back.
     expect(withATab(win())).toEqual([]);
     expect(withATab({ ...saved, workspaces: [workspaces[0]] })).toEqual([]);
+    // Workspaces stay, also with all their tabs closed.
+    const empty = { ...saved, workspaces: [workspaces[0], { ...workspaces[0], id: "c" }] };
+    expect(withATab(empty)[0].workspaces).toHaveLength(2);
+    expect(worthKeeping(withATab(empty)[0])).toBe(true);
+  });
+
+  it("lists a closed window once, and none with only Luma's own pages", () => {
+    const settings = win("moon://settings/");
+    const film = win("https://film.example/", NEW);
+    const closed = [settings, film, win("https://a.example/"), settings, film, settings];
+    expect(parseSession({ closed }).closed.map((w) => w.tabs[0].url)).toEqual([
+      "https://a.example/",
+      "https://film.example/",
+    ]);
+    expect(worthKeeping(win("moon://reader/#https%3A%2F%2Fa.example%2F"))).toBe(true);
   });
 
   it("doesn't call a window of new tabs a loss", () => {

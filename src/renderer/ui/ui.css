@@ -1723,50 +1723,85 @@ span.mb-update-pill-quiet .mb-moon-phase {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
   align-self: center;
-  max-width: 9rem;
-  height: 26px;
-  padding: 0 0.55rem;
-  margin-right: 0.3rem;
-  border: 1px solid var(--mb-border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--mb-text-muted);
+  max-width: 10rem;
+  height: 28px;
+  padding: 0 0.65rem 0 4px;
+  margin-right: 0.35rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--mb-ws) 14%, transparent);
+  color: var(--mb-text);
   font: inherit;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: default;
+  transition: background-color var(--mb-motion);
   -webkit-app-region: no-drag;
 }
 .mb-workspace-chip:hover {
-  background: var(--mb-hover);
-  color: var(--mb-text);
+  background: color-mix(in srgb, var(--mb-ws) 26%, transparent);
 }
 .mb-workspace-chip[data-compact] {
-  width: 26px;
+  width: 28px;
   justify-content: center;
   padding: 0;
+}
+/* No workspaces yet: a button like the toolbar's. */
+.mb-workspace-chip[data-none] {
+  background: transparent;
+  color: var(--mb-text-muted);
+}
+.mb-workspace-chip[data-none]:hover {
+  background: var(--mb-hover);
+  color: var(--mb-text);
 }
 .mb-workspace-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mb-workspace-dot {
-  width: 9px;
-  height: 9px;
+.mb-workspace-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
-  border-radius: 50%;
+  border-radius: 0.4rem;
+  background: var(--mb-ws);
+  color: var(--color-night-950);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
 }
-.mb-workspace-row [aria-checked="true"] {
-  background: var(--mb-selected);
-  color: var(--mb-accent);
-  font-weight: 600;
+.mb-workspace-count {
+  min-width: 1.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--mb-hover);
+  color: var(--mb-text-muted);
+  font-size: 0.7rem;
+  text-align: center;
 }
 .mb-workspace-row {
   display: flex;
   align-items: center;
   gap: 0.1rem;
   padding-right: 0.25rem;
+  border-radius: 0.55rem;
+}
+.mb-workspace-row .mb-menu-item {
+  height: 36px;
+}
+.mb-workspace-row:has([aria-checked="true"]) {
+  background: var(--mb-selected);
+  font-weight: 600;
+}
+/* Rename and delete show for the row the pointer or the focus is on. */
+.mb-workspace-row .mb-icon-btn {
+  opacity: 0;
+}
+.mb-workspace-row:is(:hover, :focus-within) .mb-icon-btn {
+  opacity: 1;
 }

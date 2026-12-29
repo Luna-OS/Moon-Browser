@@ -963,4 +963,5 @@ export default `
 960|Finestra, schede: {0}
 961|Le tue schede, i preferiti e la cronologia sono bloccati
 962|Il portachiavi del sistema non ha permesso a Luma di aprirli. Non è andato perso nulla: riavvia Luma e scegli «Consenti sempre».
+963|Altri strumenti
 `;

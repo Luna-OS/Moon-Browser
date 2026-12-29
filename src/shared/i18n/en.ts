@@ -967,4 +967,5 @@ export const EN: readonly string[] = [
   "Window, tabs: {0}",
   "Your tabs, bookmarks and history are locked",
   "The system's keychain didn't let Luma open them. Nothing is lost: restart Luma and choose “Always Allow”.",
+  "More tools",
 ];

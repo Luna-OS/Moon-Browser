@@ -963,4 +963,5 @@ export default `
 960|Venster, tabbladen: {0}
 961|Je tabbladen, bladwijzers en geschiedenis zijn vergrendeld
 962|De sleutelhanger van het systeem liet Luma ze niet openen. Er is niets verloren: start Luma opnieuw en kies ‘Sta altijd toe’.
+963|Meer hulpmiddelen
 `;

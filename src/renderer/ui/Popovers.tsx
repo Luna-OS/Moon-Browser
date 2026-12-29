@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatBytes, formatNumber } from "@shared/format";
 import type { DownloadInfo, PermissionKind, SiteDecision, WindowState } from "@shared/types";
 import { Favicon } from "@theme/Favicon";
@@ -15,11 +15,14 @@ import {
   BookmarksIcon,
   CameraIcon,
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClipboardIcon,
   CloseIcon,
   CodeIcon,
   DownloadIcon,
   ExpandIcon,
+  EyeIcon,
   EyeOffIcon,
   FileIcon,
   FindIcon,
@@ -46,6 +49,7 @@ import {
   SplitIcon,
   StarIcon,
   TabIcon,
+  ToolsIcon,
   UpdateIcon,
   WindowIcon,
 } from "@theme/icons";
@@ -170,7 +174,14 @@ export function Popover({
                 maxHeight: anchor.top - 14,
                 overflowY: "auto",
               }
-            : { left, top: anchor.bottom + 6, width }
+            : {
+                left,
+                top: anchor.bottom + 6,
+                width,
+                // Never out of the window: what doesn't fit is scrolled to.
+                maxHeight: window.innerHeight - anchor.bottom - 14,
+                overflowY: "auto",
+              }
         }
       >
         {children}
@@ -204,10 +215,7 @@ function Item({
       onClick={onClick}
     >
       {icon}
-      <span
-        className={userText ? "min-w-0 flex-1 truncate" : "flex-1"}
-        translate={userText ? "no" : undefined}
-      >
+      <span className="min-w-0 flex-1 truncate" translate={userText ? "no" : undefined}>
         {label}
       </span>
       {keys && <span className="text-xs text-(--mb-text-faint)">{keys}</span>}
@@ -217,14 +225,189 @@ function Item({
 
 const Sep = () => <div className="mb-menu-sep" role="separator" />;
 
+/** A switch in the menu: it stays open, so its effect is seen. */
+function Switch({
+  icon,
+  label,
+  keys,
+  on,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  keys?: string;
+  on: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={on}
+      className="mb-menu-item"
+      onClick={onClick}
+    >
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {keys && <span className="text-xs text-(--mb-text-faint)">{keys}</span>}
+      <span className="mb-switch mb-switch-sm" data-on={on} aria-hidden="true" />
+    </button>
+  );
+}
+
+type SubMenu = "closed" | "view" | "tools";
+const SUB_MENUS: Record<SubMenu, string> = {
+  closed: "Recently closed",
+  view: "View",
+  tools: "More tools",
+};
+
+/**
+ * The menu behind the three dots. What isn't needed every day is one step
+ * further in, on a page of its own in the same place: the menu stays short
+ * enough for a laptop's screen.
+ */
 export function MainMenu({ state, onClose }: { state: WindowState; onClose: () => void }) {
+  const [sub, setSub] = useState<SubMenu | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const cameFrom = useRef<SubMenu | null>(null);
+  // The focus goes along: to a page's first entry, and back to where it was opened.
+  useEffect(() => {
+    const from = cameFrom.current;
+    cameFrom.current = sub;
+    if (sub === from) return;
+    root.current?.parentElement?.scrollTo(0, 0);
+    const items = root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]');
+    if (sub) (items?.[1] ?? items?.[0])?.focus();
+    else root.current?.querySelector<HTMLElement>(`[data-sub="${from}"]`)?.focus();
+  }, [sub]);
+
   const tab = state.tabs.find((t) => t.id === state.activeId);
+  const website = !!tab && /^https?:/.test(tab.url);
   const act = (cmd: UiCommand) => () => {
     onClose();
     run(cmd);
   };
+  const more = (name: SubMenu, icon: ReactNode) => (
+    <button
+      type="button"
+      role="menuitem"
+      aria-haspopup="menu"
+      data-sub={name}
+      className="mb-menu-item"
+      onClick={() => setSub(name)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight") setSub(name);
+      }}
+    >
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{SUB_MENUS[name]}</span>
+      <ChevronRightIcon />
+    </button>
+  );
+
+  if (sub)
+    return (
+      <div
+        ref={root}
+        role="menu"
+        tabIndex={-1}
+        aria-label={SUB_MENUS[sub]}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") setSub(null);
+        }}
+      >
+        <button
+          type="button"
+          role="menuitem"
+          aria-label="Back"
+          className="mb-menu-item font-semibold"
+          onClick={() => setSub(null)}
+        >
+          <ChevronLeftIcon />
+          <span className="min-w-0 flex-1 truncate">{SUB_MENUS[sub]}</span>
+        </button>
+        <Sep />
+        {sub === "closed" &&
+          state.recentlyClosed.map((c) => (
+            <Item
+              key={c.id}
+              icon={c.tabs > 1 ? <WindowIcon /> : <RestoreIcon />}
+              label={closedLabel(c)}
+              userText
+              onClick={act({ type: "reopenClosed", id: c.id })}
+            />
+          ))}
+        {sub === "view" && (
+          <>
+            <Switch
+              icon={<StarIcon />}
+              label="Show bookmarks bar"
+              keys={keys("bookmarksBar")}
+              on={state.showBookmarksBar}
+              onClick={() => run({ type: "toggleBookmarksBar" })}
+            />
+            <Switch
+              icon={<TabIcon />}
+              label="Tabs on the side"
+              on={state.verticalTabs}
+              onClick={() => run({ type: "tabLayout", vertical: !state.verticalTabs })}
+            />
+            <Switch
+              icon={<ContrastIcon />}
+              label="Dark websites"
+              on={state.forceDark.on}
+              onClick={() => run({ type: "forceDark" })}
+            />
+            {state.forceDark.on && website && (
+              <Switch
+                icon={<ContrastIcon />}
+                label="Dark on this site"
+                on={state.forceDark.here}
+                onClick={() => run({ type: "forceDarkSite" })}
+              />
+            )}
+            <Sep />
+            <Item
+              icon={<SplitIcon />}
+              label={state.split ? "Close split view" : "Split view"}
+              onClick={act(state.split ? { type: "unsplit" } : { type: "split" })}
+            />
+          </>
+        )}
+        {sub === "tools" && (
+          <>
+            <Item
+              icon={<SearchIcon />}
+              label="Search tabs"
+              keys={keys("tabSearch")}
+              onClick={act({ type: "palette", mode: "tabs" })}
+            />
+            <Item
+              icon={<CommandIcon />}
+              label="Command palette"
+              keys={keys("palette")}
+              onClick={act({ type: "palette", mode: "all" })}
+            />
+            <Item
+              icon={<FileIcon />}
+              label="Open file…"
+              keys={keys("openFile")}
+              onClick={act({ type: "openFile" })}
+            />
+            <Item
+              icon={<CodeIcon />}
+              label="Developer tools"
+              keys={keys("devtools")}
+              onClick={act({ type: "devtools" })}
+            />
+          </>
+        )}
+      </div>
+    );
+
   return (
-    <div role="menu" aria-label="Luma menu">
+    <div ref={root} role="menu" aria-label="Luma menu">
       {state.updateReady && (
         <>
           <Item
@@ -293,129 +476,12 @@ export function MainMenu({ state, onClose }: { state: WindowState; onClose: () =
           })}
         />
       )}
-      {!state.private && tab && /^https?:|^moon:\/\/reader\//.test(tab.url) && (
-        <Item
-          icon={<ReadingListIcon />}
-          label="Add to reading list"
-          onClick={act({ type: "readingAdd" })}
-        />
-      )}
-      {tab && (tab.readerable || tab.reader) && (
-        <Item
-          icon={<ReaderIcon />}
-          label={tab.reader ? "Close reader view" : "Reader view"}
-          keys={keys("reader")}
-          onClick={act({ type: "reader" })}
-        />
-      )}
-      {tab && /^https?:/.test(tab.url) && (
-        <Item
-          icon={<CameraShotIcon />}
-          label="Screenshot"
-          keys={keys("screenshot")}
-          onClick={act({ type: "screenshot", mode: "visible" })}
-        />
-      )}
-      {tab && offersTranslation(tab.url, tab.lang, state.language) && (
-        <Item
-          icon={<TranslateIcon />}
-          label="Translate page"
-          onClick={act({ type: "translate" })}
-        />
-      )}
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={state.forceDark.on}
-        className="mb-menu-item"
-        onClick={() => run({ type: "forceDark" })}
-      >
-        <ContrastIcon />
-        <span className="flex-1">Dark websites</span>
-        <span className="mb-switch mb-switch-sm" data-on={state.forceDark.on} aria-hidden="true" />
-      </button>
-      {state.forceDark.on && tab && /^https?:/.test(tab.url) && (
-        <button
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={state.forceDark.here}
-          className="mb-menu-item"
-          onClick={() => run({ type: "forceDarkSite" })}
-        >
-          <ContrastIcon />
-          <span className="flex-1">Dark on this site</span>
-          <span
-            className="mb-switch mb-switch-sm"
-            data-on={state.forceDark.here}
-            aria-hidden="true"
-          />
-        </button>
-      )}
-      <Item
-        icon={<SearchIcon />}
-        label="Search tabs"
-        keys={keys("tabSearch")}
-        onClick={act({ type: "palette", mode: "tabs" })}
-      />
-      <Item
-        icon={<CommandIcon />}
-        label="Command palette"
-        keys={keys("palette")}
-        onClick={act({ type: "palette", mode: "all" })}
-      />
-      {state.recentlyClosed.length > 0 && (
-        <>
-          <Sep />
-          <div className="mb-menu-label">Recently closed</div>
-          {state.recentlyClosed.slice(0, 5).map((c) => (
-            <Item
-              key={c.id}
-              icon={<RestoreIcon />}
-              label={closedLabel(c)}
-              userText
-              onClick={act({ type: "reopenClosed", id: c.id })}
-            />
-          ))}
-        </>
-      )}
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={state.showBookmarksBar}
-        className="mb-menu-item"
-        onClick={() => run({ type: "toggleBookmarksBar" })}
-      >
-        <StarIcon />
-        <span className="flex-1">Show bookmarks bar</span>
-        <span className="text-xs text-(--mb-text-faint)">{keys("bookmarksBar")}</span>
-        <span
-          className="mb-switch mb-switch-sm"
-          data-on={state.showBookmarksBar}
-          aria-hidden="true"
-        />
-      </button>
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={state.verticalTabs}
-        className="mb-menu-item"
-        onClick={() => run({ type: "tabLayout", vertical: !state.verticalTabs })}
-      >
-        <TabIcon />
-        <span className="flex-1">Tabs on the side</span>
-        <span className="mb-switch mb-switch-sm" data-on={state.verticalTabs} aria-hidden="true" />
-      </button>
       <Item
         icon={<PuzzleIcon />}
         label="Extensions"
         onClick={act({ type: "openPage", page: "extensions" })}
       />
-      <Item
-        icon={<SparkleIcon />}
-        label={state.sidePanel?.assistant ? "Close Luma AI" : "Luma AI"}
-        keys={keys("ai")}
-        onClick={act({ type: "toggleAi" })}
-      />
+      {state.recentlyClosed.length > 0 && more("closed", <RestoreIcon />)}
       <Sep />
       <div className="flex h-9 items-center gap-1 px-2">
         <span className="flex-1 pl-0.5">Zoom</span>
@@ -461,28 +527,50 @@ export function MainMenu({ state, onClose }: { state: WindowState; onClose: () =
         onClick={act({ type: "find" })}
       />
       <Item
-        icon={<FileIcon />}
-        label="Open file…"
-        keys={keys("openFile")}
-        onClick={act({ type: "openFile" })}
-      />
-      <Item
         icon={<PrintIcon />}
         label="Print…"
         keys={keys("print")}
         onClick={act({ type: "print" })}
       />
+      {!state.private && tab && /^https?:|^moon:\/\/reader\//.test(tab.url) && (
+        <Item
+          icon={<ReadingListIcon />}
+          label="Add to reading list"
+          onClick={act({ type: "readingAdd" })}
+        />
+      )}
+      {tab && (tab.readerable || tab.reader) && (
+        <Item
+          icon={<ReaderIcon />}
+          label={tab.reader ? "Close reader view" : "Reader view"}
+          keys={keys("reader")}
+          onClick={act({ type: "reader" })}
+        />
+      )}
+      {website && (
+        <Item
+          icon={<CameraShotIcon />}
+          label="Screenshot"
+          keys={keys("screenshot")}
+          onClick={act({ type: "screenshot", mode: "visible" })}
+        />
+      )}
+      {tab && offersTranslation(tab.url, tab.lang, state.language) && (
+        <Item
+          icon={<TranslateIcon />}
+          label="Translate page"
+          onClick={act({ type: "translate" })}
+        />
+      )}
+      <Sep />
       <Item
-        icon={<SplitIcon />}
-        label={state.split ? "Close split view" : "Split view"}
-        onClick={act(state.split ? { type: "unsplit" } : { type: "split" })}
+        icon={<SparkleIcon />}
+        label={state.sidePanel?.assistant ? "Close Luma AI" : "Luma AI"}
+        keys={keys("ai")}
+        onClick={act({ type: "toggleAi" })}
       />
-      <Item
-        icon={<CodeIcon />}
-        label="Developer tools"
-        keys={keys("devtools")}
-        onClick={act({ type: "devtools" })}
-      />
+      {more("view", <EyeIcon />)}
+      {more("tools", <ToolsIcon />)}
       <Sep />
       <Item
         icon={<SettingsIcon />}

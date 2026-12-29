@@ -19,7 +19,7 @@ import { messageBoxOptions, type DialogSpec } from "@shared/dialogs";
 import { compareVersions } from "@shared/extensions";
 import { chosenCustomDns, hostResolverConfig } from "@shared/dns";
 import { resolveEngine, type SearchEngine } from "@shared/engines";
-import { isInternalUrl } from "@shared/internal";
+import { isInternalUrl, NEWTAB_URL } from "@shared/internal";
 import {
   INTERNAL_EVENT_CHANNEL,
   PAGE_GESTURE_CHANNEL,
@@ -61,7 +61,8 @@ import { Profile } from "./profile";
 import {
   allTabsOf,
   CLOSED_TOGETHER,
-  MAX_CLOSED_WINDOWS,
+  closedWorthListing,
+  hasWorkspaces,
   withATab,
   worthKeeping,
   type SavedTab,
@@ -549,8 +550,11 @@ export class Browser {
 
   rememberClosed(tab: Tab): void {
     if (tab.window.isPrivate || tab.window.closed) return;
+    // An empty new tab is nothing to bring back.
+    const saved = tab.saved();
+    if (saved.url === NEWTAB_URL && (saved.entries?.length ?? 0) <= 1) return;
     this.addClosed({
-      tab: tab.saved(),
+      tab: saved,
       windowId: tab.window.id,
       index: tab.window.tabs.indexOf(tab),
     });
@@ -575,8 +579,12 @@ export class Browser {
     // push a whole window out.
     const kind = "tab" in what ? "tab" : "window";
     const same = this.closed.filter((c) => kind in c);
-    if (same.length > (kind === "tab" ? MAX_CLOSED_TABS : MAX_CLOSED_WINDOWS))
-      this.closed.splice(this.closed.indexOf(same[0]), 1);
+    if (kind === "tab") {
+      if (same.length > MAX_CLOSED_TABS) this.closed.splice(this.closed.indexOf(same[0]), 1);
+      return;
+    }
+    const listed = new Set(closedWorthListing(this.closedWindows()));
+    this.closed = this.closed.filter((c) => "tab" in c || listed.has(c.window));
   }
 
   /** The closed windows as they are saved. */
@@ -623,9 +631,17 @@ export class Browser {
 
   /** The last closed tabs and windows, newest first, for menus and the palette. */
   recentlyClosed(): RecentlyClosed[] {
+    const seen = new Set<string>();
     return this.closed
-      .slice(-10)
-      .reverse()
+      .toReversed()
+      .filter((c) => {
+        // A page closed several times is listed once.
+        if ("window" in c) return true;
+        const known = seen.has(c.tab.url);
+        seen.add(c.tab.url);
+        return !known;
+      })
+      .slice(0, 10)
       .map((c) => {
         if ("tab" in c) return { id: c.id, url: c.tab.url, title: c.tab.title, tabs: 0 };
         const tabs = allTabsOf(c.window);
@@ -1076,7 +1092,8 @@ export class Browser {
    * With no normal window open: the windows waiting in the session, opened
    * again. Returns the one in front, or null when there is nothing to bring
    * back — or the person wants a new tab at the start: then the windows are
-   * under "Recently closed" instead.
+   * under "Recently closed" instead. Workspaces are set up to stay: a window
+   * with some opens either way, then with a new tab in front.
    */
   private bringTabsBack(): MoonWindow | null {
     if (this.normalWindows().length) return null;
@@ -1085,16 +1102,18 @@ export class Browser {
     // Taken: from here on they are open, or under "Recently closed".
     this.profile.session.get().windows = [];
     let front: MoonWindow | null = null;
-    if (this.settings.startup === "restore" || this.restoreAnyway) {
-      for (const saved of waiting) {
+    const restore = this.settings.startup === "restore" || this.restoreAnyway;
+    for (const saved of waiting) {
+      if (restore || hasWorkspaces(saved)) {
         try {
           front = this.addWindow({ saved });
         } catch (err) {
           console.error("[moon] a window could not be opened again:", err);
           this.rememberWindow(saved);
         }
-      }
-    } else for (const saved of waiting) this.rememberWindow(saved);
+      } else this.rememberWindow(saved);
+    }
+    if (!restore && front && front.activeTab?.url !== NEWTAB_URL) front.openTab();
     return front;
   }
 

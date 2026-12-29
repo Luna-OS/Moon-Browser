@@ -243,6 +243,18 @@ export const ChevronUpIcon = ({ size = 14 }: P) => (
   </Svg>
 );
 
+export const ChevronLeftIcon = ({ size = 14 }: P) => (
+  <Svg size={size}>
+    <path d="m15 6-6 6 6 6" />
+  </Svg>
+);
+
+export const ChevronRightIcon = ({ size = 14 }: P) => (
+  <Svg size={size}>
+    <path d="m9 6 6 6-6 6" />
+  </Svg>
+);
+
 export const ChevronDownIcon = ({ size = 14 }: P) => (
   <Svg size={size}>
     <path d="m6 9 6 6 6-6" />
@@ -315,6 +327,19 @@ export const ExternalIcon = ({ size = 14 }: P) => (
 export const CoffeeIcon = ({ size = 15 }: P) => (
   <Svg size={size}>
     <path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9zM16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 2v3M12 2v3" />
+  </Svg>
+);
+
+export const EyeIcon = ({ size = 16 }: P) => (
+  <Svg size={size}>
+    <path d="M2.5 12c1-2 4.5-6.5 9.5-6.5s8.5 4.5 9.5 6.5c-1 2-4.5 6.5-9.5 6.5S3.5 14 2.5 12Z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </Svg>
+);
+
+export const ToolsIcon = ({ size = 16 }: P) => (
+  <Svg size={size}>
+    <path d="M14.5 6.5a4 4 0 0 1 5-3.4L17 5.6l1.4 1.4 2.5-2.5a4 4 0 0 1-5.2 5.1L8 17.3a2 2 0 0 1-2.9-2.8Z" />
   </Svg>
 );
 

@@ -963,4 +963,5 @@ export default `
 960|Janela, abas: {0}
 961|Suas abas, favoritos e histórico estão bloqueados
 962|As chaves do sistema não deixaram o Luma abri-los. Nada foi perdido: reinicie o Luma e escolha “Permitir Sempre”.
+963|Mais ferramentas
 `;
